@@ -411,8 +411,8 @@ def generar_excel(ruta, cuenta, conf, formaciones, equipamiento, extras=None):
     notas = [
         "Cómo leerlo: «Formaciones» = equipos propuestos; «Equipamiento» = artefactos a mover; «Stats_Objetivo» = "
         "stats antes y después contra los mínimos de «Referencias».",
-        "Las stats se calculan con base + artefactos + sets + Gran Salón. No incluyen maestrías, bendiciones, "
-        "Guardianes de facción ni potenciación: compara con el juego y ajusta mínimos si ves diferencias.",
+        "Stats = base + artefactos + sets + Gran Salón + guardianes + reliquias; con RSL Helper se ajustan además a "
+        "las del juego (maestrías, bendiciones, empoderamiento). El aura del líder no se aplica.",
         "El índice de daño es relativo (para comparar campeones y propuestas), no una cifra de daño real.",
     ]
     for n in notas:
@@ -548,8 +548,7 @@ def generar_html(ruta, cuenta, conf, formaciones, equipamiento, extras=None):
         if m["activo"]:
             partes.append("<tr><td>%s</td><td>%d</td><td>%d</td><td>%d</td></tr>" % (
                 e(m["nombre"]), m["prec"], m["vel"], m["res"]))
-    partes.append("</table><p class='s'>Valores de configuracion.xlsx. Las stats no incluyen maestrías, "
-                  "bendiciones ni Guardianes de facción.</p></div></details>")
+    partes.append("</table><p class='s'>Valores de tu configuracion.xlsx. Las stats incluyen Gran Salón, zona, guardianes y reliquias; con RSL Helper, también maestrías y bendiciones.</p></div></details>")
     partes.append("</main><script>function f(){var q=document.getElementById('q').value.toLowerCase();"
                   "document.querySelectorAll('.blk').forEach(function(b){var t=b.textContent.toLowerCase();"
                   "b.style.display=t.indexOf(q)>-1?'':'none';if(q)b.open=true;});}</script></body></html>")

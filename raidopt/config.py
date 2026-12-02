@@ -309,20 +309,19 @@ def _crear(ruta):
     ws = wb.active
     ws.title = "Leeme"
     lineas = [
-        "CONFIGURACIÓN DEL OPTIMIZADOR RAID — hoja de referencia única",
+        "CONFIGURACIÓN DEL OPTIMIZADOR RAID — una por cuenta",
         "",
-        "Cómo se usa:",
-        "• Texto AZUL = valor editable. Cambia el valor aquí y vuelve a ejecutar el programa: todo el informe se recalcula.",
-        "• Modos: activa/desactiva modos, tamaño de equipo y stats mínimas (precisión, velocidad, resistencia).",
-        "• Pesos: importancia (0-10) de cada efecto de habilidad en cada perfil de modo. 0 = no cuenta.",
-        "• Requisitos: efectos imprescindibles. 'A|B' significa 'A o B'. 'HYDRA_*' se aplica a todos los Hydra.",
-        "• Multiplicadores: cuánto aumenta el daño del equipo tener cada efecto (estimación relativa).",
-        "• GranSalon: bono por nivel del Gran Salón (valores orientativos: compruébalos en el juego).",
-        "• GrimForest: efectos que conviene tener en el mazo para cada jefe.",
-        "• Ajustes: parámetros generales.",
+        "• Texto AZUL = editable. Cambia el valor, guarda y vuelve a ejecutar: el informe se recalcula.",
+        "• Modos: modos activos y tamaño de equipo. Los mínimos de PREC/VEL/RES salen de Fases_HellHades (fórmulas).",
+        "• Fases_HellHades: copia los números naranjas del Stages Tool de HellHades (hellhades.com/raid/stages-tool/).",
+        "• Pesos / Requisitos / Multiplicadores: importancia de cada efecto, efectos imprescindibles ('A|B' = A o B; "
+        "'HYDRA_*' = todos los Hydra) y su efecto en el daño.",
+        "• GranSalon / GranSalon_Niveles / Bonos_Zona: bonos del Gran Salón (afinidad y Area Bonuses).",
+        "• Guardianes / Reliquias / Ajustes_Campeon / Equipos_Fijos: datos y reglas propios de tu cuenta.",
+        "• Reglas_Artefactos / Reglas_Limpieza / Mercy: revisión de inventario, limpieza y mercy.",
+        "• GrimForest / Ajustes: efectos por jefe del Grim Forest y parámetros generales (incluido RSL Helper).",
         "",
-        "Valores marcados como 'Orientativo' proceden de guías de la comunidad; contrástalos con el Stages Tool",
-        "de HellHades (hellhades.com) para la fase concreta que juegues.",
+        "Las filas grises que empiezan por EJEMPLO no se usan: sustitúyelas por tus datos.",
     ]
     for i, l in enumerate(lineas, 1):
         ws.cell(row=i, column=1, value=l).font = Font(name=F, bold=(i == 1), size=12 if i == 1 else 10)
