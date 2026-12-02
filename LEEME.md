@@ -10,7 +10,7 @@ Herramienta de **solo lectura** para RAID: Shadow Legends. Lee tu cuenta y propo
 | **Raid Toolkit** (`RaidToolkitSetup.exe` en [Releases](https://github.com/raid-toolkit/raid-toolkit-sdk/releases)) | **Sí** | Lee la cuenta: campeones, **habilidades y sus efectos**, artefactos, Gran Salón, equipos guardados por fase y última batalla |
 | **RSL Helper** | No (recomendado) | Aporta stats reales del juego (calibración), fecha de último uso de cada artefacto, fusiones, mercy y la venta de lo que apruebes |
 
-> **¿Basta con RSL Helper sin Raid Toolkit?** No. Revisados sus archivos, RSL Helper no guarda los efectos de las habilidades, ni los niveles del Gran Salón, ni los equipos guardados por fase. Sin esos datos la app no puede analizar campeones ni detectar tus equipos. RSL Helper es un complemento.
+> **¿Basta con RSL Helper sin Raid Toolkit?** Todavía no. RSL Helper guarda los datos del juego (habilidades, reliquias, fases) y tus campeones y artefactos, pero no los niveles del Gran Salón, los niveles de habilidad, las maestrías ni los equipos guardados por fase, y la app aún no lee sus artefactos. Por ahora Raid Toolkit es necesario; RSL Helper es un complemento.
 
 RAID tiene que estar abierto en **Plarium Play** (no sirve BlueStacks).
 
