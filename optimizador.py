@@ -5,6 +5,7 @@ Uso:
     python optimizador.py extraer      -> solo extrae datos de la cuenta
     python optimizador.py analizar     -> solo analiza los últimos datos guardados (sin RTK)
     python optimizador.py configurar   -> revisión guiada de los bonos de tu cuenta (Gran Salón, Guardianes…)
+    python optimizador.py actualizar   -> comprueba Raid Toolkit y la app; descarga/abre el instalador si lo confirmas
     python optimizador.py vender       -> envía a RSL Helper SOLO lo aprobado en limpieza.xlsx (confirmas tú)
 
 Cada cuenta tiene su propia configuración en  cuentas/<nombre_cuenta>/configuracion.xlsx
@@ -34,6 +35,7 @@ def extraer():
         return True
     except ErrorRTK as e:
         print("  Raid Toolkit no disponible: %s" % str(e).splitlines()[0])
+        print("  (Si da error al abrirlo, ejecuta actualizar.bat para ver si hay versión nueva.)")
     print("Leyendo la cuenta desde RSL Helper…")
     try:
         from raidopt import fuente_rsl
@@ -48,6 +50,28 @@ def extraer():
         if os.path.exists(os.path.join(DATOS, "cuenta.json")):
             print("Se usarán los últimos datos guardados.")
         return False
+
+
+def _ajustes_guardados():
+    import glob
+    for ruta in sorted(glob.glob(os.path.join(BASE, "cuentas", "*", "configuracion.xlsx")), key=os.path.getmtime,
+                       reverse=True):
+        try:
+            return Config(ruta).ajustes
+        except Exception:
+            continue
+    return {}
+
+
+def avisar_actualizaciones():
+    """Aviso (no bloqueante) de versiones nuevas de Raid Toolkit y de la app."""
+    from raidopt import actualizaciones
+    try:
+        avisos, _ = actualizaciones.comprobar(BASE, DATOS, _ajustes_guardados())
+    except Exception:
+        return
+    for a in avisos:
+        print("[ACTUALIZACIÓN] " + a)
 
 
 def _rutas_rsl_guardadas():
@@ -232,6 +256,12 @@ if __name__ == "__main__":
     interactivo = sys.stdin.isatty() and "--sin-asistente" not in sys.argv
     if orden == "vender":
         sys.exit(enviar_venta())
+    if orden == "actualizar":
+        from raidopt import actualizaciones
+        actualizaciones.actualizar(BASE, DATOS, _ajustes_guardados())
+        sys.exit(0)
+    if orden in ("todo", "extraer", "configurar"):
+        avisar_actualizaciones()
     if orden == "configurar":
         extraer()
         sys.exit(configurar())

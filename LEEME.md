@@ -21,7 +21,9 @@ Herramienta de **solo lectura** para RAID: Shadow Legends. Lee tu cuenta y propo
 
 Con Raid Toolkit, RAID tiene que estar abierto en **Plarium Play** (no sirve BlueStacks). Con solo RSL Helper basta con que RSL Helper haya leído la cuenta recientemente.
 
-**Raid Toolkit se queda en «An error occurred / Processing»**: suele ser que la versión de Raid Toolkit aún no es compatible con la última actualización de RAID (tarda días o semanas en adaptarse), o que el antivirus bloquea la lectura de memoria del juego. Con Norton: añade como excepción la carpeta de instalación de Raid Toolkit y el ejecutable de RAID, y desactiva temporalmente *Protección de datos / Data Protector* para probar. Si sigue igual, usa solo RSL Helper.
+**Actualizaciones**: cada vez que ejecutas la app comprueba (una vez al día, en GitHub) si hay una versión nueva de Raid Toolkit o de la propia app y te avisa con `[ACTUALIZACIÓN]`. **`actualizar.bat`** muestra la versión instalada y la publicada con sus notas y, si escribes SI, descarga el instalador oficial `RaidToolkitSetup.exe` y lo abre (la instalación la confirmas tú; cierra Raid Toolkit antes). Si la app está clonada con git, también la actualiza con `git pull`. Si no detecta la versión instalada de Raid Toolkit, indícala en `Ajustes > raidtoolkit_version`; para no comprobar nada, `comprobar_actualizaciones = NO`.
+
+**Raid Toolkit se queda en «An error occurred / Processing»**: suele ser que la versión de Raid Toolkit aún no es compatible con la última actualización de RAID (tarda días o semanas en adaptarse), o que el antivirus bloquea la lectura de memoria del juego. Con Norton: añade como excepción la carpeta de instalación de Raid Toolkit y el ejecutable de RAID, y desactiva temporalmente *Protección de datos / Data Protector* para probar. Si sigue igual, usa solo RSL Helper y espera a que `actualizar.bat` avise de una versión nueva.
 
 Instalación: haz doble clic en **`instalar.bat`** (una sola vez).
 

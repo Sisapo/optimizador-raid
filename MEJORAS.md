@@ -15,6 +15,7 @@ python optimizador.py analizar           # genera el informe en informes/
 |---|---|
 | `optimizador.py` | Punto de entrada: `todo`, `extraer`, `analizar`, `configurar`, `vender` |
 | `raidopt/extraer.py` | Lectura desde Raid Toolkit (WebSocket local 127.0.0.1:9090) |
+| `raidopt/actualizaciones.py` | Aviso diario de versiones nuevas de Raid Toolkit (API de releases de GitHub) y de la app (git); descarga y abre el instalador oficial con confirmación |
 | `raidopt/fuente_rsl.py` | Alternativa a Raid Toolkit: construye `cuenta.json`/`estatico.json` desde la base de datos de RSL Helper y `rslSim.dat` (campeones, artefactos con ascensión, habilidades, sets) |
 | `raidopt/rslhelper.py` | Lectura de los archivos de RSL Helper (copia de su SQLite, .ini, fusions.json) y envío de la selección aprobada (`selectArtifacts`, puerto 8080) |
 | `raidopt/datosjuego.py` | Datos del juego de RSL Helper (`rslSim.dat`): enemigos por fase, mínimos calculados y catálogo de reliquias y piedras |
@@ -50,3 +51,4 @@ python optimizador.py analizar           # genera el informe en informes/
 - **Fuentes**: cada valor de la configuración debe indicar su origen (guía, captura del juego…) en la columna de notas.
 11. **Diferencia residual sin Raid Toolkit**: en Galleus, ATQ, VEL y PCRIT coinciden con el juego; HP queda ~5 % por debajo y PREC/DEF algo menos. Revisar bonos de sets de accesorios y la reliquia (comparar más campeones con su ficha).
 12. **Nivel de habilidades sin Raid Toolkit**: RSL Helper no lo guarda; se asume nivel máximo.
+13. **Ruta de instalación de Raid Toolkit**: confirmar en Windows dónde instala `Raid.Toolkit.exe` la versión actual para que la versión instalada se detecte siempre sin `raidtoolkit_version`.

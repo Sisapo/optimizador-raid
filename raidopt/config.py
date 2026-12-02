@@ -141,6 +141,8 @@ AJUSTES = [
     ("rslhelper_instalacion", "", "Carpeta donde está instalado RSL Helper (vacío = buscarla sola). De ahí se lee rslSim.dat"),
     ("minimos_automaticos", "SI", "SI = calcular PREC mínima de cada modo con los datos del juego (fase guardada o la más exigente)"),
     ("rslhelper_puerto", 8080, "Puerto WebSocket de RSL Helper (Sellfile Creator)"),
+    ("comprobar_actualizaciones", "SI", "SI = avisa (una vez al día) si hay nueva versión de Raid Toolkit o de la app"),
+    ("raidtoolkit_version", "", "Versión de Raid Toolkit instalada, solo si la app no la detecta (ej. 2.8.22)"),
     ("rslhelper_calibrar", "SI", "SI = usar las stats del juego que guarda RSL Helper para calibrar (maestrías, bendiciones…)"),
     ("minimo_vel_soporte", 0, "Velocidad mínima deseada para soportes (0 = sin mínimo)"),
 ]
