@@ -172,6 +172,7 @@ def optimizar_equipamiento(cuenta, conf, formaciones, log=print):
         for elegidos, _ in haz[:max(30, ancho // 4)]:
             st, _ = stats_con_artefactos(c.base, elegidos, cuenta, c.afinidad, faccion=c.faccion,
                                          rareza=c.rareza)
+            st = c.con_ajuste(st)
             v = obj.valor(st) - coste * sum(1 for a in elegidos if a["id"] not in propios)
             if v > mejor_v:
                 mejor, mejor_v, mejor_stats = elegidos, v, st

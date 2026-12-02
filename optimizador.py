@@ -5,6 +5,7 @@ Uso:
     python optimizador.py extraer      -> solo extrae datos de la cuenta
     python optimizador.py analizar     -> solo analiza los últimos datos guardados (sin RTK)
     python optimizador.py configurar   -> revisión guiada de los bonos de tu cuenta (Gran Salón, Guardianes…)
+    python optimizador.py vender       -> envía a RSL Helper SOLO lo aprobado en limpieza.xlsx (confirmas tú)
 
 Cada cuenta tiene su propia configuración en  cuentas/<nombre_cuenta>/configuracion.xlsx
 """
@@ -18,6 +19,7 @@ sys.path.insert(0, BASE)
 
 from raidopt.config import Config, crear_configuracion  # noqa: E402
 from raidopt import modelo, equipos, equipamiento, informe, asistente, historial, artefactos, limpieza  # noqa: E402
+from raidopt import rslhelper  # noqa: E402
 
 DATOS = os.path.join(BASE, "datos")
 SALIDA = os.path.join(BASE, "informes")
@@ -45,6 +47,48 @@ def _volcado():
         return json.load(f)
 
 
+def enviar_venta():
+    """Envía a RSL Helper SOLO los artefactos aprobados (SI) en limpieza.xlsx que siguen en la cuenta."""
+    from openpyxl import load_workbook
+    vol = _volcado()
+    if vol is None:
+        return 1
+    carpeta, ruta_conf, _ = asistente.preparar_cuenta(BASE, vol, crear_configuracion)
+    conf = Config(ruta_conf)
+    ruta = os.path.join(carpeta, "limpieza.xlsx")
+    if not os.path.exists(ruta):
+        print("Aún no hay limpieza.xlsx: ejecuta primero ejecutar.bat")
+        return 1
+    presentes = {a["id"] for a in vol.get("artifacts", [])}
+    ws = load_workbook(ruta, data_only=True)["Limpieza"]
+    ids, plata = [], 0
+    for row in ws.iter_rows(min_row=2, values_only=True):
+        if row and str(row[0]).startswith("A:") and str(row[6] or "").strip().upper() == "SI":
+            i = int(str(row[0])[2:])
+            if i in presentes:
+                ids.append(i)
+                plata += int(row[5] or 0)
+    if not ids:
+        print("No hay artefactos aprobados (SI) pendientes de vender.")
+        return 0
+    print("\nArtefactos APROBADOS por ti en limpieza.xlsx: %d  (plata estimada: %s)" % (len(ids), "{:,}".format(plata)))
+    print("Se enviarán a RSL Helper como selección en modo venta. La venta la confirmas TÚ dentro de RSL Helper.")
+    if input("Escribe SI para enviarlos: ").strip().upper() != "SI":
+        print("Cancelado. No se ha enviado nada.")
+        return 0
+    rsl = rslhelper.DatosRSL(conf.ajustes.get("rslhelper_carpeta") or None)
+    try:
+        r = rslhelper.enviar_seleccion(ids, rsl.player_id if rsl.ok else None,
+                                       conf.ajuste_int("rslhelper_puerto", 8080))
+        print("Enviado. Respuesta de RSL Helper: %s" % (r or "(sin respuesta)"))
+        print("Revisa en RSL Helper que están seleccionados exactamente esos %d artefactos antes de confirmar." % len(ids))
+    except Exception as ex:
+        print("No se pudo conectar con RSL Helper (¿está abierto y escuchando en el puerto %s?): %s" % (
+            conf.ajustes.get("rslhelper_puerto", 8080), ex))
+        return 1
+    return 0
+
+
 def configurar(forzar=True):
     vol = _volcado()
     if vol is None:
@@ -69,6 +113,17 @@ def analizar(interactivo):
     print("Cargando cuenta…")
     cuenta = modelo.cargar(DATOS, conf)
     print("  %d campeones válidos, %d artefactos" % (len(cuenta.campeones), len(cuenta.artefactos)))
+    rsl, calibracion = None, []
+    try:
+        rsl = rslhelper.DatosRSL(conf.ajustes.get("rslhelper_carpeta") or None)
+    except Exception as ex:  # RSL Helper es opcional
+        print("  [AVISO] No se pudieron leer los datos de RSL Helper: %s" % ex)
+    if rsl is not None and rsl.ok:
+        print("  RSL Helper: %d campeones, %d artefactos con fecha de uso, %d materiales de fusión reservados" % (
+            len(rsl.campeones), len(rsl.ultimo_uso), len(rsl.reservados)))
+        if conf.ajustes.get("rslhelper_calibrar", "SI").upper() == "SI":
+            calibracion = rslhelper.calibrar(cuenta, rsl)
+            print("  Calibración con stats del juego: %d campeones ajustados" % sum(1 for f in calibracion if f["mismo_equipo"]))
     print("Buscando formaciones:")
     forms = equipos.optimizar_formaciones(cuenta, conf)
     print("Optimizando equipamiento:")
@@ -84,11 +139,13 @@ def analizar(interactivo):
         "inventario": artefactos.revisar_inventario(cuenta, conf.reglas_art),
         "mercy": artefactos.mercy(vol, conf.mercy),
         "recursos": vol.get("_recursos"),
+        "calibracion": calibracion,
+        "rsl": rsl if rsl is not None and rsl.ok else None,
     }
     ruta_limpieza = os.path.join(carpeta, "limpieza.xlsx")
     try:
         extras["limpieza"] = limpieza.actualizar(
-            ruta_limpieza, limpieza.candidatos(cuenta, conf, extras["inventario"], forms), cuenta)
+            ruta_limpieza, limpieza.candidatos(cuenta, conf, extras["inventario"], forms, rsl), cuenta)
         print("  Limpieza: %d elementos en %s (tú apruebas; la app no vende nada)" % (
             len(extras["limpieza"]), ruta_limpieza))
     except PermissionError:
@@ -112,6 +169,8 @@ def analizar(interactivo):
 if __name__ == "__main__":
     orden = sys.argv[1] if len(sys.argv) > 1 else "todo"
     interactivo = sys.stdin.isatty() and "--sin-asistente" not in sys.argv
+    if orden == "vender":
+        sys.exit(enviar_venta())
     if orden == "configurar":
         extraer()
         sys.exit(configurar())

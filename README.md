@@ -43,6 +43,17 @@ Ninguna herramienta puede leer el juego desde el móvil; la lectura siempre se h
 2. Pásate `Informe_RAID_movil.html` al móvil (Google Drive, correo o WhatsApp contigo mismo) y ábrelo con el navegador. El Excel también se abre con la app de Excel o Google Sheets.
 3. Juega desde el móvil siguiendo el informe. Cuando vuelvas, ejecuta de nuevo en el PC para actualizarlo.
 
+## Integración con RSL Helper (opcional)
+
+Si tienes RSL Helper, la app lee **sus archivos** de `%APPDATA%\RslHelper\Config` (no hace falta configurar nada):
+- **Calibración automática**: RSL Helper guarda las stats reales del juego de cada campeón, con maestrías, bendiciones, empoderamiento, etc. Si el equipo coincide con el que lee Raid Toolkit, la app ajusta sus cálculos a esas cifras. La hoja **Calibracion** muestra juego, app y diferencia.
+- **Equipo obsoleto**: RSL Helper anota cuándo se equipó cada artefacto por última vez. Los libres que nadie ha llevado en `dias_obsoleto` días (hoja Reglas_Limpieza, 180 por defecto) se proponen en la limpieza. RSL Helper solo lo registra desde que empezó a usarse.
+- **Fusiones**: los campeones que son material de fusiones en curso que sigue RSL Helper nunca se proponen para vender.
+- **Mercy**: la hoja **Mercy_RSLHelper** muestra los contadores que lleva RSL Helper.
+- **Venta aprobada**: con **`vender_aprobados_rslhelper.bat`** se envían a RSL Helper **solo** los artefactos que aprobaste con SI en `limpieza.xlsx`. Usa su canal oficial (WebSocket del Sellfile Creator, puerto 8080 por defecto, configurable en Ajustes). Antes de enviar, la app te muestra cuántos son y te pide que escribas SI. Después, compruebas la selección y **confirmas la venta tú en RSL Helper**.
+
+Las reliquias y piedras no están en los archivos de RSL Helper (las lee en directo), así que siguen en la hoja Reliquias.
+
 ## Lo que trae además el informe
 
 - **Cambios**: en cada ejecución se guarda una foto de la cuenta en `cuentas/<tu_cuenta>/historial/` y el informe te dice qué ha cambiado desde la anterior: campeones nuevos o que ya no están (fusiones, alimento, guardianes), subidas, libros, maestrías, equipo cambiado y equipos de fase modificados.

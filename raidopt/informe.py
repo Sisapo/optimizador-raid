@@ -134,6 +134,38 @@ def _hojas_extra(wb, cuenta, extras):
     ws.cell(row=len(extras.get("mercy") or []) + 3, column=1,
             value="Valores de la hoja Mercy de tu configuración (texto azul = editable aquí también).").font = \
         Font(name=F, italic=True)
+    # ---- Calibración con stats del juego (RSL Helper)
+    cal = extras.get("calibracion") or []
+    if cal:
+        ws = wb.create_sheet("Calibracion")
+        cab = ["Campeón", "Mismo equipo"]
+        for st in ("HP", "ATQ", "DEF", "VEL", "RES", "PREC", "PCRIT", "DCRIT"):
+            cab += ["%s juego" % st, "%s app" % st, "%s dif." % st]
+        _cab(ws, 1, cab, [24, 9] + [9] * 24)
+        for r, f in enumerate(sorted(cal, key=lambda f: f["campeon"].nombre), 2):
+            _celda(ws, r, 1, f["campeon"].nombre)
+            _celda(ws, r, 2, "SI" if f["mismo_equipo"] else "NO")
+            col = 3
+            for st in ("HP", "ATQ", "DEF", "VEL", "RES", "PREC", "PCRIT", "DCRIT"):
+                _celda(ws, r, col, round(f["juego"][st]), "#,##0")
+                _celda(ws, r, col + 1, round(f["app"][st]), "#,##0")
+                L = get_column_letter
+                _celda(ws, r, col + 2, "=%s%d-%s%d" % (L(col), r, L(col + 1), r), "#,##0")
+                col += 3
+        ws.freeze_panes = "C2"
+        ws.cell(row=len(cal) + 3, column=1, value="Stats del juego = las que guarda RSL Helper (incluyen maestrías, "
+                "bendiciones, empoderamiento…). Si el equipo coincide, la app aplica la diferencia como ajuste a ese "
+                "campeón; si no coincide (RSL Helper desactualizado), solo se muestra.").font = Font(name=F, italic=True)
+    # ---- Mercy según RSL Helper
+    rsl = extras.get("rsl")
+    if rsl is not None and rsl.mercy:
+        ws = wb.create_sheet("Mercy_RSLHelper")
+        _cab(ws, 1, ["Contador (RSL Helper)", "Valor"], [36, 14])
+        for r, (k, v) in enumerate(rsl.mercy, 2):
+            _celda(ws, r, 1, k)
+            _celda(ws, r, 2, int(v) if str(v).lstrip("-").isdigit() else v)
+        ws.cell(row=len(rsl.mercy) + 3, column=1, value="Valores tal como los guarda RSL Helper en su archivo de "
+                "configuración (ValueLeg/ValueEpic = contadores; LastHero = último campeón).").font = Font(name=F, italic=True)
     # ---- Recursos
     rec = extras.get("recursos")
     if rec:

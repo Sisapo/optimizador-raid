@@ -137,6 +137,9 @@ AJUSTES = [
     ("ancho_busqueda", 250, "Combinaciones parciales que se conservan en cada paso (más = mejor y más lento)"),
     ("mejora_minima_pct", 5, "Solo se propone cambiar el equipo si mejora al menos este % (evita cambios inútiles)"),
     ("equipos_hydra", 3, "Nº de equipos distintos para Hydra (uno por llave)"),
+    ("rslhelper_carpeta", "", "Carpeta Config de RSL Helper (vacío = %APPDATA%\\RslHelper\\Config)"),
+    ("rslhelper_puerto", 8080, "Puerto WebSocket de RSL Helper (Sellfile Creator)"),
+    ("rslhelper_calibrar", "SI", "SI = usar las stats del juego que guarda RSL Helper para calibrar (maestrías, bendiciones…)"),
     ("minimo_vel_soporte", 0, "Velocidad mínima deseada para soportes (0 = sin mínimo)"),
 ]
 
@@ -252,6 +255,7 @@ REGLAS_LIMPIEZA = [
     ("accesorios_sin_faccion", "SI", "SI = proponer accesorios de facciones sin campeones tuyos a nivel 50+"),
     ("rarezas_campeon", "Common;Uncommon", "Rarezas de campeón que pueden proponerse como relleno"),
     ("nivel_max_campeon", 10, "Solo se proponen campeones de relleno hasta este nivel"),
+    ("dias_obsoleto", 180, "Artefacto libre que nadie ha equipado en estos días (dato de RSL Helper) = obsoleto"),
 ]
 CUENTA_HOJAS = ("GranSalon_Niveles", "Bonos_Zona", "Guardianes", "Reliquias", "Ajustes_Campeon", "Equipos_Fijos")
 
@@ -575,7 +579,8 @@ class Config:
         self.reglas_limpieza = {"sets_obsoletos": lista(g("sets_obsoletos")),
                                 "accesorios_sin_faccion": str(g("accesorios_sin_faccion")).upper() == "SI",
                                 "rarezas_campeon": lista(g("rarezas_campeon")),
-                                "nivel_max_campeon": int(float(g("nivel_max_campeon") or 10))}
+                                "nivel_max_campeon": int(float(g("nivel_max_campeon") or 10)),
+                                "dias_obsoleto": int(float(g("dias_obsoleto") or 180))}
         self.especiales = {}
         if "Ajustes_Campeon" in wb.sheetnames:
             for r in filas("Ajustes_Campeon"):

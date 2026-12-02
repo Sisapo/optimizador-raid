@@ -30,8 +30,12 @@ def _ids_en_equipos(formaciones):
     return {c.id for f in formaciones for c in f["equipo"]}
 
 
-def candidatos(cuenta, conf, inventario, formaciones):
+def candidatos(cuenta, conf, inventario, formaciones, rsl=None):
+    from datetime import date, timedelta
     r = conf.reglas_limpieza
+    limite = (date.today() - timedelta(days=r.get("dias_obsoleto", 180))).isoformat()
+    uso = rsl.ultimo_uso if rsl is not None and rsl.ok else {}
+    reservados = rsl.reservados if rsl is not None and rsl.ok else set()
     out = []
     obsoletos = set(r["sets_obsoletos"])
     facciones_utiles = {c.faccion for c in cuenta.campeones if c.nivel >= 50}
@@ -46,6 +50,8 @@ def candidatos(cuenta, conf, inventario, formaciones):
             motivo = x["motivo"]
         elif a.get("setKind") in obsoletos and x["puntuacion"] < conf.reglas_art["umbral_guardar"]:
             motivo = "Set marcado como obsoleto (%s)" % a.get("setKind")
+        elif uso.get(a["id"]) and uso[a["id"]] < limite and x["puntuacion"] < conf.reglas_art["umbral_guardar"]:
+            motivo = "Obsoleto: nadie lo lleva desde %s (RSL Helper)" % uso[a["id"]]
         elif x["accesorio"] and r["accesorios_sin_faccion"] and a.get("requiredFraction") \
                 and a.get("requiredFraction") not in facciones_utiles:
             motivo = "Accesorio de %s: no tienes campeones de esa facción a nivel 50+" % a.get("requiredFraction")
@@ -63,6 +69,8 @@ def candidatos(cuenta, conf, inventario, formaciones):
             continue
         if str(h.get("marker") or "None") not in ("None", "", "0"):
             continue  # marcado en el juego: se respeta (reservas para fusión, etc.)
+        if str(h.get("name") or "").strip().lower() in reservados:
+            continue  # material de una fusión que sigue RSL Helper
         out.append({"clave": "C:%s" % h["id"], "tipo": "Campeón",
                     "elemento": "%s · %s · %s nv %s" % (h.get("name"), h.get("rarity"), h.get("grade"), h.get("level")),
                     "donde": "Taberna/Colección" + (" (almacén)" if h.get("inStorage") else ""),

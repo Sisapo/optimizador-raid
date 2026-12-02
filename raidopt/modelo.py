@@ -420,6 +420,19 @@ class Campeon:
         crit = 1 + min(stats["PCRIT"], 100) / 100.0 * stats["DCRIT"] / 100.0
         return tasa * factor * crit * stats["VEL"] / 100.0
 
+    def aplicar_ajuste(self, dif):
+        """Ajuste de calibración (stats del juego - stats calculadas): maestrías, bendiciones, etc."""
+        self.ajuste = dict(dif)
+        for k, v in dif.items():
+            self.stats[k] += v
+        self.indice_danio = self._indice_danio(self.stats)
+
+    def con_ajuste(self, stats):
+        aj = getattr(self, "ajuste", None)
+        if not aj:
+            return stats
+        return {k: v + aj.get(k, 0) for k, v in stats.items()}
+
     def indice_danio_con(self, stats):
         return self._indice_danio(stats)
 
