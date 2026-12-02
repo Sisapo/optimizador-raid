@@ -1,0 +1,202 @@
+"""Optimizador de artefactos (búsqueda por haz / beam search).
+
+Para cada campeón de las formaciones, en orden de prioridad, busca la
+combinación de artefactos que cumple las stats mínimas del modo y maximiza su
+objetivo (daño si es atacante, velocidad y aguante si es soporte). Los
+artefactos asignados a un campeón dejan de estar disponibles para los demás.
+"""
+from .modelo import RANURAS, ACCESORIOS, STAT_RAID, pct, stats_con_artefactos, STATS
+
+
+def vector_artefacto(a, base):
+    v = dict.fromkeys(STATS, 0.0)
+    for b in [a.get("primaryBonus")] + list(a.get("secondaryBonuses") or []):
+        if not b:
+            continue
+        s = STAT_RAID.get(b.get("kind"))
+        if not s:
+            continue
+        val = float(b.get("value") or 0) + float(b.get("enhancement") or 0)
+        absoluto = b.get("isAbsolute", True)
+        if s in ("HP", "ATQ", "DEF", "VEL"):
+            v[s] += val if absoluto else base[s] * pct(val) / 100.0
+        elif s in ("PCRIT", "DCRIT"):
+            v[s] += pct(val)
+        else:
+            v[s] += val
+    return v
+
+
+class Objetivo:
+    def __init__(self, campeon, modo, atacante, especial=None):
+        self.c = campeon
+        self.especial = especial or {}
+        papel = self.especial.get("papel", "AUTO")
+        if papel in ("ATACANTE", "SOPORTE"):
+            atacante = papel == "ATACANTE"
+        self.atacante = atacante
+        self.min = {}
+        if modo["prec"] and campeon.necesita_prec:
+            self.min["PREC"] = modo["prec"]
+        if modo["vel"]:
+            self.min["VEL"] = modo["vel"]
+        if modo["res"]:
+            self.min["RES"] = modo["res"]
+        b = campeon.base
+        esc = {"ATK": "ATQ", "DEF": "DEF", "HP": "HP"}[campeon.escala_principal]
+        self.esc = esc
+        # pesos lineales para preseleccionar artefactos
+        if atacante:
+            self.w = {esc: 1.0 / max(1.0, b[esc]) * 100, "PCRIT": 1.0, "DCRIT": 0.8, "VEL": 1.2,
+                      "HP": 0.15 / max(1.0, b["HP"]) * 100, "DEF": 0.15 / max(1.0, b["DEF"]) * 100}
+        else:
+            self.w = {"VEL": 2.0, "HP": 0.6 / max(1.0, b["HP"]) * 100, "DEF": 0.6 / max(1.0, b["DEF"]) * 100,
+                      "RES": 0.3, esc: 0.3 / max(1.0, b[esc]) * 100}
+        for s in self.min:
+            self.w[s] = self.w.get(s, 0) + 1.0
+        self.no_subir = [s for s in self.especial.get("no_subir", []) if s in b]
+        self.priorizar = [s for s in self.especial.get("priorizar", []) if s in b]
+        for s in self.no_subir:
+            self.w[s] = -abs(self.w.get(s, 0.5)) - 0.5 / max(1.0, b[s]) * 100
+        for s in self.priorizar:
+            self.w[s] = self.w.get(s, 0) + (1.0 / max(1.0, b[s]) * 100 if s in ("HP", "ATQ", "DEF") else 1.0)
+
+    def puntuar_vector(self, v):
+        return sum(self.w.get(s, 0) * v[s] for s in v)
+
+    def valor(self, stats):
+        pen = 0.0
+        for s, m in self.min.items():
+            if stats[s] < m:
+                pen += (m - stats[s]) * 3.0
+        extra = 0.0
+        for s in self.no_subir:   # cuanto menos suba sobre la base, mejor
+            extra -= (stats[s] / max(1.0, self.c.base[s]) - 1.0) * 40
+        for s in self.priorizar:
+            extra += (stats[s] / max(1.0, self.c.base[s]) - 1.0) * 40 if s in ("HP", "ATQ", "DEF") else stats[s] * 0.5
+        if self.atacante:
+            crit_exceso = max(0.0, stats["PCRIT"] - 100)
+            st = dict(stats)
+            for s in self.no_subir:
+                st[s] = self.c.stats[s]
+            v = self.c.indice_danio_con(st) / max(1.0, self.c.indice_danio or 1.0) * 100 - crit_exceso * 0.5
+        else:
+            v = stats["VEL"] * 1.0 + stats["HP"] / max(1.0, self.c.base["HP"]) * 30 + \
+                stats["DEF"] / max(1.0, self.c.base["DEF"]) * 30
+        return v - pen + extra
+
+
+def optimizar_equipamiento(cuenta, conf, formaciones, log=print):
+    if conf.ajustes.get("optimizar_equipamiento", "SI").upper() != "SI":
+        return []
+    protegidos = {x.strip().lower() for x in conf.ajustes.get("proteger_equipo_de", "").split(";") if x.strip()}
+    usar_otros = conf.ajustes.get("usar_artefactos_de_otros", "SI").upper() == "SI"
+    k = conf.ajuste_int("candidatos_por_ranura", 10)
+    ancho = conf.ajuste_int("ancho_busqueda", 250)
+    mejora_min = conf.ajuste_int("mejora_minima_pct", 5)
+    por_id = {c.id: c for c in cuenta.campeones}
+    nombre_de = {c.id: c.nombre for c in cuenta.campeones}
+
+    # Orden de prioridad: según orden de modos, atacantes primero dentro de cada equipo
+    orden, vistos = [], set()
+    forms = [f for f in formaciones if f.get("fijo")] + [f for f in formaciones
+                                                         if not f.get("fijo") and not f.get("alternativa")]
+    for f in forms:
+        eq = sorted(f["equipo"], key=lambda c: -c.indice_danio)
+        for i, c in enumerate(eq):
+            if c.id not in vistos:
+                vistos.add(c.id)
+                atac = c.indice_danio > 0 and i < max(1, len(eq) // 2)
+                orden.append((c, f["modo"], atac))
+
+    bloqueados = set()  # artefactos ya asignados en esta propuesta
+    for c in cuenta.campeones:
+        if c.nombre.lower() in protegidos:
+            bloqueados.update(c.ids_artefactos)
+    prioritarios = {c.id for c, _, _ in orden}
+
+    resultados = []
+    for c, modo, atac in orden:
+        if c.nombre.lower() in protegidos:
+            continue
+        obj = Objetivo(c, modo, atac, conf.especial(c.nombre, modo["codigo"]))
+        zona = conf.bono_zona(modo["codigo"])
+        for s_ in list(obj.min):
+            if s_ in zona:
+                obj.min[s_] = obj.min[s_] - zona[s_]   # lo que falta lo pone el Gran Salón de esa zona
+        por_ranura = {r: [] for r in RANURAS}
+        for a in cuenta.artefactos.values():
+            if a["id"] in bloqueados:
+                continue
+            portador = a.get("_portador")
+            if portador and portador != c.id:
+                if not usar_otros:
+                    continue
+            r = a.get("kind")
+            if r not in por_ranura:
+                continue
+            if r in ACCESORIOS and a.get("requiredFraction") not in (None, "", "Unknown", c.faccion):
+                continue
+            por_ranura[r].append(a)
+        candidatos = {}
+        for r, lista in por_ranura.items():
+            punt = sorted(((obj.puntuar_vector(vector_artefacto(a, c.base)), a) for a in lista),
+                          key=lambda x: -x[0])
+            sel = [a for _, a in punt[:k]]
+            # incluir los mejores de sets de velocidad/precisión y el que ya lleva
+            for sk in ("AttackSpeed", "Accuracy", "AccuracyAndSpeed", "LifeDrain", "CriticalDamage"):
+                sel += [a for _, a in punt if a.get("setKind") == sk][:2]
+            sel += [a for a in lista if a["id"] in c.ids_artefactos]
+            uniq = {a["id"]: a for a in sel}
+            candidatos[r] = [None] + list(uniq.values())
+        # beam search (cada artefacto que hay que mover "cuesta" un poco, para no proponer cambios inútiles)
+        propios = set(c.ids_artefactos)
+        coste = abs(obj.valor(c.stats)) * mejora_min / 100.0 / 3.0 + 0.5
+        haz = [([], dict.fromkeys(STATS, 0.0))]
+        vec_cache = {}
+        for r in RANURAS:
+            nuevo = []
+            for elegidos, suma in haz:
+                for a in candidatos[r]:
+                    if a is None:
+                        nuevo.append((elegidos, suma))
+                        continue
+                    v = vec_cache.get(a["id"]) or vec_cache.setdefault(a["id"], vector_artefacto(a, c.base))
+                    s2 = {s: suma[s] + v[s] for s in suma}
+                    nuevo.append((elegidos + [a], s2))
+            nuevo.sort(key=lambda x: -(obj.valor({s: c.base[s] + x[1][s] for s in STATS})
+                                       - coste * sum(1 for a in x[0] if a["id"] not in propios)))
+            haz = nuevo[:ancho]
+        # evaluación final exacta con sets y Gran Salón
+        mejor, mejor_v, mejor_stats = None, -1e18, None
+        for elegidos, _ in haz[:max(30, ancho // 4)]:
+            st, _ = stats_con_artefactos(c.base, elegidos, cuenta, c.afinidad, faccion=c.faccion,
+                                         rareza=c.rareza)
+            v = obj.valor(st) - coste * sum(1 for a in elegidos if a["id"] not in propios)
+            if v > mejor_v:
+                mejor, mejor_v, mejor_stats = elegidos, v, st
+        actual_v = obj.valor(c.stats)
+        if mejor is None or mejor_v <= actual_v * (1 + mejora_min / 100.0) + 0.5:
+            mejor = [cuenta.artefactos[i] for i in c.ids_artefactos if i in cuenta.artefactos]
+            mejor_stats = c.stats
+            cambia = False
+        else:
+            cambia = True
+        bloqueados.update(a["id"] for a in mejor)
+        movimientos = []
+        for a in mejor:
+            p = a.get("_portador")
+            if p == c.id:
+                origen = "ya lo lleva"
+            elif p is None:
+                origen = "libre (inventario)"
+            else:
+                origen = "quitar a " + nombre_de.get(p, "otro campeón") + (
+                    " (se le reequipa después)" if p in prioritarios else "")
+            movimientos.append({"ranura": a.get("kind"), "artefacto": a, "origen": origen})
+        resultados.append({"campeon": c, "modo": modo, "atacante": atac, "cambia": cambia,
+                           "antes": dict(c.stats), "despues": mejor_stats, "minimos": obj.min,
+                           "movimientos": movimientos,
+                           "danio_antes": c.indice_danio, "danio_despues": c.indice_danio_con(mejor_stats)})
+    log("  · %d campeones revisados, %d con mejoras de equipo" % (len(resultados), sum(r["cambia"] for r in resultados)))
+    return resultados

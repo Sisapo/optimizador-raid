@@ -1,0 +1,508 @@
+"""Configuración editable (configuracion.xlsx).
+
+Todo lo que el optimizador "sabe" de cada modo de juego (stats mínimas, pesos
+de cada buff/debuff, requisitos, multiplicadores de daño, Gran Salón, jefes del
+Grim Forest) está en ese libro. Para cambiar el comportamiento solo hay que
+modificar una celda allí: el programa la vuelve a leer en cada ejecución y el
+informe Excel enlaza sus comprobaciones a la hoja «Referencias».
+"""
+import os
+from openpyxl import Workbook, load_workbook
+from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
+from openpyxl.comments import Comment
+from openpyxl.utils import get_column_letter
+
+from .modelo import DESCRIPCION_ETIQUETA
+
+F = "Arial"
+AZUL = Font(name=F, color="0000FF")
+NEGRITA = Font(name=F, bold=True, color="FFFFFF")
+CAB = PatternFill("solid", fgColor="1F3864")
+AMARILLO = PatternFill("solid", fgColor="FFF2CC")
+BORDE = Border(*(Side(style="thin", color="BFBFBF"),) * 4)
+
+FUENTE_HH_HYDRA = "HellHades, 'Best Hex Champions' (jul-2026): Normal 215 / Hard 265 / Brutal 330 / Nightmare 410 ACC"
+FUENTE_HH_FW = "HellHades, 'Why swapping your best gear...' : ~250 ACC para FW fase 21 (modo Normal)"
+ORIENTATIVO = "Orientativo: verificar con el Stages Tool de HellHades y ajustar"
+
+# Código, nombre, tipo, tamaño, activo, PREC, VEL, RES, peso daño, peso superv., peso utilidad, perfil, fuente
+MODOS = [
+    ("CB_UNM", "Clan Boss Ultra Pesadilla", "EQUIPO", 5, "SI", 250, 0, 0, 1.0, 1.0, 1.0, "CB", ORIENTATIVO),
+    ("HYDRA_NORMAL", "Hydra Normal", "EQUIPO", 6, "NO", 215, 0, 0, 1.0, 0.8, 1.0, "HYDRA", FUENTE_HH_HYDRA),
+    ("HYDRA_DIFICIL", "Hydra Difícil", "EQUIPO", 6, "SI", 265, 0, 0, 1.0, 0.9, 1.0, "HYDRA", FUENTE_HH_HYDRA),
+    ("HYDRA_BRUTAL", "Hydra Brutal", "EQUIPO", 6, "SI", 330, 0, 0, 1.0, 1.0, 1.0, "HYDRA", FUENTE_HH_HYDRA),
+    ("HYDRA_PESADILLA", "Hydra Pesadilla", "EQUIPO", 6, "SI", 410, 0, 0, 1.0, 1.2, 1.0, "HYDRA", FUENTE_HH_HYDRA),
+    ("QUIMERA", "Quimera", "EQUIPO", 5, "SI", 300, 0, 0, 1.0, 1.1, 1.0, "QUIMERA",
+     ORIENTATIVO + ". Tamaño de equipo y PREC por confirmar en el juego"),
+    ("FW_NORMAL", "Guerras de Facción (Normal)", "FACCION", 5, "SI", 250, 0, 0, 0.8, 1.2, 1.0, "FASES", FUENTE_HH_FW),
+    ("FW_DIFICIL", "Guerras de Facción (Difícil)", "FACCION", 5, "SI", 300, 0, 0, 0.8, 1.4, 1.0, "FASES", ORIENTATIVO),
+    ("DRAGON", "Guarida del Dragón 25", "EQUIPO", 5, "SI", 250, 0, 0, 1.0, 1.0, 1.0, "DRAGON", ORIENTATIVO),
+    ("ARANA", "Guarida de la Araña 25", "EQUIPO", 5, "SI", 250, 0, 0, 1.0, 0.8, 1.0, "ARANA", ORIENTATIVO),
+    ("CABALLERO_FUEGO", "Castillo del Caballero de Fuego 25", "EQUIPO", 5, "SI", 250, 0, 0, 1.0, 0.9, 1.0, "FASES", ORIENTATIVO),
+    ("GOLEM_HIELO", "Pico del Gólem de Hielo 25", "EQUIPO", 5, "SI", 250, 0, 0, 1.0, 1.1, 1.0, "FASES", ORIENTATIVO),
+    ("GEMELOS_HIERRO", "Fortaleza de los Gemelos de Hierro", "EQUIPO", 5, "NO", 250, 0, 0, 1.0, 1.0, 1.0, "FASES", ORIENTATIVO),
+    ("GRIM_FOREST", "Grim Forest (mazo modo Normal)", "MAZO", 10, "SI", 250, 0, 0, 0.8, 1.2, 1.2, "GRIM",
+     "Ayumilove / Lootbar: modo Normal con 10 campeones por mazo. HellHades: Block Debuffs es el buff más importante"),
+]
+
+PERFILES = {
+    "CB": {"BAJA_DEF": 10, "DEBILITAR": 9, "BAJA_ATQ": 9, "INMORTAL": 10, "BLOQ_DANIO": 6, "VENENO": 9,
+           "QUEMADURA_HP": 5, "SUBE_ATQ": 6, "SUBE_CRIT": 4, "SUBE_DEF": 5, "ATAQUE_ALIADO": 6, "CURACION": 6,
+           "LIMPIAR": 4, "EXTIENDE_BUFFS": 7, "EXTIENDE_DEBUFFS": 6, "SANGUIJUELA": 3, "BAJA_VEL": 3,
+           "SUBE_TM": 3, "REDUCE_CD": 4, "ESCUDO": 3, "PROTEGER_ALIADO": 4, "ACTIVAR_DOT": 5, "DANIO_FIJO": 3},
+    "HYDRA": {"BAJA_DEF": 10, "DEBILITAR": 9, "VENENO": 6, "QUEMADURA_HP": 8, "PROVOCAR": 7, "BLOQ_BUFFS": 7,
+              "BAJA_PREC": 6, "CONTROL": 4, "VELO": 5, "REVIVIR": 7, "CURACION": 6, "LIMPIAR": 6,
+              "BLOQ_DEBUFFS": 6, "SUBE_ATQ": 6, "SUBE_DEF": 5, "SUBE_RES": 4, "ATAQUE_ALIADO": 7,
+              "EXTIENDE_DEBUFFS": 5, "EXTIENDE_BUFFS": 4, "ESCUDO": 4, "PROTEGER_ALIADO": 5, "SUBE_TM": 4,
+              "INMORTAL": 4, "REDUCE_CD": 3, "ACTIVAR_DOT": 5, "AOE": 4, "DESTRUYE_HP": 3},
+    "QUIMERA": {"BAJA_DEF": 10, "DEBILITAR": 9, "BLOQ_BUFFS": 8, "BAJA_PREC": 6, "QUITA_BUFFS": 5,
+                "QUEMADURA_HP": 6, "VENENO": 5, "REVIVIR": 6, "CURACION": 6, "LIMPIAR": 6, "BLOQ_DEBUFFS": 6,
+                "SUBE_ATQ": 6, "SUBE_DEF": 5, "ATAQUE_ALIADO": 6, "EXTIENDE_BUFFS": 5, "EXTIENDE_DEBUFFS": 5,
+                "ESCUDO": 4, "PROTEGER_ALIADO": 4, "SUBE_TM": 4, "INMORTAL": 4, "SUBE_VEL": 4},
+    "FASES": {"AOE": 8, "CONTROL": 6, "BAJA_DEF": 8, "DEBILITAR": 6, "BAJA_TM": 6, "CURACION": 7, "LIMPIAR": 6,
+              "REVIVIR": 7, "BLOQ_DEBUFFS": 7, "SUBE_TM": 6, "PROVOCAR": 5, "QUITA_BUFFS": 5, "ESCUDO": 5,
+              "SUBE_DEF": 5, "SUBE_ATQ": 5, "PROTEGER_ALIADO": 5, "INMORTAL": 6, "BLOQ_BUFFS": 4,
+              "AUMENTA_CD": 4, "SUBE_VEL": 5, "QUEMADURA_HP": 4, "VENENO": 3, "REDUC_CURA": 3},
+    "DRAGON": {"BAJA_DEF": 10, "DEBILITAR": 8, "VENENO": 7, "QUEMADURA_HP": 6, "CURACION": 7, "LIMPIAR": 5,
+               "BLOQ_DEBUFFS": 5, "SUBE_ATQ": 6, "SUBE_DEF": 5, "ATAQUE_ALIADO": 5, "REVIVIR": 5, "AOE": 3,
+               "ESCUDO": 4, "SUBE_TM": 4, "BAJA_VEL": 4},
+    "ARANA": {"AOE": 10, "CONTROL": 6, "REDUC_CURA": 8, "BAJA_TM": 5, "BAJA_DEF": 7, "DEBILITAR": 5,
+              "CURACION": 5, "SUBE_ATQ": 5, "SUBE_TM": 5, "QUEMADURA_HP": 5, "VENENO": 4, "LIMPIAR": 4},
+    "GRIM": {"BLOQ_DEBUFFS": 10, "LIMPIAR": 7, "QUEMADURA_HP": 8, "REDUC_CURA": 6, "CURACION": 7, "REVIVIR": 7,
+             "BAJA_DEF": 8, "DEBILITAR": 7, "ESCUDO": 5, "PROTEGER_ALIADO": 5, "INMORTAL": 5, "SUBE_DEF": 5,
+             "SUBE_ATQ": 5, "BLOQ_BUFFS": 5, "QUITA_BUFFS": 5, "SUBE_TM": 5, "BAJA_TM": 4, "AOE": 4,
+             "CONTROL": 4, "VENENO": 4, "EXTIENDE_BUFFS": 4, "PROVOCAR": 3},
+}
+
+REQUISITOS = [
+    ("CB_UNM", "BAJA_DEF", 30), ("CB_UNM", "BAJA_ATQ|INMORTAL|BLOQ_DANIO", 40), ("CB_UNM", "DEBILITAR", 10),
+    ("HYDRA_*", "BAJA_DEF", 30), ("HYDRA_*", "DEBILITAR", 15), ("HYDRA_*", "PROVOCAR|CONTROL", 15),
+    ("HYDRA_*", "CURACION|REVIVIR", 20),
+    ("QUIMERA", "BAJA_DEF", 30), ("QUIMERA", "BLOQ_BUFFS|QUITA_BUFFS", 15), ("QUIMERA", "CURACION|REVIVIR", 20),
+    ("FW_*", "CURACION|REVIVIR|ESCUDO|PROTEGER_ALIADO|INMORTAL", 25), ("FW_*", "BAJA_DEF|DEBILITAR", 10),
+    ("DRAGON", "BAJA_DEF", 25), ("DRAGON", "CURACION|REVIVIR|ESCUDO", 20),
+    ("ARANA", "AOE", 30), ("ARANA", "REDUC_CURA|CONTROL", 10),
+    ("CABALLERO_FUEGO", "BAJA_TM|AUMENTA_CD", 15), ("CABALLERO_FUEGO", "CURACION|ESCUDO|REVIVIR", 15),
+    ("GOLEM_HIELO", "CURACION|REVIVIR", 25), ("GEMELOS_HIERRO", "CURACION|REVIVIR|ESCUDO", 20),
+    ("GRIM_FOREST", "BLOQ_DEBUFFS", 30), ("GRIM_FOREST", "CURACION|REVIVIR", 20),
+]
+
+MULTIPLICADORES = [
+    ("BAJA_DEF", 1.50, "Reducción de defensa del objetivo; el efecto real depende de la defensa del jefe"),
+    ("DEBILITAR", 1.25, "Weaken 25 %: +25 % de daño recibido"),
+    ("SUBE_ATQ", 1.20, "Aumento de ataque 50 % (solo beneficia a quien escala con ATQ)"),
+    ("SUBE_CRIT", 1.08, "Aumento de prob./daño crítico"),
+    ("ATAQUE_ALIADO", 1.15, "Turnos de ataque adicionales para el equipo"),
+    ("VENENO", 1.15, "Daño de veneno contra jefes con mucha vida"),
+    ("QUEMADURA_HP", 1.10, "Quemadura de HP"),
+    ("SUBE_TM", 1.08, "Más turnos de equipo"),
+    ("BAJA_VEL", 1.05, "El jefe actúa menos"),
+]
+
+GRAN_SALON = [  # stat, valores nivel 1..10
+    ("HP", [2, 3, 4, 6, 8, 10, 12, 14, 17, 20], "% sobre base. Tabla exacta del juego (captura del usuario 02/12/2026)"),
+    ("ATQ", [2, 3, 4, 6, 8, 10, 12, 14, 17, 20], "% sobre base. Tabla exacta del juego"),
+    ("DEF", [2, 3, 4, 6, 8, 10, 12, 14, 17, 20], "% sobre base. Tabla exacta del juego"),
+    ("DCRIT", [3, 5, 8, 10, 13, 15, 18, 20, 23, 25], "Nivel 10 = 25 exacto; niveles intermedios aproximados"),
+    ("PREC", [8, 16, 24, 32, 40, 48, 56, 64, 72, 80], "Nivel 10 = 80 exacto; niveles intermedios aproximados"),
+    ("RES", [8, 16, 24, 32, 40, 48, 56, 64, 72, 80], "Nivel 10 = 80 exacto; niveles intermedios aproximados"),
+]
+GRAN_SALON_NIVELES = [  # afinidad, HP, ATQ, DEF, DCRIT, RES, PREC (niveles del usuario)
+    ("magic", 7, 6, 7, 10, 10, 10),
+    ("spirit", 10, 9, 8, 10, 10, 10),
+    ("force", 10, 10, 10, 10, 10, 10),
+    ("void", 10, 10, 10, 10, 10, 10),
+]
+
+GRIM_JEFES = [
+    ("Mimic", "REDUC_CURA", "Ayumilove: usar reducción de curación contra Mimic"),
+    ("Tauraze the Bestial Flame", "BLOQ_DEBUFFS|LIMPIAR", "Ayumilove: alterna Quemadura de HP y Bloqueo de habilidades (contramedida inferida)"),
+    ("Maximoz the Weeping Blade", "BLOQ_DEBUFFS", "Ayumilove: Block Debuffs constante"),
+    ("Maximoz the Weeping Blade", "QUEMADURA_HP", "Ayumilove: HP Burn para superar su Poison Cloud"),
+    ("Leshun the Entangled One", "QUEMADURA_HP", "Ayumilove: HP Burn para superar sus pasivas defensivas"),
+    ("Draugnell the Eternal Gatherer", "BLOQ_DEBUFFS", "Genérico: completar con la guía del jefe"),
+    ("Isheth the Crimson Siren", "BLOQ_DEBUFFS", "Genérico: completar con la guía del jefe"),
+    ("Phrygius the Trovemaster", "BLOQ_DEBUFFS", "Genérico: completar con la guía del jefe"),
+]
+
+AJUSTES = [
+    ("nivel_minimo", 50, "Solo se consideran campeones de este nivel o superior"),
+    ("ignorar_almacen", "SI", "SI = no usar campeones guardados en el Almacén"),
+    ("excluir_campeones", "", "Nombres separados por ';' que nunca se propondrán"),
+    ("proteger_equipo_de", "", "Nombres separados por ';' cuyos artefactos no se tocarán"),
+    ("candidatos_por_modo", 16, "Campeones preseleccionados por modo antes de combinar (más = más lento)"),
+    ("optimizar_equipamiento", "SI", "SI = proponer cambios de artefactos para alcanzar las stats"),
+    ("usar_artefactos_de_otros", "SI", "SI = se pueden mover artefactos que lleva otro campeón no prioritario"),
+    ("candidatos_por_ranura", 10, "Artefactos por ranura que se prueban en la búsqueda"),
+    ("ancho_busqueda", 250, "Combinaciones parciales que se conservan en cada paso (más = mejor y más lento)"),
+    ("mejora_minima_pct", 5, "Solo se propone cambiar el equipo si mejora al menos este % (evita cambios inútiles)"),
+    ("equipos_hydra", 3, "Nº de equipos distintos para Hydra (uno por llave)"),
+    ("minimo_vel_soporte", 0, "Velocidad mínima deseada para soportes (0 = sin mínimo)"),
+]
+
+
+BONOS_ZONA = [  # zona (código o prefijo*), stat, valor total actual
+    ("HYDRA_*", "HP", 6, "% · nivel 3/10 (captura del usuario, 02/12/2026)"),
+    ("HYDRA_*", "ATQ", 4, "% · nivel 2/10"),
+    ("HYDRA_*", "DEF", 4, "% · nivel 2/10"),
+    ("HYDRA_*", "IGNORA_DEF", 20, "% · nivel 10/10"),
+    ("HYDRA_*", "VEL", 14, "puntos · nivel 7/10"),
+    ("HYDRA_*", "DCRIT", 18, "% · nivel 6/10"),
+    ("HYDRA_*", "RES", 72, "puntos · nivel 9/10"),
+    ("HYDRA_*", "PREC", 40, "puntos · nivel 5/10"),
+    ("CABALLERO_FUEGO", "VEL", 0, "Rellenar con tus niveles (Gran Salón > Area Bonuses)"),
+]
+
+RELIQUIAS = [  # campeón, modos, reliquia, daño a jefes %, ATQ%, DEF%, HP%, VEL, PREC, RES, PCRIT, DCRIT, nota
+    ("Titus", "HYDRA_PESADILLA", "Pergamino del Velo", 10, 0, 0, 0, 0, 0, 0, 0, 0,
+     "2 esferas = +10 % daño a jefes (dato del usuario). Una se toma prestada de la reliquia de Othorion"),
+    ("Othorion", "HYDRA_BRUTAL", "(nombre de su reliquia)", 0, 0, 0, 0, 0, 0, 0, 0, 0,
+     "Antes de Brutal se le devuelve la esfera a Othorion: rellenar sus bonos"),
+]
+
+# facción (código RTK), rareza, HP%, ATQ%, DEF%, VEL, PREC, RES, excepciones, nota
+_L = ("Legendary",)
+GUARDIANES = [
+    ("BannerLords", "Legendary", 10, 10, 10, 0, 30, 30, "HYDRA_*:HP", "Hidalgos: VEL vacío. El usuario quita el de HP antes de Hydra (Titus)"),
+    ("BannerLords", "Epic", 10, 10, 10, 6, 15, 15, "", ""),
+    ("HighElves", "Legendary", 10, 10, 10, 10, 30, 30, "", "Altos Elfos: completo"),
+    ("HighElves", "Epic", 10, 10, 10, 6, 15, 15, "", ""),
+    ("SacredOrder", "Legendary", 10, 10, 0, 0, 0, 0, "", "Orden Sagrada: PREC/RES vacío; DEF y VEL bloqueados"),
+    ("SacredOrder", "Epic", 10, 10, 10, 6, 15, 15, "", ""),
+    ("Barbarians", "Legendary", 10, 10, 0, 0, 0, 0, "", "Bárbaros: PREC/RES vacío; DEF y VEL bloqueados"),
+    ("Barbarians", "Epic", 10, 10, 10, 6, 15, 15, "", ""),
+    ("OgrynTribes", "Legendary", 10, 10, 10, 0, 30, 30, "", "Tribus Ogryn: VEL vacío"),
+    ("OgrynTribes", "Epic", 10, 10, 10, 6, 15, 15, "", ""),
+    ("LizardMen", "Legendary", 0, 0, 0, 0, 0, 0, "", "Hombres Lagarto: legendarios sin guardianes"),
+    ("LizardMen", "Epic", 10, 10, 10, 6, 15, 15, "", ""),
+    ("Skinwalkers", "Legendary", 10, 10, 10, 10, 30, 30, "", "Cambiapieles: completo"),
+    ("Skinwalkers", "Epic", 10, 10, 10, 6, 15, 15, "", ""),
+    ("Orcs", "Legendary", 10, 10, 10, 0, 30, 30, "", "Orcos: VEL vacío"),
+    ("Orcs", "Epic", 10, 10, 10, 6, 15, 15, "", ""),
+    ("Demonspawn", "Legendary", 10, 10, 0, 0, 0, 0, "", "Engendros Demoníacos: solo HP y ATQ"),
+    ("Demonspawn", "Epic", 10, 10, 10, 6, 15, 15, "", ""),
+    ("UndeadHordes", "Legendary", 10, 10, 10, 10, 30, 30, "", "Hordas No Muertas: completo"),
+    ("UndeadHordes", "Epic", 10, 10, 10, 6, 15, 15, "", ""),
+    ("DarkElves", "Legendary", 10, 10, 0, 0, 30, 30, "", "Elfos Oscuros: DEF vacío, VEL bloqueado"),
+    ("DarkElves", "Epic", 10, 10, 10, 6, 15, 15, "", ""),
+    ("KnightsRevenant", "Legendary", 10, 10, 10, 10, 30, 30, "", "Caballeros Revenantes: completo"),
+    ("KnightsRevenant", "Epic", 10, 10, 10, 6, 15, 15, "", ""),
+    ("Dwarves", "Legendary", 10, 10, 0, 0, 30, 30, "", "Enanos: DEF vacío, VEL bloqueado"),
+    ("Dwarves", "Epic", 10, 10, 10, 6, 15, 15, "", ""),
+    ("Samurai", "Legendary", 10, 10, 0, 0, 0, 0, "", "Shadowkin (código interno Samurai): solo HP y ATQ"),
+    ("Samurai", "Epic", 10, 10, 10, 6, 15, 15, "", ""),
+    ("Shadowkin", "Legendary", 10, 10, 0, 0, 0, 0, "", "Alias de Samurai por si RTK usa este nombre"),
+    ("Shadowkin", "Epic", 10, 10, 10, 6, 15, 15, "", ""),
+    ("NyresanElves", "Legendary", 0, 0, 0, 0, 0, 0, "", "Sylvan Watchers (código interno NyresanElves): legendarios sin guardianes"),
+    ("NyresanElves", "Epic", 10, 10, 10, 6, 15, 15, "", ""),
+    ("SylvanWatchers", "Legendary", 0, 0, 0, 0, 0, 0, "", "Alias de NyresanElves"),
+    ("SylvanWatchers", "Epic", 10, 10, 10, 6, 15, 15, "", ""),
+    ("Argonites", "Legendary", 0, 0, 0, 0, 0, 0, "", "Argonitas: legendarios sin guardianes"),
+    ("Argonites", "Epic", 10, 10, 0, 0, 15, 15, "", "Argonitas épicos: DEF vacío, VEL bloqueado"),
+]
+
+CAMPEONES_ESPECIALES = [
+    ("Titus", "ATACANTE", "HP", "", "*",
+     "Indicado por el usuario: pega más con poca vida (escudo). Quitar Guardianes de facción antes de Hydra"),
+]
+EQUIPOS_FIJOS = [
+    ("HYDRA_PESADILLA", "Mad Hatter", "Androc", "Titus", "Pheidi", "Wixmel", "Lamatsu",
+     "Equipo del usuario: 3.500 M de daño. Revisar nombres exactos tras la primera extracción"),
+]
+
+
+def _cabecera(ws, titulos, anchos):
+    for i, (t, w) in enumerate(zip(titulos, anchos), 1):
+        c = ws.cell(row=1, column=i, value=t)
+        c.font = NEGRITA
+        c.fill = CAB
+        c.alignment = Alignment(wrap_text=True, vertical="center")
+        ws.column_dimensions[get_column_letter(i)].width = w
+    ws.freeze_panes = "A2"
+
+
+def _fila(ws, r, valores, editable_desde=1):
+    for i, v in enumerate(valores, 1):
+        c = ws.cell(row=r, column=i, value=v)
+        c.font = AZUL if i >= editable_desde else Font(name=F)
+        c.border = BORDE
+
+
+def crear_configuracion(ruta):
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Leeme"
+    lineas = [
+        "CONFIGURACIÓN DEL OPTIMIZADOR RAID — hoja de referencia única",
+        "",
+        "Cómo se usa:",
+        "• Texto AZUL = valor editable. Cambia el valor aquí y vuelve a ejecutar el programa: todo el informe se recalcula.",
+        "• Modos: activa/desactiva modos, tamaño de equipo y stats mínimas (precisión, velocidad, resistencia).",
+        "• Pesos: importancia (0-10) de cada efecto de habilidad en cada perfil de modo. 0 = no cuenta.",
+        "• Requisitos: efectos imprescindibles. 'A|B' significa 'A o B'. 'HYDRA_*' se aplica a todos los Hydra.",
+        "• Multiplicadores: cuánto aumenta el daño del equipo tener cada efecto (estimación relativa).",
+        "• GranSalon: bono por nivel del Gran Salón (valores orientativos: compruébalos en el juego).",
+        "• GrimForest: efectos que conviene tener en el mazo para cada jefe.",
+        "• Ajustes: parámetros generales.",
+        "",
+        "Valores marcados como 'Orientativo' proceden de guías de la comunidad; contrástalos con el Stages Tool",
+        "de HellHades (hellhades.com) para la fase concreta que juegues.",
+    ]
+    for i, l in enumerate(lineas, 1):
+        ws.cell(row=i, column=1, value=l).font = Font(name=F, bold=(i == 1), size=12 if i == 1 else 10)
+    ws.column_dimensions["A"].width = 110
+
+    ws = wb.create_sheet("Modos")
+    _cabecera(ws, ["Código", "Nombre", "Tipo (EQUIPO/FACCION/MAZO)", "Tamaño", "Activo (SI/NO)", "PREC mín.",
+                   "VEL mín.", "RES mín.", "Peso daño", "Peso supervivencia", "Peso utilidad", "Perfil de pesos",
+                   "Fuente / nota"], [17, 34, 14, 8, 8, 9, 9, 9, 9, 12, 10, 12, 70])
+    for r, m in enumerate(MODOS, 2):
+        _fila(ws, r, m, editable_desde=2)
+        ws.cell(row=r, column=13).font = Font(name=F, italic=True, color="595959")
+        if "Orientativo" in str(m[12]):
+            ws.cell(row=r, column=6).fill = AMARILLO
+
+    ws = wb.create_sheet("Pesos")
+    perfiles = list(PERFILES)
+    _cabecera(ws, ["Etiqueta", "Descripción"] + perfiles, [18, 34] + [10] * len(perfiles))
+    etiquetas = sorted(DESCRIPCION_ETIQUETA)
+    for r, et in enumerate(etiquetas, 2):
+        _fila(ws, r, [et, DESCRIPCION_ETIQUETA[et]] + [PERFILES[p].get(et, 0) for p in perfiles], editable_desde=3)
+
+    ws = wb.create_sheet("Requisitos")
+    _cabecera(ws, ["Modo (admite *)", "Etiquetas (A|B = A o B)", "Penalización si falta"], [18, 50, 18])
+    for r, x in enumerate(REQUISITOS, 2):
+        _fila(ws, r, x)
+
+    ws = wb.create_sheet("Multiplicadores")
+    _cabecera(ws, ["Etiqueta", "Multiplicador de daño del equipo", "Nota"], [18, 16, 70])
+    for r, x in enumerate(MULTIPLICADORES, 2):
+        _fila(ws, r, x)
+        ws.cell(row=r, column=2).number_format = "0.00"
+
+    ws = wb.create_sheet("GranSalon")
+    _cabecera(ws, ["Stat"] + ["Nv %d" % i for i in range(1, 11)] + ["Nota"], [8] + [7] * 10 + [50])
+    for r, (s, vals, nota) in enumerate(GRAN_SALON, 2):
+        _fila(ws, r, [s] + vals + [nota], editable_desde=2)
+        for col in range(2, 12):
+            ws.cell(row=r, column=col).fill = AMARILLO
+
+    ws = wb.create_sheet("GranSalon_Niveles")
+    _cabecera(ws, ["Afinidad", "HP", "ATQ", "DEF", "DCRIT", "RES", "PREC", "Nota"], [12, 7, 7, 7, 8, 7, 7, 70])
+    for r, x in enumerate(GRAN_SALON_NIVELES, 2):
+        _fila(ws, r, list(x) + ["Niveles 0-10 de Affinity Bonuses (captura 02/12/2026)" if r == 2 else ""], 2)
+    ws.cell(row=len(GRAN_SALON_NIVELES) + 3, column=1,
+            value="Si esta hoja tiene datos, se usa en lugar de lo que lea Raid Toolkit. Afinidades: magic, spirit, "
+                  "force, void.").font = Font(name=F, italic=True)
+
+    ws = wb.create_sheet("GrimForest")
+    _cabecera(ws, ["Jefe", "Etiquetas útiles (A|B)", "Fuente / nota"], [32, 30, 80])
+    for r, x in enumerate(GRIM_JEFES, 2):
+        _fila(ws, r, x)
+
+    ws = wb.create_sheet("Bonos_Zona")
+    _cabecera(ws, ["Zona (código modo, admite *)", "Stat", "Valor TOTAL actual", "Nota"], [26, 12, 16, 60])
+    for r, x in enumerate(BONOS_ZONA, 2):
+        _fila(ws, r, x)
+    ws.cell(row=len(BONOS_ZONA) + 3, column=1,
+            value="Gran Salón > Area Bonuses: solo se aplican en esa zona. HP/ATQ/DEF/DCRIT en %, VEL/RES/PREC en puntos. "
+                  "Pon el valor que muestra el juego, no el nivel.").font = Font(name=F, italic=True)
+
+    ws = wb.create_sheet("Reliquias")
+    _cabecera(ws, ["Campeón", "Modos (código; separados por ';' o *)", "Reliquia", "Daño a jefes %", "ATQ %",
+                   "DEF %", "HP %", "VEL", "PREC", "RES", "Prob. crít.", "Daño crít.", "Nota (esferas, préstamos…)"],
+              [20, 26, 24, 10, 7, 7, 7, 7, 7, 7, 9, 9, 70])
+    for r, x in enumerate(RELIQUIAS, 2):
+        _fila(ws, r, x)
+    ws.cell(row=len(RELIQUIAS) + 3, column=1,
+            value="Pon el bono TOTAL que da la reliquia con sus esferas en ese modo. Si mueves una esfera entre "
+                  "reliquias según el modo, pon una fila por modo.").font = Font(name=F, italic=True)
+
+    ws = wb.create_sheet("Guardianes")
+    _cabecera(ws, ["Facción (código)", "Rareza", "HP %", "ATQ %", "DEF %", "VEL", "PREC", "RES",
+                   "Quitar en modos (MODO:STAT; ...)", "Nota"], [16, 11, 7, 7, 7, 7, 7, 7, 26, 70])
+    for r, x in enumerate(GUARDIANES, 2):
+        _fila(ws, r, x)
+    ws.cell(row=len(GUARDIANES) + 3, column=1,
+            value="Solo cuentan las ranuras ACTIVAS (texto verde en el juego). Datos de las capturas del usuario "
+                  "(02/12/2026). Al llenar una ranura, cambia aquí su valor. 'HYDRA_*:HP' = no aplicar el HP en Hydra.").font = Font(name=F, italic=True)
+
+    ws = wb.create_sheet("Ajustes_Campeon")
+    _cabecera(ws, ["Campeón (nombre del juego)", "Papel (AUTO/ATACANTE/SOPORTE)", "No subir (stats sep. ';')",
+                   "Priorizar (stats sep. ';')", "Modos (código o *)", "Nota"], [26, 16, 18, 18, 18, 80])
+    for r, x in enumerate(CAMPEONES_ESPECIALES, 2):
+        _fila(ws, r, x)
+    ws.cell(row=len(CAMPEONES_ESPECIALES) + 3, column=1,
+            value="Stats válidas: HP, ATQ, DEF, VEL, RES, PREC, PCRIT, DCRIT").font = Font(name=F, italic=True)
+
+    ws = wb.create_sheet("Equipos_Fijos")
+    _cabecera(ws, ["Código modo", "Campeón 1", "Campeón 2", "Campeón 3", "Campeón 4", "Campeón 5", "Campeón 6",
+                   "Nota"], [18, 16, 16, 16, 16, 16, 16, 70])
+    for r, x in enumerate(EQUIPOS_FIJOS, 2):
+        _fila(ws, r, x)
+    ws.cell(row=len(EQUIPOS_FIJOS) + 3, column=1,
+            value="La app detecta sola tus equipos guardados de Hydra/Quimera/Clan Boss. Esta hoja solo se usa si un modo "
+                  "no se detecta. Con equipo fijo se optimiza ESE equipo y la propuesta de la app sale aparte.").font = Font(name=F, italic=True)
+
+    ws = wb.create_sheet("Ajustes")
+    _cabecera(ws, ["Clave", "Valor", "Descripción"], [26, 14, 80])
+    for r, x in enumerate(AJUSTES, 2):
+        _fila(ws, r, x)
+        ws.cell(row=r, column=1).font = Font(name=F)
+        ws.cell(row=r, column=3).font = Font(name=F, color="595959")
+    wb.save(ruta)
+
+
+def normalizar(t):
+    import unicodedata
+    t = unicodedata.normalize("NFD", str(t or "")).encode("ascii", "ignore").decode()
+    return " ".join(t.lower().replace("-", " ").split())
+
+
+class Config:
+    def __init__(self, ruta):
+        if not os.path.exists(ruta):
+            crear_configuracion(ruta)
+        wb = load_workbook(ruta, data_only=True)
+        filas = lambda n: [r for r in wb[n].iter_rows(min_row=2, values_only=True) if r and r[0] not in (None, "")]
+        self.modos = []
+        for r in filas("Modos"):
+            self.modos.append({
+                "codigo": str(r[0]).strip(), "nombre": r[1] or r[0], "tipo": str(r[2] or "EQUIPO").upper(),
+                "tamano": int(r[3] or 5), "activo": str(r[4] or "SI").upper() == "SI",
+                "prec": float(r[5] or 0), "vel": float(r[6] or 0), "res": float(r[7] or 0),
+                "p_danio": float(r[8] if r[8] is not None else 1), "p_superv": float(r[9] if r[9] is not None else 1),
+                "p_util": float(r[10] if r[10] is not None else 1), "perfil": str(r[11] or "FASES"),
+                "fuente": r[12] or "",
+            })
+        ws = wb["Pesos"]
+        cab = [c.value for c in ws[1]]
+        self.pesos = {p: {} for p in cab[2:] if p}
+        for r in filas("Pesos"):
+            for i, p in enumerate(cab[2:], 2):
+                if p:
+                    self.pesos[p][r[0]] = float(r[i] or 0)
+        self.requisitos = [(str(r[0]), [x.strip() for x in str(r[1]).split("|") if x.strip()], float(r[2] or 0))
+                           for r in filas("Requisitos")]
+        self.multiplicadores = {r[0]: float(r[1] or 1) for r in filas("Multiplicadores")}
+        self.gran_salon = {r[0]: [float(x or 0) for x in r[1:11]] for r in filas("GranSalon")}
+        self.gs_niveles = {}
+        if "GranSalon_Niveles" in wb.sheetnames:
+            for r in filas("GranSalon_Niveles"):
+                self.gs_niveles[str(r[0]).strip().lower()] = {
+                    k: int(v or 0) for k, v in zip(["HP", "ATQ", "DEF", "DCRIT", "RES", "PREC"], r[1:7])}
+        self.grim = [(r[0], [x.strip() for x in str(r[1]).split("|") if x.strip()], r[2] or "") for r in filas("GrimForest")]
+        self.ajustes = {str(r[0]): ("" if r[1] is None else str(r[1])) for r in filas("Ajustes")}
+        self.zonas = []
+        if "Bonos_Zona" in wb.sheetnames:
+            for r in filas("Bonos_Zona"):
+                self.zonas.append((str(r[0]).strip(), str(r[1] or "").strip().upper(), float(r[2] or 0)))
+        self.guardianes = {}
+        if "Guardianes" in wb.sheetnames:
+            for r in filas("Guardianes"):
+                r = list(r) + [None] * 10
+                exc = []
+                for t in str(r[8] or "").split(";"):
+                    if ":" in t:
+                        mo, st = t.split(":", 1)
+                        exc.append((mo.strip().upper(), st.strip().upper()))
+                self.guardianes[(normalizar(r[0]).replace(" ", ""), str(r[1] or "").strip().lower())] = {
+                    "bonos": dict(zip(["HP", "ATQ", "DEF", "VEL", "PREC", "RES"], [float(x or 0) for x in r[2:8]])),
+                    "excepciones": exc}
+        self.reliquias = []
+        if "Reliquias" in wb.sheetnames:
+            for r in filas("Reliquias"):
+                r = list(r) + [None] * 13
+                modos = [t.strip().upper() for t in str(r[1] or "*").replace(",", ";").split(";") if t.strip()]
+                vals = dict(zip(["JEFES", "ATQ", "DEF", "HP", "VEL", "PREC", "RES", "PCRIT", "DCRIT"],
+                                [float(x or 0) for x in r[3:12]]))
+                self.reliquias.append({"campeon": normalizar(r[0]), "modos": modos, "nombre": r[2] or "", "bonos": vals})
+        self.especiales = {}
+        if "Ajustes_Campeon" in wb.sheetnames:
+            for r in filas("Ajustes_Campeon"):
+                lista = lambda x: [t.strip().upper() for t in str(x or "").replace(",", ";").split(";") if t.strip()]
+                self.especiales.setdefault(normalizar(r[0]), []).append({
+                    "papel": str(r[1] or "AUTO").upper(), "no_subir": lista(r[2]), "priorizar": lista(r[3]),
+                    "modos": lista(r[4]) or ["*"]})
+        self.fijos = {}
+        if "Equipos_Fijos" in wb.sheetnames:
+            for r in filas("Equipos_Fijos"):
+                self.fijos[str(r[0]).strip()] = [str(x).strip() for x in r[1:7] if x not in (None, "")]
+
+    def bono_zona(self, codigo):
+        out = {}
+        for patron, stat, v in self.zonas:
+            if patron == codigo or (patron.endswith("*") and codigo.startswith(patron[:-1])):
+                out[stat] = out.get(stat, 0) + v
+        return out
+
+    def guardian(self, faccion, rareza):
+        return self.guardianes.get((normalizar(faccion).replace(" ", ""), str(rareza or "").lower()))
+
+    def reliquia(self, nombre, codigo):
+        n = normalizar(nombre)
+        for x in self.reliquias:
+            if x["campeon"] == n and ("*" in x["modos"] or codigo.upper() in x["modos"]):
+                return x
+        return None
+
+    def stats_en_zona(self, c, codigo, stats=None):
+        """Stats del campeón en un modo: añade bonos de zona del Gran Salón y su reliquia de ese modo."""
+        st = dict(stats or c.stats)
+        rel = self.reliquia(c.nombre, codigo)
+        bonos = dict(self.bono_zona(codigo))
+        if rel:
+            for k, v in rel["bonos"].items():
+                if k != "JEFES" and v:
+                    bonos[k] = bonos.get(k, 0) + v
+        g = self.guardian(c.faccion, c.rareza)
+        if g:  # guardianes que el usuario retira en este modo
+            for patron, stat in g["excepciones"]:
+                if patron == codigo.upper() or (patron.endswith("*") and codigo.upper().startswith(patron[:-1])):
+                    bonos[stat] = bonos.get(stat, 0) - g["bonos"].get(stat, 0)
+        for k, v in bonos.items():
+            if k in ("HP", "ATQ", "DEF"):
+                st[k] += c.base[k] * v / 100.0
+            elif k in st:
+                st[k] += v
+        return st
+
+    def especial(self, nombre, codigo):
+        for e in self.especiales.get(normalizar(nombre), []):
+            if "*" in e["modos"] or codigo.upper() in e["modos"]:
+                return e
+        return None
+
+    def ajuste_int(self, k, defecto):
+        try:
+            return int(float(self.ajustes.get(k, defecto)))
+        except ValueError:
+            return defecto
+
+    def requisitos_de(self, codigo):
+        out = []
+        for patron, tags, pen in self.requisitos:
+            if patron == codigo or (patron.endswith("*") and codigo.startswith(patron[:-1])):
+                out.append((tags, pen))
+        return out
+
+    def bono_gran_salon(self, gs, afinidad):
+        """gs: {afinidad: {stat_raid: nivel}} del volcado."""
+        from .modelo import STAT_RAID
+        out = {}
+        if self.gs_niveles:
+            for s, n in self.gs_niveles.get((afinidad or "").lower(), {}).items():
+                tabla = self.gran_salon.get(s)
+                if tabla and 1 <= n <= 10:
+                    out[s] = tabla[n - 1]
+            return out
+        for af, stats in (gs or {}).items():
+            if str(af).lower() != (afinidad or "").lower():
+                continue
+            for k, nivel in (stats or {}).items():
+                s = STAT_RAID.get(k, k)
+                tabla = self.gran_salon.get(s)
+                n = int(nivel or 0)
+                if tabla and 1 <= n <= 10:
+                    out[s] = out.get(s, 0) + tabla[n - 1]
+        return out
