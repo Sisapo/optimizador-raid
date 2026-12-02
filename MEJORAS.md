@@ -18,6 +18,7 @@ python optimizador.py analizar           # genera el informe en informes/
 | `raidopt/equipos.py` | Búsqueda de formaciones, detección de equipos guardados y sustituciones |
 | `raidopt/equipamiento.py` | Optimizador de artefactos (beam search con sets y mínimos) |
 | `raidopt/config.py` | Lectura y creación de `configuracion.xlsx` (todos los parámetros editables) |
+| `raidopt/asistente.py` | Revisión guiada de bonos por cuenta y detección de cambios |
 | `raidopt/informe.py` | Informe Excel con fórmulas cruzadas e informe HTML para el móvil |
 | `raidopt/enums.py` | Tablas de efectos generadas desde los tipos de Raid Toolkit |
 
@@ -30,10 +31,11 @@ python optimizador.py analizar           # genera el informe en informes/
 5. **Reliquias automáticas**: si Raid Toolkit las expone en alguna versión, leerlas en lugar de la hoja manual.
 6. **Calibración automática**: comparar las stats calculadas con las que muestra el juego (desde capturas o desde `getHeroes(snapshot=true)`) y avisar de las diferencias.
 7. **Interfaz web local**: una pantalla para elegir modo y bloquear o forzar campeones sin editar el Excel.
-8. **Pruebas unitarias**: hay un generador de datos ficticios, pero faltan tests automáticos (pytest) del cálculo de stats y de las etiquetas.
+8. **Guardianes automáticos**: el asistente guarda `academia.json` (salida de `getAcademy`). Falta interpretar su formato para rellenar la hoja Guardianes sin escribir nada a mano.
+9. **Pruebas unitarias**: hay un generador de datos ficticios, pero faltan tests automáticos (pytest) del cálculo de stats y de las etiquetas.
 
 ## Reglas del proyecto
 
 - **Solo lectura**: la herramienta nunca envía acciones al juego ni automatiza combates. Se rechazará cualquier PR que lo haga, para no poner en riesgo las cuentas.
-- **Datos personales**: no subáis vuestras carpetas `datos/` ni `informes/` (ya están en `.gitignore`).
+- **Datos personales**: no subáis vuestras carpetas `datos/`, `informes/` ni `cuentas/` (ya están en `.gitignore`).
 - **Fuentes**: los valores de la configuración deben indicar su origen (guía, captura del juego…) en la columna de notas.

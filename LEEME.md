@@ -8,6 +8,18 @@ Esta herramienta solo lee datos y no juega por ti. Lee tu cuenta (campeones, hab
 2. **Raid Toolkit (RTK)**: https://github.com/raid-toolkit/raid-toolkit-sdk/releases (`RaidToolkitSetup.exe`). Es el mismo sistema de lectura que usan otras herramientas de la comunidad.
 3. Haz doble clic en **`instalar.bat`**. Instala los dos paquetes necesarios (`websocket-client` y `openpyxl`).
 
+## Primera vez con tu cuenta: revisión guiada
+
+1. Abre RAID en Plarium Play y Raid Toolkit.
+2. Ejecuta **`configurar_cuenta.bat`**. El asistente te pide que entres **tú** en cada pantalla del juego: Gran Salón (Affinity y Area Bonuses), Academia > Guardianes y la ficha de los campeones con reliquia. Comprueba a través de Raid Toolkit que estás en esa pantalla, lee lo que el juego expone (los niveles del Gran Salón se leen solos) y te abre el Excel de tu cuenta para completar el resto.
+3. Tu configuración queda en `cuentas/<tu_cuenta>/configuracion.xlsx`. Cada cuenta tiene la suya y la app nunca trae los datos de otra persona.
+
+La app **vuelve a avisarte** si detecta que ha cambiado tu Gran Salón, que tienes campeones legendarios o épicos nuevos (posibles guardianes) o que han pasado 30 días desde la última revisión.
+
+> La app nunca navega por el juego ni pulsa nada. Eres tú quien abre cada pantalla; la app solo lee. Eso es lo que la diferencia de un bot.
+
+En `ejemplos/configuracion_ejemplo.xlsx` tienes una configuración ya rellena de una cuenta real como referencia.
+
 ## Uso normal
 
 1. Abre **RAID en Plarium Play** (no sirve BlueStacks) y entra en tu cuenta.
@@ -33,9 +45,10 @@ Ninguna herramienta puede leer el juego desde el móvil; la lectura siempre se h
 
 ## Configuración: una sola hoja de referencia
 
-Todo lo que el programa sabe de cada modo está en **`configuracion.xlsx`**. El texto en azul se puede editar. Cambia un valor, guarda y vuelve a ejecutar.
+Todo lo que el programa sabe de cada modo está en **`cuentas/<tu_cuenta>/configuracion.xlsx`**. El texto en azul se puede editar. Cambia un valor, guarda y vuelve a ejecutar.
 
-- **Modos**: qué modos analizar (SI/NO), tamaño del equipo y mínimos de PREC, VEL y RES.
+- **Modos**: qué modos analizar (SI/NO) y tamaño del equipo. Los mínimos de PREC, VEL y RES **se calculan con fórmulas** a partir de la hoja Fases_HellHades.
+- **Fases_HellHades**: hoja de referencia de los mínimos. Copia aquí los números naranjas del Stages Tool de HellHades (hellhades.com/raid/stages-tool/). Están calculados para un 95 % de probabilidad de aplicar perjuicios y un 90 % de resistir. Ya trae los de Hydra (215/265/330/410) y Guerras de Facción 21 (250).
 - **Pesos**: importancia de cada efecto (Reducción de defensa, Debilitar, Bloquear perjuicios…) en cada tipo de modo.
 - **Requisitos**: efectos imprescindibles. Por ejemplo, Hydra sin Reducción de defensa se penaliza.
 - **Multiplicadores**: cuánto aumenta el daño del equipo cada efecto.
@@ -50,7 +63,7 @@ Todo lo que el programa sabe de cada modo está en **`configuracion.xlsx`**. El 
 
 En el informe Excel, la hoja **Referencias** funciona igual: si cambias allí un mínimo, las columnas «Cumple» de Formaciones y Stats_Objetivo se recalculan solas.
 
-> Los mínimos de Hydra salen de HellHades (215/265/330/410 de precisión, de Normal a Pesadilla). Los marcados como *Orientativo* conviene ajustarlos con el **Stages Tool** de HellHades para la fase que juegues.
+> Si un modo no tiene datos en Fases_HellHades se usa su valor «orientativo» de la hoja Modos.
 
 ## Tus equipos se detectan solos
 

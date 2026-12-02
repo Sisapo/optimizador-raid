@@ -211,6 +211,26 @@ EQUIPOS_FIJOS = [
 ]
 
 
+# modo, dificultad/fase, RES enemigo naranja (= PREC necesaria), PREC enemigo naranja (= RES necesaria),
+# VEL enemigo máx., fecha de consulta, fuente
+FASES_HH = [
+    ("HYDRA_NORMAL", "Normal", 215, None, None, "07/2026",
+     "HellHades, 'Best Hex Champions in RAID' (Stages Tool): mínimo 215 ACC"),
+    ("HYDRA_DIFICIL", "Hard", 265, None, None, "07/2026", "HellHades, 'Best Hex Champions in RAID': 265 ACC"),
+    ("HYDRA_BRUTAL", "Brutal", 330, None, None, "07/2026", "HellHades, 'Best Hex Champions in RAID': 330 ACC"),
+    ("HYDRA_PESADILLA", "Nightmare", 410, None, None, "07/2026", "HellHades, 'Best Hex Champions in RAID': 410 ACC"),
+    ("FW_NORMAL", "Fase 21", 250, None, None, "", "HellHades, 'Why swapping your best gear...': ~250 ACC en fase 21"),
+    ("CB_UNM", "Ultra Pesadilla", None, None, None, "", "Copiar del Stages Tool: hellhades.com/raid/stages-tool/"),
+    ("QUIMERA", "(tu dificultad)", None, None, None, "", "Copiar del Stages Tool"),
+    ("DRAGON", "Fase 25", None, None, None, "", "Copiar del Stages Tool"),
+    ("ARANA", "Fase 25", None, None, None, "", "Copiar del Stages Tool"),
+    ("CABALLERO_FUEGO", "Fase 25", None, None, None, "", "Copiar del Stages Tool"),
+    ("GOLEM_HIELO", "Fase 25", None, None, None, "", "Copiar del Stages Tool"),
+    ("FW_DIFICIL", "Fase 21", None, None, None, "", "Copiar del Stages Tool (sección Faction Wars)"),
+]
+CUENTA_HOJAS = ("GranSalon_Niveles", "Bonos_Zona", "Guardianes", "Reliquias", "Ajustes_Campeon", "Equipos_Fijos")
+
+
 def _cabecera(ws, titulos, anchos):
     for i, (t, w) in enumerate(zip(titulos, anchos), 1):
         c = ws.cell(row=1, column=i, value=t)
@@ -228,7 +248,34 @@ def _fila(ws, r, valores, editable_desde=1):
         c.border = BORDE
 
 
-def crear_configuracion(ruta):
+def crear_configuracion(ruta, ejemplo=False):
+    """ejemplo=False crea la plantilla limpia (sin datos de ninguna cuenta). ejemplo=True rellena las hojas de
+    cuenta con los datos de ejemplo."""
+    global GRAN_SALON_NIVELES, BONOS_ZONA, GUARDIANES, RELIQUIAS, CAMPEONES_ESPECIALES, EQUIPOS_FIJOS
+    originales = (GRAN_SALON_NIVELES, BONOS_ZONA, GUARDIANES, RELIQUIAS, CAMPEONES_ESPECIALES, EQUIPOS_FIJOS)
+    if not ejemplo:
+        GRAN_SALON_NIVELES = [("EJEMPLO magic", 7, 6, 7, 10, 10, 10)]
+        BONOS_ZONA = [("EJEMPLO HYDRA_*", "PREC", 40, "Gran Salón > Area Bonuses: pon el valor que muestra el juego")]
+        GUARDIANES = [("EJEMPLO BannerLords", "Legendary", 10, 10, 10, 0, 30, 30, "HYDRA_*:HP", "Solo ranuras activas")]
+        RELIQUIAS = [("EJEMPLO Titus", "HYDRA_PESADILLA", "Pergamino del Velo", 10, 0, 0, 0, 0, 0, 0, 0, 0, "")]
+        CAMPEONES_ESPECIALES = [("EJEMPLO Titus", "ATACANTE", "HP", "", "*", "Pega más con poca vida")]
+        EQUIPOS_FIJOS = [("EJEMPLO HYDRA_PESADILLA", "Campeón 1", "Campeón 2", "Campeón 3", "Campeón 4",
+                          "Campeón 5", "Campeón 6", "Solo si la app no detecta tu equipo guardado")]
+    try:
+        _crear(ruta)
+    finally:
+        GRAN_SALON_NIVELES, BONOS_ZONA, GUARDIANES, RELIQUIAS, CAMPEONES_ESPECIALES, EQUIPOS_FIJOS = originales
+    if not ejemplo:  # filas de ejemplo en gris
+        wb = load_workbook(ruta)
+        for n in CUENTA_HOJAS:
+            for row in wb[n].iter_rows(min_row=2):
+                if str(row[0].value or "").startswith("EJEMPLO"):
+                    for c in row:
+                        c.font = Font(name=F, italic=True, color="808080")
+        wb.save(ruta)
+
+
+def _crear(ruta):
     wb = Workbook()
     ws = wb.active
     ws.title = "Leeme"
@@ -253,14 +300,38 @@ def crear_configuracion(ruta):
     ws.column_dimensions["A"].width = 110
 
     ws = wb.create_sheet("Modos")
-    _cabecera(ws, ["Código", "Nombre", "Tipo (EQUIPO/FACCION/MAZO)", "Tamaño", "Activo (SI/NO)", "PREC mín.",
-                   "VEL mín.", "RES mín.", "Peso daño", "Peso supervivencia", "Peso utilidad", "Perfil de pesos",
-                   "Fuente / nota"], [17, 34, 14, 8, 8, 9, 9, 9, 9, 12, 10, 12, 70])
+    _cabecera(ws, ["Código", "Nombre", "Tipo (EQUIPO/FACCION/MAZO)", "Tamaño", "Activo (SI/NO)",
+                   "PREC mín. (calculada)", "VEL mín. (calculada)", "RES mín. (calculada)", "Peso daño",
+                   "Peso supervivencia", "Peso utilidad", "Perfil de pesos", "Fuente / nota",
+                   "PREC orientativa", "VEL orientativa", "RES orientativa"],
+              [17, 34, 14, 8, 8, 11, 11, 11, 9, 12, 10, 12, 60, 11, 11, 11])
+    FH = "Fases_HellHades!$A$2:$A$200"
     for r, m in enumerate(MODOS, 2):
-        _fila(ws, r, m, editable_desde=2)
+        vals = list(m[:5]) + [None, None, None] + list(m[8:13]) + [m[5], m[6], m[7]]
+        _fila(ws, r, vals, editable_desde=2)
+        for col, colfase, colori in ((6, "C", "N"), (7, "E", "O"), (8, "D", "P")):
+            rng = "Fases_HellHades!$%s$2:$%s$200" % (colfase, colfase)
+            c = ws.cell(row=r, column=col, value='=IF(COUNTIFS(%s,$A%d,%s,">0")>0,_xlfn.MAXIFS(%s,%s,$A%d),%s%d)'
+                        % (FH, r, rng, rng, FH, r, colori, r))
+            c.font = Font(name=F)
+            c.number_format = "0"
         ws.cell(row=r, column=13).font = Font(name=F, italic=True, color="595959")
-        if "Orientativo" in str(m[12]):
-            ws.cell(row=r, column=6).fill = AMARILLO
+    ws.cell(row=len(MODOS) + 3, column=1,
+            value="PREC/VEL/RES mín. se calculan con fórmula: si la hoja Fases_HellHades tiene dato para el modo se usa "
+                  "el máximo de esa hoja; si no, la columna «orientativa». No escribas en las columnas calculadas.").font \
+        = Font(name=F, italic=True)
+
+    ws = wb.create_sheet("Fases_HellHades")
+    _cabecera(ws, ["Modo (código)", "Dificultad / fase", "RES enemigo en naranja (= PREC necesaria)",
+                   "PREC enemigo en naranja (= RES necesaria)", "VEL máx. enemigo (para superarla)", "Fecha consulta",
+                   "Fuente"], [18, 18, 20, 20, 18, 12, 70])
+    for r, x in enumerate(FASES_HH, 2):
+        _fila(ws, r, x, editable_desde=2)
+    ws.cell(row=len(FASES_HH) + 3, column=1,
+            value="Hoja de referencia de los mínimos. Copia los números NARANJAS del Stages Tool de HellHades "
+                  "(hellhades.com/raid/stages-tool/): están calculados para 95 % de probabilidad de aplicar perjuicios y 90 % "
+                  "de resistir. Puedes poner varias filas por modo (una por enemigo u ola): se usa el máximo.").font \
+        = Font(name=F, italic=True)
 
     ws = wb.create_sheet("Pesos")
     perfiles = list(PERFILES)
@@ -364,16 +435,35 @@ class Config:
         if not os.path.exists(ruta):
             crear_configuracion(ruta)
         wb = load_workbook(ruta, data_only=True)
-        filas = lambda n: [r for r in wb[n].iter_rows(min_row=2, values_only=True) if r and r[0] not in (None, "")]
+        filas = lambda n: [r for r in wb[n].iter_rows(min_row=2, values_only=True)
+                           if r and r[0] not in (None, "") and len(r) > 1 and r[1] not in (None, "")
+                           and not str(r[0]).startswith("EJEMPLO")]
+        fases = {}
+        if "Fases_HellHades" in wb.sheetnames:
+            for r in filas("Fases_HellHades"):
+                if str(r[0]).startswith("Hoja de referencia"):
+                    continue
+                d = fases.setdefault(str(r[0]).strip(), {"prec": 0, "res": 0, "vel": 0})
+                for k, i in (("prec", 2), ("res", 3), ("vel", 4)):
+                    try:
+                        d[k] = max(d[k], float(r[i] or 0))
+                    except (TypeError, ValueError):
+                        pass
+        self.fases_hh = fases
         self.modos = []
         for r in filas("Modos"):
+            r = list(r) + [None] * 16
+            cod = str(r[0]).strip()
+            hh = fases.get(cod, {})
+            def minimo(k, i_ori):
+                return hh[k] if hh.get(k, 0) > 0 else float(r[i_ori] or 0)
             self.modos.append({
-                "codigo": str(r[0]).strip(), "nombre": r[1] or r[0], "tipo": str(r[2] or "EQUIPO").upper(),
+                "codigo": cod, "nombre": r[1] or r[0], "tipo": str(r[2] or "EQUIPO").upper(),
                 "tamano": int(r[3] or 5), "activo": str(r[4] or "SI").upper() == "SI",
-                "prec": float(r[5] or 0), "vel": float(r[6] or 0), "res": float(r[7] or 0),
+                "prec": minimo("prec", 13), "vel": minimo("vel", 14), "res": minimo("res", 15),
                 "p_danio": float(r[8] if r[8] is not None else 1), "p_superv": float(r[9] if r[9] is not None else 1),
                 "p_util": float(r[10] if r[10] is not None else 1), "perfil": str(r[11] or "FASES"),
-                "fuente": r[12] or "",
+                "fuente": ("Stages Tool HellHades" if hh and any(v > 0 for v in hh.values()) else "") or (r[12] or ""),
             })
         ws = wb["Pesos"]
         cab = [c.value for c in ws[1]]
