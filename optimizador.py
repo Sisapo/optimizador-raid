@@ -17,7 +17,7 @@ BASE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, BASE)
 
 from raidopt.config import Config, crear_configuracion  # noqa: E402
-from raidopt import modelo, equipos, equipamiento, informe, asistente  # noqa: E402
+from raidopt import modelo, equipos, equipamiento, informe, asistente, historial, artefactos  # noqa: E402
 
 DATOS = os.path.join(BASE, "datos")
 SALIDA = os.path.join(BASE, "informes")
@@ -63,6 +63,8 @@ def analizar(interactivo):
         print("\nCuenta nueva: se ha creado su configuración en " + ruta_conf)
     asistente.revisar(carpeta, ruta_conf, vol, interactivo=interactivo)
     t0 = time.time()
+    anterior, actual = historial.guardar_foto(carpeta, vol)
+    cambios = historial.comparar(anterior, actual)
     conf = Config(ruta_conf)
     print("Cargando cuenta…")
     cuenta = modelo.cargar(DATOS, conf)
@@ -71,13 +73,27 @@ def analizar(interactivo):
     forms = equipos.optimizar_formaciones(cuenta, conf)
     print("Optimizando equipamiento:")
     eqp = equipamiento.optimizar_equipamiento(cuenta, conf, forms)
+    equipos_por_modo = {}
+    for x in getattr(cuenta, "listado_equipos", []):
+        clave = "Hydra" if x["modo"].startswith("HYDRA") else ("Clan Boss" if x["modo"] == "CB_UNM" else None)
+        if clave:
+            equipos_por_modo.setdefault(clave, []).append("%s: %s" % (x["dificultad"], ", ".join(x["campeones"])))
+    extras = {
+        "cambios": cambios,
+        "danio": historial.registrar_batalla(carpeta, vol, {k: " | ".join(v) for k, v in equipos_por_modo.items()}),
+        "inventario": artefactos.revisar_inventario(cuenta, conf.reglas_art),
+        "mercy": artefactos.mercy(vol, conf.mercy),
+        "recursos": vol.get("_recursos"),
+    }
+    print("  Cambios desde la última vez: %d · Artefactos a revisar: %d" % (
+        len(cambios), sum(1 for x in extras["inventario"] if x["decision"] != "GUARDAR")))
     os.makedirs(SALIDA, exist_ok=True)
     sello = time.strftime("%Y%m%d_%H%M")
     nombre = asistente.slug((vol.get("_cuenta") or {}).get("name"))
     xlsx = os.path.join(SALIDA, "Informe_RAID_%s_%s.xlsx" % (nombre, sello))
     htm = os.path.join(SALIDA, "Informe_RAID_%s_movil.html" % nombre)
-    informe.generar_excel(xlsx, cuenta, conf, forms, eqp)
-    informe.generar_html(htm, cuenta, conf, forms, eqp)
+    informe.generar_excel(xlsx, cuenta, conf, forms, eqp, extras)
+    informe.generar_html(htm, cuenta, conf, forms, eqp, extras)
     print("\nListo en %.0f s." % (time.time() - t0))
     print("  Excel : " + xlsx)
     print("  Móvil : " + htm + "  (cópialo al móvil o súbelo a tu nube)")

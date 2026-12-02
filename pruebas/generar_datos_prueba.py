@@ -136,8 +136,17 @@ set_kinds = {
 }
 os.makedirs(OUT, exist_ok=True)
 json.dump({"heroes": heroes, "artifacts": artifacts, "greatHall": {"magic": {"Accuracy": 6, "Health": 5}},
+           "shards": {"Ancient": {"count": 34, "summonData": [{"rarity": "Epic", "pullCount": 12},
+                                                             {"rarity": "Legendary", "pullCount": 187}]},
+                      "Sacred": {"count": 3, "summonData": [{"rarity": "Legendary", "pullCount": 14}]}},
+           "stagePresets": {"9003": [13, 14, 15, 16, 17, 18]},
+           "_ultima_batalla": {"battleKindId": "AllianceHydra", "turnCount": 300,
+                               "givenDamage": {"hydra": 3512000000, "demonLord": None}},
+           "_recursos": {"energia": 412, "plata": 15300000, "gemas": 1097},
            "_extraido": "DATOS DE PRUEBA", "_cuenta": {"name": "Cuenta de prueba", "level": 90}},
           open(os.path.join(OUT, "cuenta.json"), "w", encoding="utf-8"), ensure_ascii=False)
-json.dump({"heroTypes": hero_types, "skillTypes": skill_types, "artifactData": {"setKinds": set_kinds}},
+json.dump({"heroTypes": hero_types, "skillTypes": skill_types, "artifactData": {"setKinds": set_kinds},
+           "stageData": {"stages": {"9003": {"stageId": 9003, "difficulty": "Nightmare",
+                                            "bossName": {"localizedValue": "Hydra"}}}}},
           open(os.path.join(OUT, "estatico.json"), "w", encoding="utf-8"), ensure_ascii=False)
 print("Datos de prueba generados en", OUT)

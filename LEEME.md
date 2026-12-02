@@ -43,6 +43,14 @@ Ninguna herramienta puede leer el juego desde el móvil; la lectura siempre se h
 2. Pásate `Informe_RAID_movil.html` al móvil (Google Drive, correo o WhatsApp contigo mismo) y ábrelo con el navegador. El Excel también se abre con la app de Excel o Google Sheets.
 3. Juega desde el móvil siguiendo el informe. Cuando vuelvas, ejecuta de nuevo en el PC para actualizarlo.
 
+## Lo que trae además el informe
+
+- **Cambios**: en cada ejecución se guarda una foto de la cuenta en `cuentas/<tu_cuenta>/historial/` y el informe te dice qué ha cambiado desde la anterior: campeones nuevos o que ya no están (fusiones, alimento, guardianes), subidas, libros, maestrías, equipo cambiado y equipos de fase modificados.
+- **Historial_Danio**: guarda el daño de tu última batalla de Hydra o Clan Boss (lo da Raid Toolkit) junto al equipo guardado de ese modo, y calcula la variación respecto a la anterior. Ejecuta la app después de cada llave para ver si los cambios mejoran el daño.
+- **Artefactos_Revision**: propuesta de VENDER, MEJORAR o GUARDAR para cada artefacto libre, según las reglas editables de la hoja Reglas_Artefactos. Solo propone: tú decides y lo haces en el juego.
+- **Mercy**: tiradas acumuladas por tipo de fragmento, probabilidad actual y tiradas que faltan para que se active la mercy (valores editables en la hoja Mercy).
+- **Recursos**: energía, plata y demás recursos que exponga Raid Toolkit.
+
 ## Configuración: una sola hoja de referencia
 
 Todo lo que el programa sabe de cada modo está en **`cuentas/<tu_cuenta>/configuracion.xlsx`**. El texto en azul se puede editar. Cambia un valor, guarda y vuelve a ejecutar.

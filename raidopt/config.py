@@ -228,6 +228,25 @@ FASES_HH = [
     ("GOLEM_HIELO", "Fase 25", None, None, None, "", "Copiar del Stages Tool"),
     ("FW_DIFICIL", "Fase 21", None, None, None, "", "Copiar del Stages Tool (sección Faction Wars)"),
 ]
+MERCY = [  # fragmento, rareza, tiradas sin rareza para activar, prob. base %, incremento % por tirada, fuente
+    ("Ancient", "Epic", 20, 8, 2, "HellHades / raidshadowlegends.com"),
+    ("Ancient", "Legendary", 200, 0.5, 5, "HellHades / BlueStacks (algunas guías dicen +0,5 %: verificar)"),
+    ("Void", "Epic", 20, 8, 2, "HellHades / raidshadowlegends.com"),
+    ("Void", "Legendary", 200, 0.5, 5, "HellHades / BlueStacks (algunas guías dicen +0,5 %: verificar)"),
+    ("Sacred", "Legendary", 12, 6, 2, "BlueStacks / raidshadowlegends.com"),
+    ("Primal", "Legendary", None, 1, None, "HellHades: Primal 1 % legendario; completar mercy"),
+    ("Primal", "Mythic", None, 0.5, None, "HellHades: Primal 0,5 % mítico; completar mercy"),
+]
+REGLAS_ART = [
+    ("rango_minimo", 5, "Artefactos libres por debajo de este rango se proponen para vender"),
+    ("umbral_guardar", 60, "Puntuación de secundarias a partir de la cual se guarda"),
+    ("umbral_mejorar", 25, "Puntuación mínima para proponer subir de nivel (si nivel < 16)"),
+    ("guardar_con_vel", "SI", "SI = guardar siempre piezas nivel 12+ con VEL secundaria"),
+    ("peso_VEL", 4, "Peso por punto"), ("peso_PCRIT", 1.5, "Peso por %"), ("peso_DCRIT", 1.2, "Peso por %"),
+    ("peso_PREC", 1, "Peso por punto"), ("peso_RES", 0.8, "Peso por punto"), ("peso_ATQ%", 1.5, "Peso por %"),
+    ("peso_DEF%", 1.5, "Peso por %"), ("peso_HP%", 1.5, "Peso por %"), ("peso_ATQ", 0.02, "Plana: poco valor"),
+    ("peso_DEF", 0.02, "Plana: poco valor"), ("peso_HP", 0.002, "Plana: poco valor"),
+]
 CUENTA_HOJAS = ("GranSalon_Niveles", "Bonos_Zona", "Guardianes", "Reliquias", "Ajustes_Campeon", "Equipos_Fijos")
 
 
@@ -415,6 +434,20 @@ def _crear(ruta):
             value="La app detecta sola tus equipos guardados de Hydra/Quimera/Clan Boss. Esta hoja solo se usa si un modo "
                   "no se detecta. Con equipo fijo se optimiza ESE equipo y la propuesta de la app sale aparte.").font = Font(name=F, italic=True)
 
+    ws = wb.create_sheet("Mercy")
+    _cabecera(ws, ["Fragmento", "Rareza", "Tiradas para activar", "Prob. base %", "Incremento % por tirada",
+                   "Fuente / nota"], [12, 11, 12, 11, 12, 70])
+    for r, x in enumerate(MERCY, 2):
+        _fila(ws, r, x)
+
+    ws = wb.create_sheet("Reglas_Artefactos")
+    _cabecera(ws, ["Clave", "Valor", "Descripción"], [18, 10, 70])
+    for r, x in enumerate(REGLAS_ART, 2):
+        _fila(ws, r, x)
+        ws.cell(row=r, column=1).font = Font(name=F)
+    ws.cell(row=len(REGLAS_ART) + 3, column=1, value="La app solo PROPONE vender o mejorar: tú decides y lo haces en el "
+            "juego (o con la herramienta que prefieras).").font = Font(name=F, italic=True)
+
     ws = wb.create_sheet("Ajustes")
     _cabecera(ws, ["Clave", "Valor", "Descripción"], [26, 14, 80])
     for r, x in enumerate(AJUSTES, 2):
@@ -507,6 +540,18 @@ class Config:
                 vals = dict(zip(["JEFES", "ATQ", "DEF", "HP", "VEL", "PREC", "RES", "PCRIT", "DCRIT"],
                                 [float(x or 0) for x in r[3:12]]))
                 self.reliquias.append({"campeon": normalizar(r[0]), "modos": modos, "nombre": r[2] or "", "bonos": vals})
+        self.mercy = {}
+        if "Mercy" in wb.sheetnames:
+            for r in filas("Mercy"):
+                num = lambda x: float(x) if x not in (None, "") else None
+                self.mercy[(str(r[0]).lower(), str(r[1]).lower())] = (num(r[2]), num(r[3]), num(r[4]))
+        reg = {str(r[0]): r[1] for r in filas("Reglas_Artefactos")} if "Reglas_Artefactos" in wb.sheetnames else {}
+        defecto = {k: v for k, v, _ in REGLAS_ART}
+        val = lambda k: reg.get(k, defecto.get(k))
+        self.reglas_art = {"rango_minimo": int(val("rango_minimo")), "umbral_guardar": float(val("umbral_guardar")),
+                           "umbral_mejorar": float(val("umbral_mejorar")),
+                           "guardar_con_vel": str(val("guardar_con_vel")).upper() == "SI",
+                           "pesos": {k[5:]: float(v) for k, v in {**defecto, **reg}.items() if k.startswith("peso_")}}
         self.especiales = {}
         if "Ajustes_Campeon" in wb.sheetnames:
             for r in filas("Ajustes_Campeon"):

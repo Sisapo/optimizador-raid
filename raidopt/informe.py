@@ -65,7 +65,87 @@ def desc_artefacto(a, cuenta):
 # ----------------------------------------------------------------------------
 # EXCEL
 # ----------------------------------------------------------------------------
-def generar_excel(ruta, cuenta, conf, formaciones, equipamiento):
+def _aplanar(x, pref=""):
+    if isinstance(x, dict):
+        for k, v in x.items():
+            yield from _aplanar(v, "%s.%s" % (pref, k) if pref else str(k))
+    elif isinstance(x, list):
+        for i, v in enumerate(x):
+            yield from _aplanar(v, "%s[%d]" % (pref, i))
+    else:
+        yield pref, x
+
+
+def _hojas_extra(wb, cuenta, extras):
+    if not extras:
+        return
+    # ---- Cambios desde la última foto
+    ws = wb.create_sheet("Cambios", 1)
+    _cab(ws, 1, ["Tipo", "Campeón", "Detalle", "Desde la foto del"], [22, 26, 60, 20])
+    for r, c in enumerate(extras.get("cambios") or [], 2):
+        for col, v in enumerate([c["tipo"], c["campeon"], c["detalle"], c["desde"]], 1):
+            _celda(ws, r, col, v)
+    ws.freeze_panes = "A2"
+    # ---- Historial de daño
+    hist = sorted(extras.get("danio") or [], key=lambda h: (h["modo"], h["fecha"]))
+    ws = wb.create_sheet("Historial_Danio")
+    _cab(ws, 1, ["Fecha", "Modo", "Daño", "Turnos", "Variación vs. anterior del mismo modo", "Equipos guardados de ese modo"],
+         [20, 12, 18, 9, 14, 90])
+    for r, h in enumerate(hist, 2):
+        _celda(ws, r, 1, h["fecha"])
+        _celda(ws, r, 2, h["modo"])
+        _celda(ws, r, 3, h["danio"], "#,##0")
+        _celda(ws, r, 4, h.get("turnos"))
+        _celda(ws, r, 5, '=IF(AND(ROW()>2,B%d=B%d),C%d/C%d-1,"")' % (r, r - 1, r, r - 1) if r > 2 else "", "0.0%")
+        _celda(ws, r, 6, h.get("equipos", ""))
+    if not hist:
+        _celda(ws, 2, 1, "Aún no hay batallas registradas: juega Hydra o Clan Boss y vuelve a ejecutar la app.")
+    # ---- Revisión de artefactos
+    inv = extras.get("inventario") or []
+    ws = wb.create_sheet("Artefactos_Revision")
+    _cab(ws, 1, ["ID", "Ranura", "Rango", "Nivel", "Set", "Principal", "Secundarias", "Puntuación secundarias",
+                 "Propuesta", "Motivo"], [9, 11, 7, 7, 22, 14, 60, 12, 11, 50])
+    orden = {"VENDER": 0, "MEJORAR": 1, "GUARDAR": 2}
+    for r, x in enumerate(sorted(inv, key=lambda x: (orden[x["decision"]], x["puntuacion"])), 2):
+        nset, prin, subs, _ = desc_artefacto(x["artefacto"], cuenta)
+        vals = [x["artefacto"]["id"], RANURA_ES.get(x["ranura"], x["ranura"]), x["rango"], x["nivel"], nset, prin, subs,
+                round(x["puntuacion"], 1), x["decision"], x["motivo"]]
+        for col, v in enumerate(vals, 1):
+            _celda(ws, r, col, v, "0.0" if col == 8 else None)
+    n_inv = len(inv) + 1
+    for txt, fill in (("VENDER", ROJO), ("GUARDAR", VERDE), ("MEJORAR", SUB)):
+        ws.conditional_formatting.add("I2:I%d" % max(2, n_inv), CellIsRule(operator="equal", formula=['"%s"' % txt], fill=fill))
+    ws.freeze_panes = "B2"
+    ws.auto_filter.ref = "A1:J%d" % max(2, n_inv)
+    # ---- Mercy
+    ws = wb.create_sheet("Mercy")
+    _cab(ws, 1, ["Fragmento", "Fragmentos que tienes", "Rareza", "Tiradas sin esa rareza", "Activa a partir de",
+                 "Prob. base %", "Incremento % por tirada", "Prob. actual %", "Tiradas hasta activar"],
+         [12, 12, 11, 12, 12, 10, 12, 12, 12])
+    for r, m in enumerate(extras.get("mercy") or [], 2):
+        for col, v in enumerate([m["fragmento"], m["cantidad"], m["rareza"], m["tiradas"], m["umbral"], m["base"],
+                                 m["incremento"]], 1):
+            _celda(ws, r, col, v, color="0000FF" if col in (5, 6, 7) else None)
+        _celda(ws, r, 8, '=IF(OR(E%d="",G%d=""),F%d,IF(D%d>E%d,MIN(100,F%d+(D%d-E%d)*G%d),F%d))'
+               % (r, r, r, r, r, r, r, r, r, r), "0.0")
+        _celda(ws, r, 9, '=IF(E%d="","",MAX(0,E%d-D%d))' % (r, r, r), "0")
+    if not extras.get("mercy"):
+        _celda(ws, 2, 1, "Raid Toolkit no ha devuelto datos de fragmentos en esta extracción.")
+    ws.cell(row=len(extras.get("mercy") or []) + 3, column=1,
+            value="Valores de la hoja Mercy de tu configuración (texto azul = editable aquí también).").font = \
+        Font(name=F, italic=True)
+    # ---- Recursos
+    rec = extras.get("recursos")
+    if rec:
+        ws = wb.create_sheet("Recursos")
+        _cab(ws, 1, ["Recurso", "Valor"], [50, 18])
+        for r, (k, v) in enumerate(_aplanar(rec), 2):
+            _celda(ws, r, 1, k)
+            _celda(ws, r, 2, v, "#,##0" if isinstance(v, (int, float)) else None)
+    return n_inv
+
+
+def generar_excel(ruta, cuenta, conf, formaciones, equipamiento, extras=None):
     wb = Workbook()
     res = wb.active
     res.title = "Resumen"
@@ -264,6 +344,8 @@ def generar_excel(ruta, cuenta, conf, formaciones, equipamiento):
     ws.cell(row=len(DESCRIPCION_ETIQUETA) + 3, column=1,
             value="El recuento se calcula con fórmulas sobre la columna de efectos de la hoja Campeones.").font = Font(name=F, italic=True)
 
+    n_inv = _hojas_extra(wb, cuenta, extras)
+
     # ---------------- Resumen
     res.column_dimensions["A"].width = 44
     res.column_dimensions["B"].width = 16
@@ -276,6 +358,12 @@ def generar_excel(ruta, cuenta, conf, formaciones, equipamiento):
              ("Campeones analizados", "=COUNTA(Campeones!$A$2:$A$%d)" % n_c),
              ("Artefactos en la cuenta", len(cuenta.artefactos)),
              ("Campeones con cambios de equipo", sum(1 for e in equipamiento if e["cambia"]))]
+    if extras:
+        filas += [("Cambios desde la última foto", "=MAX(0,COUNTA(Cambios!$A$2:$A$5000))"),
+                  ("Artefactos: proponer VENDER", '=COUNTIF(Artefactos_Revision!$I$2:$I$%d,"VENDER")' % max(2, n_inv)),
+                  ("Artefactos: proponer MEJORAR", '=COUNTIF(Artefactos_Revision!$I$2:$I$%d,"MEJORAR")' % max(2, n_inv)),
+                  ("Último daño registrado en Hydra", '=IFERROR(LOOKUP(2,1/(Historial_Danio!$B$2:$B$5000="Hydra"),'
+                                                     'Historial_Danio!$C$2:$C$5000),"—")')]
     for i, (k, v) in enumerate(filas, 3):
         _celda(res, i, 1, k, bold=True)
         _celda(res, i, 2, v)
@@ -325,7 +413,7 @@ border-bottom:1px solid #2a3245;text-align:left}
 """
 
 
-def generar_html(ruta, cuenta, conf, formaciones, equipamiento):
+def generar_html(ruta, cuenta, conf, formaciones, equipamiento, extras=None):
     e = html.escape
     cta = cuenta.raw.get("_cuenta") or {}
     equip_por = {}
@@ -383,6 +471,36 @@ def generar_html(ruta, cuenta, conf, formaciones, equipamiento):
                     "✔ " + e(j["quien"]) if j["cubierto"] else "✘"))
             partes.append("</table>")
         partes.append("</div></details>")
+    if extras:
+        cam = extras.get("cambios") or []
+        partes.append("<details class='blk'><summary>Cambios desde la última vez (%d)</summary><div class='c'>" % len(cam))
+        for c in cam[:60]:
+            partes.append("<div class='mv'><b>%s</b> %s<br><small>%s</small></div>" % (
+                e(c["tipo"]), e(c["campeon"]), e(c["detalle"])))
+        partes.append("</div></details>")
+        hist = [h for h in (extras.get("danio") or [])]
+        partes.append("<details class='blk'><summary>Historial de daño</summary><div class='c'><table>"
+                      "<tr><th>Fecha</th><th>Modo</th><th>Daño</th></tr>")
+        for h in hist[-30:][::-1]:
+            partes.append("<tr><td>%s</td><td>%s</td><td>%s</td></tr>" % (
+                e(str(h["fecha"])[:16]), e(h["modo"]), "{:,}".format(int(h["danio"])).replace(",", ".")))
+        partes.append("</table></div></details>")
+        partes.append("<details class='blk'><summary>Mercy de fragmentos</summary><div class='c'><table>"
+                      "<tr><th>Fragmento</th><th>Rareza</th><th>Tiradas</th><th>Activa en</th></tr>")
+        for m in extras.get("mercy") or []:
+            partes.append("<tr><td>%s (%s)</td><td>%s</td><td>%s</td><td>%s</td></tr>" % (
+                e(str(m["fragmento"])), m["cantidad"], e(str(m["rareza"])), m["tiradas"],
+                "" if m["umbral"] is None else int(m["umbral"])))
+        partes.append("</table></div></details>")
+        inv = extras.get("inventario") or []
+        cuenta_dec = {k: sum(1 for x in inv if x["decision"] == k) for k in ("VENDER", "MEJORAR", "GUARDAR")}
+        partes.append("<details class='blk'><summary>Inventario: %d vender · %d mejorar</summary><div class='c'>" % (
+            cuenta_dec["VENDER"], cuenta_dec["MEJORAR"]))
+        for x in [x for x in inv if x["decision"] == "MEJORAR"][:40]:
+            nset, prin, subs, rango = desc_artefacto(x["artefacto"], cuenta)
+            partes.append("<div class='mv'><b>%s</b> %s · %s · %s<br><small>%s</small></div>" % (
+                e(RANURA_ES.get(x["ranura"], x["ranura"])), e(nset), e(prin), e(rango), e(subs)))
+        partes.append("<p class='s'>La lista completa está en el Excel (hoja Artefactos_Revision).</p></div></details>")
     partes.append("<details class='blk'><summary>Mínimos de cada modo</summary><div class='c'><table>"
                   "<tr><th>Modo</th><th>PREC</th><th>VEL</th><th>RES</th></tr>")
     for m in conf.modos:

@@ -73,6 +73,14 @@ def extraer(carpeta_datos, nombre_cuenta=None):
             estatico[clave] = r.get(clave, r) if isinstance(r, dict) else r
         print("  Datos estáticos: %d tipos de campeón, %d habilidades" % (
             len(estatico.get("heroTypes") or {}), len(estatico.get("skillTypes") or {})))
+        # Datos extra de solo lectura (si la versión de RTK los ofrece)
+        for clave, api, metodo in (("_recursos", "account-api", "getAllResources"),
+                                   ("_ultima_batalla", "realtime-api", "getLastBattleResponse"),
+                                   ("_academia", "account-api", "getAcademy")):
+            try:
+                volcado[clave] = c.llamar(api, metodo, [cuenta["id"]])
+            except Exception:
+                volcado[clave] = None
     finally:
         c.cerrar()
 

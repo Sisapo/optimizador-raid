@@ -1,0 +1,76 @@
+"""Revisión del inventario de artefactos (propuesta de VENDER / MEJORAR / GUARDAR).
+
+Solo propone: la venta o la mejora la haces tú en el juego. Las reglas están en la hoja
+«Reglas_Artefactos» de la configuración.
+"""
+from .modelo import STAT_RAID, ACCESORIOS, pct
+
+PRINCIPAL_BUENA = {  # ranura -> principales que merecen la pena
+    "Gloves": {"PCRIT", "DCRIT", "ATQ%", "DEF%", "HP%"},
+    "Chest": {"ATQ%", "DEF%", "HP%", "PREC", "RES"},
+    "Boots": {"VEL", "ATQ%", "DEF%", "HP%"},
+    "Ring": {"ATQ", "HP", "DEF"}, "Cloak": {"ATQ", "HP", "DEF", "DCRIT"},
+    "Banner": {"ATQ", "HP", "DEF", "PREC", "RES"},
+}
+RANGO = {"One": 1, "Two": 2, "Three": 3, "Four": 4, "Five": 5, "Six": 6}
+
+
+def _clave(b):
+    s = STAT_RAID.get(b.get("kind"), b.get("kind"))
+    if s in ("HP", "ATQ", "DEF") and not b.get("isAbsolute", True):
+        return s + "%"
+    return s
+
+
+def puntuar(a, reglas):
+    pesos = reglas["pesos"]
+    sub = 0.0
+    for b in a.get("secondaryBonuses") or []:
+        k = _clave(b)
+        v = float(b.get("value") or 0) + float(b.get("enhancement") or 0)
+        if k in ("PCRIT", "DCRIT") or k.endswith("%"):
+            v = pct(v)
+        sub += pesos.get(k, 0) * v
+    return sub
+
+
+def revisar_inventario(cuenta, reglas):
+    nombre_de = {c.id: c.nombre for c in cuenta.campeones}
+    out = []
+    for a in cuenta.artefactos.values():
+        ranura = a.get("kind")
+        r = str(a.get("rank") or "")
+        rango = RANGO.get(r) or (int(r[-1]) if r[-1:].isdigit() else 0)
+        nivel = int(a.get("level") or 0)
+        prin = _clave(a.get("primaryBonus") or {})
+        punt = puntuar(a, reglas)
+        vel_sub = any(_clave(b) == "VEL" for b in a.get("secondaryBonuses") or [])
+        if a.get("_portador"):
+            decision, motivo = "GUARDAR", "Equipado en " + nombre_de.get(a["_portador"], "un campeón")
+        elif rango < reglas["rango_minimo"]:
+            decision, motivo = "VENDER", "Rango %d★ por debajo del mínimo" % rango
+        elif ranura in PRINCIPAL_BUENA and prin not in PRINCIPAL_BUENA[ranura] and not (ranura == "Boots" and prin == "VEL"):
+            decision, motivo = "VENDER", "Principal %s poco útil en %s" % (prin, ranura)
+        elif punt >= reglas["umbral_guardar"] or (vel_sub and reglas["guardar_con_vel"] and nivel >= 12):
+            decision, motivo = "GUARDAR", "Buenas secundarias (%.0f)" % punt
+        elif nivel < 16 and punt >= reglas["umbral_mejorar"]:
+            decision, motivo = "MEJORAR", "Prometedor: súbelo y revisa las nuevas secundarias"
+        else:
+            decision, motivo = "VENDER", "Secundarias flojas (%.0f)" % punt
+        out.append({"artefacto": a, "ranura": ranura, "rango": rango, "nivel": nivel, "principal": prin,
+                    "puntuacion": punt, "decision": decision, "motivo": motivo,
+                    "accesorio": ranura in ACCESORIOS})
+    return out
+
+
+def mercy(volcado, tabla):
+    """Contador de mercy por tipo de fragmento (dato 'shards' del volcado)."""
+    out = []
+    for tipo, info in (volcado.get("shards") or {}).items():
+        for sd in (info or {}).get("summonData") or []:
+            rareza = sd.get("rarity")
+            t = tabla.get((str(tipo).lower(), str(rareza).lower()))
+            out.append({"fragmento": tipo, "cantidad": (info or {}).get("count", 0), "rareza": rareza,
+                        "tiradas": sd.get("pullCount", 0), "umbral": t[0] if t else None,
+                        "base": t[1] if t else None, "incremento": t[2] if t else None})
+    return out
