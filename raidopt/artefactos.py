@@ -35,7 +35,7 @@ def puntuar(a, reglas):
 
 
 def revisar_inventario(cuenta, reglas):
-    nombre_de = {c.id: c.nombre for c in cuenta.campeones}
+    nombre_de = cuenta.nombre_de
     out = []
     for a in cuenta.artefactos.values():
         ranura = a.get("kind")
@@ -47,13 +47,15 @@ def revisar_inventario(cuenta, reglas):
         vel_sub = any(_clave(b) == "VEL" for b in a.get("secondaryBonuses") or [])
         if a.get("_portador"):
             decision, motivo = "GUARDAR", "Equipado en " + nombre_de.get(a["_portador"], "un campeón")
+        elif int(a.get("ascendLevel") or 0) > 0:
+            decision, motivo = "GUARDAR", "Ascendido (nivel %s): ya tiene inversión" % a.get("ascendLevel")
         elif rango < reglas["rango_minimo"]:
             decision, motivo = "VENDER", "Rango %d★ por debajo del mínimo" % rango
         elif ranura in PRINCIPAL_BUENA and prin not in PRINCIPAL_BUENA[ranura] and not (ranura == "Boots" and prin == "VEL"):
             decision, motivo = "VENDER", "Principal %s poco útil en %s" % (prin, ranura)
         elif punt >= reglas["umbral_guardar"] or (vel_sub and reglas["guardar_con_vel"] and nivel >= 12):
             decision, motivo = "GUARDAR", "Buenas secundarias (%.0f)" % punt
-        elif nivel < 16 and punt >= reglas["umbral_mejorar"]:
+        elif nivel < 16 and (punt >= reglas["umbral_mejorar"] or (vel_sub and reglas["guardar_con_vel"])):
             decision, motivo = "MEJORAR", "Prometedor: súbelo y revisa las nuevas secundarias"
         else:
             decision, motivo = "VENDER", "Secundarias flojas (%.0f)" % punt
@@ -63,14 +65,24 @@ def revisar_inventario(cuenta, reglas):
     return out
 
 
-def mercy(volcado, tabla):
-    """Contador de mercy por tipo de fragmento (dato 'shards' del volcado)."""
+FRAGMENTOS_RSL = {"Ancient": "Ancient", "Void": "Void", "Sacred": "Sacred", "Prime": "Primal", "Prism": "Prism",
+                  "Remnant": "Remnant"}
+RAREZAS_RSL = {"Epic": "Epic", "Leg": "Legendary", "Myth": "Mythic"}
+
+
+def mercy(contadores_rsl, tabla):
+    """Mercy por fragmento con los contadores que guarda RSL Helper (<Fragmento>Value<Rareza> en su .ini)."""
+    import re
     out = []
-    for tipo, info in (volcado.get("shards") or {}).items():
-        for sd in (info or {}).get("summonData") or []:
-            rareza = sd.get("rarity")
-            t = tabla.get((str(tipo).lower(), str(rareza).lower()))
-            out.append({"fragmento": tipo, "cantidad": (info or {}).get("count", 0), "rareza": rareza,
-                        "tiradas": sd.get("pullCount", 0), "umbral": t[0] if t else None,
-                        "base": t[1] if t else None, "incremento": t[2] if t else None})
+    for clave, valor in contadores_rsl or []:
+        m = re.fullmatch(r"([A-Za-z]+?)Valuet?(Epic|Leg|Myth)", str(clave), re.I)
+        if not m or not str(valor).strip().lstrip("-").isdigit():
+            continue
+        frag = FRAGMENTOS_RSL.get(m.group(1).capitalize(), m.group(1).capitalize())
+        rareza = RAREZAS_RSL[m.group(2).capitalize()]
+        t = tabla.get((frag.lower(), rareza.lower()))
+        out.append({"fragmento": frag, "clave": clave, "rareza": rareza, "tiradas": int(valor),
+                    "umbral": t[0] if t else None, "base": t[1] if t else None, "incremento": t[2] if t else None})
+    orden = list(FRAGMENTOS_RSL.values())
+    out.sort(key=lambda x: (orden.index(x["fragmento"]) if x["fragmento"] in orden else 99, x["rareza"]))
     return out

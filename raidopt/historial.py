@@ -1,8 +1,8 @@
 """Fotos (snapshots) de la cuenta, cambios entre ejecuciones e historial de daño.
 
-Todo es de solo lectura: se guarda una foto de la cuenta en cada extracción y se compara
-con la anterior. El daño viene de la última batalla que Raid Toolkit expone
-(getLastBattleResponse: givenDamage.hydra / demonLord).
+Todo es de solo lectura: se guarda una foto de la cuenta (leída de RSL Helper) en cada ejecución y se
+compara con la anterior. El daño viene del registro de batallas de RSL Helper (tabla BattleLogs), si lo
+tienes activado.
 """
 import json
 import os
@@ -14,14 +14,12 @@ def _foto(volcado):
     for h in volcado.get("heroes", []):
         heroes[str(h["id"])] = {
             "nombre": h.get("name") or str(h.get("typeId")), "tipo": h.get("typeId"), "rareza": h.get("rarity"),
-            "nivel": h.get("level"), "grado": h.get("grade"), "despertar": h.get("awakenLevel"),
+            "nivel": h.get("level"), "grado": h.get("grade"), "empoderamiento": h.get("empowerLevel") or 0,
+            "bendicion": h.get("blessingGrade") or 0,
             "almacen": bool(h.get("inStorage")), "artefactos": sorted(h.get("artifacts") or []),
-            "habilidades": {str(s.get("typeId")): s.get("level") for s in (h.get("skills") or [])},
-            "maestrias": len(h.get("masteries") or []),
         }
-    return {"fecha": datetime.now().isoformat(timespec="seconds"), "heroes": heroes,
-            "n_artefactos": len(volcado.get("artifacts", [])), "gran_salon": volcado.get("greatHall") or {},
-            "equipos_guardados": volcado.get("stagePresets") or {}}
+    return {"fecha": datetime.now().isoformat(timespec="seconds"), "fuente": volcado.get("_fuente", ""),
+            "heroes": heroes, "n_artefactos": len(volcado.get("artifacts", []))}
 
 
 def guardar_foto(carpeta_cuenta, volcado):
@@ -50,6 +48,9 @@ def comparar(anterior, actual):
     if not anterior:
         return [{"tipo": "Inicio", "campeon": "", "detalle": "Primera foto de la cuenta: a partir de ahora verás los cambios",
                  "desde": ""}]
+    if anterior.get("fuente") != actual.get("fuente"):
+        return [{"tipo": "Inicio", "campeon": "", "detalle": "Nueva fuente de datos (%s): los cambios se verán desde "
+                 "la próxima ejecución" % (actual.get("fuente") or "?"), "desde": anterior.get("fecha", "")}]
     cambios = []
     a, b = anterior["heroes"], actual["heroes"]
     for i, h in b.items():
@@ -62,22 +63,15 @@ def comparar(anterior, actual):
             cambios.append({"tipo": "Subida", "campeon": h["nombre"],
                             "detalle": "%s nv %s → %s nv %s" % (p["grado"], p["nivel"], h["grado"], h["nivel"]),
                             "desde": anterior["fecha"]})
-        if (p.get("despertar") or 0) != (h.get("despertar") or 0):
-            cambios.append({"tipo": "Ascensión/despertar", "campeon": h["nombre"],
-                            "detalle": "%s → %s" % (p.get("despertar"), h.get("despertar")), "desde": anterior["fecha"]})
+        for clave, tipo in (("empoderamiento", "Empoderamiento"), ("bendicion", "Bendición (grado)")):
+            if (p.get(clave) or 0) != (h.get(clave) or 0):
+                cambios.append({"tipo": tipo, "campeon": h["nombre"],
+                                "detalle": "%s → %s" % (p.get(clave) or 0, h.get(clave) or 0), "desde": anterior["fecha"]})
         if p["artefactos"] != h["artefactos"]:
             pone = len(set(h["artefactos"]) - set(p["artefactos"]))
             quita = len(set(p["artefactos"]) - set(h["artefactos"]))
             cambios.append({"tipo": "Equipo cambiado", "campeon": h["nombre"],
                             "detalle": "%d pieza(s) puesta(s), %d quitada(s)" % (pone, quita), "desde": anterior["fecha"]})
-        subidas = [k for k, v in h["habilidades"].items() if v != p["habilidades"].get(k)]
-        if subidas:
-            cambios.append({"tipo": "Libros de habilidad", "campeon": h["nombre"],
-                            "detalle": "%d habilidad(es) mejorada(s)" % len(subidas), "desde": anterior["fecha"]})
-        if p.get("maestrias") != h.get("maestrias"):
-            cambios.append({"tipo": "Maestrías", "campeon": h["nombre"],
-                            "detalle": "%s → %s maestrías" % (p.get("maestrias"), h.get("maestrias")),
-                            "desde": anterior["fecha"]})
         if p["almacen"] != h["almacen"]:
             cambios.append({"tipo": "Almacén", "campeon": h["nombre"],
                             "detalle": "Guardado en almacén" if h["almacen"] else "Sacado del almacén",
@@ -86,11 +80,6 @@ def comparar(anterior, actual):
         if i not in b:
             cambios.append({"tipo": "Ya no está", "campeon": h["nombre"],
                             "detalle": "Usado en fusión, como alimento o como guardián", "desde": anterior["fecha"]})
-    if anterior.get("gran_salon") != actual.get("gran_salon"):
-        cambios.append({"tipo": "Gran Salón", "campeon": "", "detalle": "Han cambiado tus niveles", "desde": anterior["fecha"]})
-    if anterior.get("equipos_guardados") != actual.get("equipos_guardados"):
-        cambios.append({"tipo": "Equipos guardados", "campeon": "", "detalle": "Has cambiado algún equipo de fase",
-                        "desde": anterior["fecha"]})
     d = actual["n_artefactos"] - anterior["n_artefactos"]
     if d:
         cambios.append({"tipo": "Inventario", "campeon": "", "detalle": "%+d artefactos" % d, "desde": anterior["fecha"]})
@@ -98,25 +87,14 @@ def comparar(anterior, actual):
 
 
 def registrar_batalla(carpeta_cuenta, volcado, nombres_equipos):
-    """Añade la última batalla de Hydra / Clan Boss al historial si es nueva. Devuelve el historial completo."""
+    """Añade al historial las batallas nuevas del registro de RSL Helper. Devuelve el historial completo."""
     ruta = os.path.join(carpeta_cuenta, "historial", "danio.json")
     os.makedirs(os.path.dirname(ruta), exist_ok=True)
     hist = []
     if os.path.exists(ruta):
         with open(ruta, encoding="utf-8") as f:
             hist = json.load(f)
-    ub = volcado.get("_ultima_batalla") or {}
-    dano = ub.get("givenDamage") or {}
-    for clave, modo in (("hydra", "Hydra"), ("demonLord", "Clan Boss")):
-        v = dano.get(clave)
-        if not v:
-            continue
-        reg = {"fecha": volcado.get("_extraido", ""), "modo": modo, "danio": v, "turnos": ub.get("turnCount"),
-               "tipo_batalla": ub.get("battleKindId"), "equipos": nombres_equipos.get(modo, "")}
-        firma = (modo, v, ub.get("turnCount"))
-        if not any((h["modo"], h["danio"], h.get("turnos")) == firma for h in hist):
-            hist.append(reg)
-    # Registro de batallas de RSL Helper (modo sin Raid Toolkit)
+    # Registro de batallas de RSL Helper
     vistos = {h.get("id_batalla") for h in hist}
     for b in reversed(volcado.get("_batallas_rsl") or []):
         if b.get("BattleId") in vistos:

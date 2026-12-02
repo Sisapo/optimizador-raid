@@ -9,7 +9,6 @@ informe Excel enlaza sus comprobaciones a la hoja «Referencias».
 import os
 from openpyxl import Workbook, load_workbook
 from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
-from openpyxl.comments import Comment
 from openpyxl.utils import get_column_letter
 
 from .modelo import DESCRIPCION_ETIQUETA
@@ -139,10 +138,9 @@ AJUSTES = [
     ("equipos_hydra", 3, "Nº de equipos distintos para Hydra (uno por llave)"),
     ("rslhelper_carpeta", "", "Carpeta Config de RSL Helper (vacío = %APPDATA%\\RslHelper\\Config)"),
     ("rslhelper_instalacion", "", "Carpeta donde está instalado RSL Helper (vacío = buscarla sola). De ahí se lee rslSim.dat"),
-    ("minimos_automaticos", "SI", "SI = calcular PREC mínima de cada modo con los datos del juego (fase guardada o la más exigente)"),
+    ("minimos_automaticos", "SI", "SI = calcular PREC mínima de cada modo con los datos del juego (la fase más exigente o la más reciente)"),
     ("rslhelper_puerto", 8080, "Puerto WebSocket de RSL Helper (Sellfile Creator)"),
-    ("comprobar_actualizaciones", "SI", "SI = avisa (una vez al día) si hay nueva versión de Raid Toolkit o de la app"),
-    ("raidtoolkit_version", "", "Versión de Raid Toolkit instalada, solo si la app no la detecta (ej. 2.8.22)"),
+    ("comprobar_actualizaciones", "SI", "SI = avisa (una vez al día) si hay una versión nueva de la app en GitHub"),
     ("rslhelper_calibrar", "SI", "SI = usar las stats del juego que guarda RSL Helper para calibrar (maestrías, bendiciones…)"),
     ("minimo_vel_soporte", 0, "Velocidad mínima deseada para soportes (0 = sin mínimo)"),
 ]
@@ -167,7 +165,7 @@ RELIQUIAS = [  # campeón, modos, reliquia, nivel, daño a jefes %, HP, ATQ, DEF
      "Captura de RSL Helper: nivel 9. Stats calculadas del catálogo del juego"),
 ]
 
-# facción (código RTK), rareza, HP%, ATQ%, DEF%, VEL, PREC, RES, excepciones, nota
+# facción (código interno del juego), rareza, HP%, ATQ%, DEF%, VEL, PREC, RES, excepciones, nota
 _L = ("Legendary",)
 GUARDIANES = [
     ("BannerLords", "Legendary", 10, 10, 10, 0, 30, 30, "HYDRA_*:HP", "Hidalgos: VEL vacío. El usuario quita el de HP antes de Hydra (Titus)"),
@@ -198,12 +196,8 @@ GUARDIANES = [
     ("Dwarves", "Epic", 10, 10, 10, 6, 15, 15, "", ""),
     ("Samurai", "Legendary", 10, 10, 0, 0, 0, 0, "", "Shadowkin (código interno Samurai): solo HP y ATQ"),
     ("Samurai", "Epic", 10, 10, 10, 6, 15, 15, "", ""),
-    ("Shadowkin", "Legendary", 10, 10, 0, 0, 0, 0, "", "Alias de Samurai por si RTK usa este nombre"),
-    ("Shadowkin", "Epic", 10, 10, 10, 6, 15, 15, "", ""),
     ("NyresanElves", "Legendary", 0, 0, 0, 0, 0, 0, "", "Sylvan Watchers (código interno NyresanElves): legendarios sin guardianes"),
     ("NyresanElves", "Epic", 10, 10, 10, 6, 15, 15, "", ""),
-    ("SylvanWatchers", "Legendary", 0, 0, 0, 0, 0, 0, "", "Alias de NyresanElves"),
-    ("SylvanWatchers", "Epic", 10, 10, 10, 6, 15, 15, "", ""),
     ("Argonites", "Legendary", 0, 0, 0, 0, 0, 0, "", "Argonitas: legendarios sin guardianes"),
     ("Argonites", "Epic", 10, 10, 0, 0, 15, 15, "", "Argonitas épicos: DEF vacío, VEL bloqueado"),
 ]
@@ -213,7 +207,7 @@ CAMPEONES_ESPECIALES = [
      "Indicado por el usuario: pega más con poca vida (escudo). Quitar Guardianes de facción antes de Hydra"),
 ]
 EQUIPOS_FIJOS = [
-    ("HYDRA_PESADILLA", "Mad Hatter", "Androc", "Titus", "Pheidi", "Wixmel", "Lamatsu",
+    ("HYDRA_PESADILLA", "Mad Hatter", "Androc", "Titus", "Pheidi", "Vault Keeper Wixwell", "Authoratrix Lamasu",
      "Equipo del usuario: 3.500 M de daño. Revisar nombres exactos tras la primera extracción"),
 ]
 
@@ -294,7 +288,7 @@ def crear_configuracion(ruta, ejemplo=False):
                       None, None, None, "Con nombre y nivel basta: las stats salen del catálogo del juego")]
         CAMPEONES_ESPECIALES = [("EJEMPLO Titus", "ATACANTE", "HP", "", "*", "Pega más con poca vida")]
         EQUIPOS_FIJOS = [("EJEMPLO HYDRA_PESADILLA", "Campeón 1", "Campeón 2", "Campeón 3", "Campeón 4",
-                          "Campeón 5", "Campeón 6", "Solo si la app no detecta tu equipo guardado")]
+                          "Campeón 5", "Campeón 6", "Tu equipo actual en ese modo")]
     try:
         _crear(ruta)
     finally:
@@ -317,12 +311,16 @@ def _crear(ruta):
         "CONFIGURACIÓN DEL OPTIMIZADOR RAID — una por cuenta",
         "",
         "• Texto AZUL = editable. Cambia el valor, guarda y vuelve a ejecutar: el informe se recalcula.",
-        "• Modos: modos activos y tamaño de equipo. Los mínimos de PREC/VEL/RES salen de Fases_HellHades (fórmulas).",
-        "• Fases_HellHades: copia los números naranjas del Stages Tool de HellHades (hellhades.com/raid/stages-tool/).",
+        "• Modos: modos activos y tamaño de equipo. La PREC mínima se calcula sola con los datos del juego de RSL Helper; "
+        "si no los encuentra, sale de Fases_HellHades (fórmulas).",
+        "• Fases_HellHades: solo de respaldo. Números naranjas del Stages Tool de HellHades (hellhades.com/raid/stages-tool/).",
         "• Pesos / Requisitos / Multiplicadores: importancia de cada efecto, efectos imprescindibles ('A|B' = A o B; "
         "'HYDRA_*' = todos los Hydra) y su efecto en el daño.",
-        "• GranSalon / GranSalon_Niveles / Bonos_Zona: bonos del Gran Salón (afinidad y Area Bonuses).",
-        "• Guardianes / Reliquias / Ajustes_Campeon / Equipos_Fijos: datos y reglas propios de tu cuenta.",
+        "• Bonos_Zona: Area Bonuses del Gran Salón por zona (RSL Helper no los guarda: rellénalos).",
+        "• GranSalon / GranSalon_Niveles: bonos por afinidad. RSL Helper ya los incluye en las stats; solo se usan si "
+        "pones rslhelper_calibrar = NO.",
+        "• Guardianes: RSL Helper ya los incluye; aquí solo hace falta «Quitar en modos» si retiras alguno antes de un modo.",
+        "• Reliquias / Ajustes_Campeon / Equipos_Fijos: reliquia y nivel de cada campeón, reglas especiales y tus equipos.",
         "• Reglas_Artefactos / Reglas_Limpieza / Mercy: revisión de inventario, limpieza y mercy.",
         "• GrimForest / Ajustes: efectos por jefe del Grim Forest y parámetros generales (incluido RSL Helper).",
         "",
@@ -396,8 +394,8 @@ def _crear(ruta):
     for r, x in enumerate(GRAN_SALON_NIVELES, 2):
         _fila(ws, r, list(x) + ["Niveles 0-10 de Affinity Bonuses (captura 02/12/2026)" if r == 2 else ""], 2)
     ws.cell(row=len(GRAN_SALON_NIVELES) + 3, column=1,
-            value="Si esta hoja tiene datos, se usa en lugar de lo que lea Raid Toolkit. Afinidades: magic, spirit, "
-                  "force, void.").font = Font(name=F, italic=True)
+            value="Solo se usa si desactivas la calibración (Ajustes > rslhelper_calibrar = NO): las stats que guarda "
+                  "RSL Helper ya incluyen el Gran Salón. Afinidades: magic, spirit, force, void.").font = Font(name=F, italic=True)
 
     ws = wb.create_sheet("GrimForest")
     _cabecera(ws, ["Jefe", "Etiquetas útiles (A|B)", "Fuente / nota"], [32, 30, 80])
@@ -446,8 +444,8 @@ def _crear(ruta):
     for r, x in enumerate(EQUIPOS_FIJOS, 2):
         _fila(ws, r, x)
     ws.cell(row=len(EQUIPOS_FIJOS) + 3, column=1,
-            value="La app detecta sola tus equipos guardados de Hydra/Quimera/Clan Boss. Esta hoja solo se usa si un modo "
-                  "no se detecta. Con equipo fijo se optimiza ESE equipo y la propuesta de la app sale aparte.").font = Font(name=F, italic=True)
+            value="Pon aquí tus equipos actuales (código del modo y campeones). La app optimiza ESE equipo, propone "
+                  "sustituciones y muestra aparte su propia propuesta para comparar.").font = Font(name=F, italic=True)
 
     ws = wb.create_sheet("Mercy")
     _cabecera(ws, ["Fragmento", "Rareza", "Tiradas para activar", "Prob. base %", "Incremento % por tirada",
@@ -485,6 +483,22 @@ def normalizar(t):
     import unicodedata
     t = unicodedata.normalize("NFD", str(t or "")).encode("ascii", "ignore").decode()
     return " ".join(t.lower().replace("-", " ").split())
+
+
+def nombre_coincide(clave, nombre):
+    """¿El nombre escrito en la configuración («Titus») corresponde al campeón («Titus Blackplume»)?
+    Vale el nombre completo o una o varias palabras completas del nombre."""
+    k, n = normalizar(clave), normalizar(nombre)
+    if not k or not n:
+        return False
+    if k == n:
+        return True
+    pal_n = n.split()
+    return all(p in pal_n for p in k.split())
+
+
+def nombre_en(nombre, claves):
+    return any(nombre_coincide(k, nombre) for k in claves)
 
 
 class Config:
@@ -616,9 +630,9 @@ class Config:
         return self.guardianes.get((normalizar(faccion).replace(" ", ""), str(rareza or "").lower()))
 
     def reliquia(self, nombre, codigo):
-        n = normalizar(nombre)
-        for x in self.reliquias:
-            if x["campeon"] == n and ("*" in x["modos"] or codigo.upper() in x["modos"]):
+        exactas = [x for x in self.reliquias if x["campeon"] == normalizar(nombre)]
+        for x in exactas or [x for x in self.reliquias if nombre_coincide(x["campeon"], nombre)]:
+            if "*" in x["modos"] or codigo.upper() in x["modos"]:
                 return x
         return None
 
@@ -651,7 +665,9 @@ class Config:
         return st
 
     def especial(self, nombre, codigo):
-        for e in self.especiales.get(normalizar(nombre), []):
+        lista = self.especiales.get(normalizar(nombre)) or [
+            e for k, v in self.especiales.items() if nombre_coincide(k, nombre) for e in v]
+        for e in lista:
             if "*" in e["modos"] or codigo.upper() in e["modos"]:
                 return e
         return None
@@ -669,23 +685,11 @@ class Config:
                 out.append((tags, pen))
         return out
 
-    def bono_gran_salon(self, gs, afinidad):
-        """gs: {afinidad: {stat_raid: nivel}} del volcado."""
-        from .modelo import STAT_RAID
+    def bono_gran_salon(self, afinidad):
+        """Bonos del Gran Salón (hoja GranSalon_Niveles) para una afinidad."""
         out = {}
-        if self.gs_niveles:
-            for s, n in self.gs_niveles.get((afinidad or "").lower(), {}).items():
-                tabla = self.gran_salon.get(s)
-                if tabla and 1 <= n <= 10:
-                    out[s] = tabla[n - 1]
-            return out
-        for af, stats in (gs or {}).items():
-            if str(af).lower() != (afinidad or "").lower():
-                continue
-            for k, nivel in (stats or {}).items():
-                s = STAT_RAID.get(k, k)
-                tabla = self.gran_salon.get(s)
-                n = int(nivel or 0)
-                if tabla and 1 <= n <= 10:
-                    out[s] = out.get(s, 0) + tabla[n - 1]
+        for s, n in self.gs_niveles.get((afinidad or "").lower(), {}).items():
+            tabla = self.gran_salon.get(s)
+            if tabla and 1 <= n <= 10:
+                out[s] = tabla[n - 1]
         return out

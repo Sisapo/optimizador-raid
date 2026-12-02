@@ -79,7 +79,8 @@ class Objetivo:
             st = dict(stats)
             for s in self.no_subir:
                 st[s] = self.c.stats[s]
-            v = self.c.indice_danio_con(st) / max(1.0, self.c.indice_danio or 1.0) * 100 - crit_exceso * 0.5
+            exceso = sum(max(0.0, stats[s] - m - 40) * 0.05 for s, m in self.min.items())  # no pasarse sin motivo
+            v = self.c.indice_danio_con(st) / max(1.0, self.c.indice_danio or 1.0) * 100 - crit_exceso * 0.5 - exceso
         else:
             v = stats["VEL"] * 1.0 + stats["HP"] / max(1.0, self.c.base["HP"]) * 30 + \
                 stats["DEF"] / max(1.0, self.c.base["DEF"]) * 30
@@ -89,13 +90,13 @@ class Objetivo:
 def optimizar_equipamiento(cuenta, conf, formaciones, log=print):
     if conf.ajustes.get("optimizar_equipamiento", "SI").upper() != "SI":
         return []
-    protegidos = {x.strip().lower() for x in conf.ajustes.get("proteger_equipo_de", "").split(";") if x.strip()}
+    from .config import nombre_en
+    protegidos = [x.strip() for x in conf.ajustes.get("proteger_equipo_de", "").split(";") if x.strip()]
     usar_otros = conf.ajustes.get("usar_artefactos_de_otros", "SI").upper() == "SI"
     k = conf.ajuste_int("candidatos_por_ranura", 10)
     ancho = conf.ajuste_int("ancho_busqueda", 250)
     mejora_min = conf.ajuste_int("mejora_minima_pct", 5)
-    por_id = {c.id: c for c in cuenta.campeones}
-    nombre_de = {c.id: c.nombre for c in cuenta.campeones}
+    nombre_de = cuenta.nombre_de
 
     # Orden de prioridad: según orden de modos, atacantes primero dentro de cada equipo
     orden, vistos = [], set()
@@ -111,13 +112,13 @@ def optimizar_equipamiento(cuenta, conf, formaciones, log=print):
 
     bloqueados = set()  # artefactos ya asignados en esta propuesta
     for c in cuenta.campeones:
-        if c.nombre.lower() in protegidos:
+        if nombre_en(c.nombre, protegidos):
             bloqueados.update(c.ids_artefactos)
     prioritarios = {c.id for c, _, _ in orden}
 
     resultados = []
     for c, modo, atac in orden:
-        if c.nombre.lower() in protegidos:
+        if nombre_en(c.nombre, protegidos):
             continue
         obj = Objetivo(c, modo, atac, conf.especial(c.nombre, modo["codigo"]))
         zona = conf.bono_zona(modo["codigo"])
@@ -177,7 +178,14 @@ def optimizar_equipamiento(cuenta, conf, formaciones, log=print):
             if v > mejor_v:
                 mejor, mejor_v, mejor_stats = elegidos, v, st
         actual_v = obj.valor(c.stats)
-        if mejor is None or mejor_v <= actual_v * (1 + mejora_min / 100.0) + 0.5:
+        rechazar = mejor is None or mejor_v <= actual_v * (1 + mejora_min / 100.0) + 0.5
+        if not rechazar and obj.atacante:
+            # Un atacante no pierde más de un 10 % de daño, y solo si así cumple un mínimo que hoy no cumple
+            d0, d1 = c.indice_danio or 0, c.indice_danio_con(mejor_stats)
+            arregla = any(c.stats[s_] < m <= mejor_stats[s_] for s_, m in obj.min.items())
+            if d0 and d1 < d0 and (not arregla or d1 < d0 * 0.9):
+                rechazar = True
+        if rechazar:
             mejor = [cuenta.artefactos[i] for i in c.ids_artefactos if i in cuenta.artefactos]
             mejor_stats = c.stats
             cambia = False

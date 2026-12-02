@@ -2,10 +2,10 @@
 
 Uso:
     python optimizador.py              -> lee la cuenta desde RSL Helper, revisa bonos y genera el informe
-    python optimizador.py extraer      -> solo extrae datos de la cuenta
+    python optimizador.py extraer      -> solo lee la cuenta desde RSL Helper
     python optimizador.py analizar     -> solo analiza los últimos datos guardados
-    python optimizador.py configurar   -> revisión guiada de los bonos de tu cuenta (Gran Salón, Guardianes…)
-    python optimizador.py actualizar   -> comprueba si hay versión nueva de la app (y de Raid Toolkit) y actualiza si lo confirmas
+    python optimizador.py configurar   -> revisión guiada de tu configuración (zonas, guardianes, reliquias, equipos)
+    python optimizador.py actualizar   -> comprueba si hay versión nueva de la app y actualiza si lo confirmas
     python optimizador.py vender       -> envía a RSL Helper SOLO lo aprobado en limpieza.xlsx (confirmas tú)
 
 Cada cuenta tiene su propia configuración en  cuentas/<nombre_cuenta>/configuracion.xlsx
@@ -27,28 +27,20 @@ SALIDA = os.path.join(BASE, "informes")
 
 
 def extraer():
-    """Lee la cuenta desde RSL Helper (fuente principal). Raid Toolkit (abandonado) solo como último recurso."""
+    """Lee la cuenta desde los archivos de RSL Helper (solo lectura)."""
     print("Leyendo la cuenta desde RSL Helper…")
     try:
         from raidopt import fuente_rsl
         carpeta, inst = _rutas_rsl_guardadas()
         n_c, n_a = fuente_rsl.construir(DATOS, carpeta, datosjuego.buscar_rslsim(inst))
-        print("  %d campeones y %d artefactos leídos de RSL Helper." % (n_c, n_a))
-        print("  Gran Salón, guardianes, reliquias y tus equipos se toman de tu configuracion.xlsx.")
+        print("  %d campeones y %d artefactos leídos." % (n_c, n_a))
         return True
     except Exception as e:
-        print("  No se pudo leer RSL Helper: %s" % e)
-    from raidopt.extraer import extraer as ext, ErrorRTK
-    try:
-        ext(DATOS)
-        print("  Datos leídos con Raid Toolkit.")
-        return True
-    except ErrorRTK:
-        pass
-    print("\n[AVISO] No se pudo leer la cuenta. Abre RSL Helper con tu cuenta cargada y vuelve a ejecutar.")
-    if os.path.exists(os.path.join(DATOS, "cuenta.json")):
-        print("Se usarán los últimos datos guardados.")
-    return False
+        print("\n[AVISO] No se pudo leer RSL Helper: %s" % e)
+        print("Abre RSL Helper con tu cuenta cargada (o indica sus carpetas en Ajustes) y vuelve a ejecutar.")
+        if os.path.exists(os.path.join(DATOS, "cuenta.json")):
+            print("Se usarán los últimos datos guardados.")
+        return False
 
 
 def _ajustes_guardados():
@@ -63,10 +55,10 @@ def _ajustes_guardados():
 
 
 def avisar_actualizaciones():
-    """Aviso (no bloqueante) de versiones nuevas de Raid Toolkit y de la app."""
+    """Aviso (no bloqueante) de versiones nuevas de la app."""
     from raidopt import actualizaciones
     try:
-        avisos, _ = actualizaciones.comprobar(BASE, DATOS, _ajustes_guardados())
+        avisos = actualizaciones.comprobar(BASE, DATOS, _ajustes_guardados())
     except Exception:
         return
     for a in avisos:
@@ -74,16 +66,9 @@ def avisar_actualizaciones():
 
 
 def _rutas_rsl_guardadas():
-    """Rutas de RSL Helper indicadas en Ajustes de alguna configuración de cuenta (si las hay)."""
-    import glob
-    for ruta in sorted(glob.glob(os.path.join(BASE, "cuentas", "*", "configuracion.xlsx")), key=os.path.getmtime,
-                       reverse=True):
-        try:
-            aj = Config(ruta).ajustes
-            return aj.get("rslhelper_carpeta") or None, aj.get("rslhelper_instalacion") or None
-        except Exception:
-            continue
-    return None, None
+    """Rutas de RSL Helper indicadas en Ajustes de la última configuración de cuenta (si las hay)."""
+    aj = _ajustes_guardados()
+    return aj.get("rslhelper_carpeta") or None, aj.get("rslhelper_instalacion") or None
 
 
 def _volcado():
@@ -180,13 +165,7 @@ def analizar(interactivo):
         except Exception as ex:
             print("  [AVISO] No se pudieron leer los datos del juego de RSL Helper: %s" % ex)
     if dj is not None:
-        from raidopt.config import normalizar
-        # Reliquias: las que Raid Toolkit traiga + stats del catálogo para las filas con nombre y nivel
-        ya = {r["campeon"] for r in conf.reliquias}
-        for x in datosjuego.reliquias_en_volcado(vol.get("heroes", []), dj.catalogo_reliquias()):
-            if normalizar(x["campeon"]) not in ya:
-                conf.reliquias.append({"campeon": normalizar(x["campeon"]), "modos": ["*"], "nombre": x["nombre"],
-                                       "nivel": x["nivel"], "bonos": {"JEFES": 0}, "manual": False, "plano": True})
+        # Reliquias de la hoja Reliquias: stats del catálogo del juego según nombre y nivel
         n_rel = 0
         for rel in conf.reliquias:
             if not rel.get("manual") and rel.get("nivel") not in (None, ""):
@@ -195,7 +174,7 @@ def analizar(interactivo):
                     rel["bonos"].update(b)
                     rel["plano"] = True
                     n_rel += 1
-        fases_calc = dj.minimos(cuenta.equipos_guardados.keys())
+        fases_calc = dj.minimos()
         if conf.ajustes.get("minimos_automaticos", "SI").upper() == "SI":
             for m in conf.modos:
                 c = fases_calc.get(m["codigo"])
@@ -212,16 +191,16 @@ def analizar(interactivo):
     print("Optimizando equipamiento:")
     eqp = equipamiento.optimizar_equipamiento(cuenta, conf, forms)
     equipos_por_modo = {}
-    for x in getattr(cuenta, "listado_equipos", []):
-        clave = "Hydra" if x["modo"].startswith("HYDRA") else ("Clan Boss" if x["modo"] == "CB_UNM" else None)
-        if clave:
-            equipos_por_modo.setdefault(clave, []).append("%s: %s" % (x["dificultad"], ", ".join(x["campeones"])))
+    for f in forms:
+        if f.get("fijo"):
+            clave = "Hydra" if f["modo"]["codigo"].startswith("HYDRA") else ("Clan Boss" if f["modo"]["codigo"] == "CB_UNM" else None)
+            if clave:
+                equipos_por_modo.setdefault(clave, []).append("%s: %s" % (f["nombre"], ", ".join(c.nombre for c in f["equipo"])))
     extras = {
         "cambios": cambios,
         "danio": historial.registrar_batalla(carpeta, vol, {k: " | ".join(v) for k, v in equipos_por_modo.items()}),
         "inventario": artefactos.revisar_inventario(cuenta, conf.reglas_art),
-        "mercy": artefactos.mercy(vol, conf.mercy),
-        "recursos": vol.get("_recursos"),
+        "mercy": artefactos.mercy(rsl.mercy if rsl is not None and rsl.ok else [], conf.mercy),
         "calibracion": calibracion,
         "rsl": rsl if rsl is not None and rsl.ok else None,
         "datos_juego": dj, "fases_calc": fases_calc,
@@ -257,7 +236,7 @@ if __name__ == "__main__":
         sys.exit(enviar_venta())
     if orden == "actualizar":
         from raidopt import actualizaciones
-        actualizaciones.actualizar(BASE, DATOS, _ajustes_guardados())
+        actualizaciones.actualizar(BASE, DATOS)
         sys.exit(0)
     if orden in ("todo", "extraer", "configurar"):
         avisar_actualizaciones()

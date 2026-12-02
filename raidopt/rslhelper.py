@@ -21,7 +21,6 @@ from datetime import datetime
 
 STATS_DB = {"HP": "HP", "ATQ": "ATK", "DEF": "DEF", "VEL": "SPD", "RES": "RES", "PREC": "ACC",
             "PCRIT": "CritRate", "DCRIT": "CritDamage"}
-RANURAS_DB = ["Weapon", "Helmet", "Shield", "Glouves", "Chest", "Shoes", "Ring", "Amulett", "Banner"]
 
 
 def carpeta_por_defecto():
@@ -34,6 +33,7 @@ class DatosRSL:
         self.ok = False
         self.campeones, self.ultimo_uso, self.mercy, self.reservados = {}, {}, [], set()
         self.fusiones_activas = []
+        self.art_bloqueados, self.camp_bloqueados = set(), set()
         self.player_id = None
         dbs = sorted(glob.glob(os.path.join(self.carpeta, "*_RSLHelper.db")), key=os.path.getmtime)
         if not dbs:
@@ -50,7 +50,6 @@ class DatosRSL:
                 d = dict(zip(cols, row))
                 self.campeones[d["ID"]] = {
                     "nombre": d.get("Name"), "stats": {k: float(d.get(v) or 0) for k, v in STATS_DB.items()},
-                    "artefactos": sorted(int(d.get(s) or 0) for s in RANURAS_DB if int(d.get(s) or 0) > 0),
                     "almacen": bool(d.get("Vault")), "boveda_reserva": bool(d.get("RVault")),
                     "bendicion": d.get("BGrade"), "empoderamiento": d.get("EmpLvl")}
             try:
@@ -58,6 +57,11 @@ class DatosRSL:
                     self.ultimo_uso[int(i)] = _fecha(lu)
             except sqlite3.Error:
                 pass
+            for tabla, destino in (("LockedArtifacts", self.art_bloqueados), ("LockedChampions", self.camp_bloqueados)):
+                try:  # bloqueos que hayas puesto en RSL Helper: la limpieza nunca los propone
+                    destino.update(int(r[0]) for r in con.execute("select id from %s" % tabla))
+                except sqlite3.Error:
+                    pass
         finally:
             con.close()
         ini = os.path.join(self.carpeta, "%s_RSLHelper.ini" % self.player_id)

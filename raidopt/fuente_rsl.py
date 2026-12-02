@@ -1,11 +1,12 @@
-"""Lectura de la cuenta SOLO con RSL Helper (sin Raid Toolkit).
+"""Lectura de la cuenta desde RSL Helper (solo lectura; trabaja sobre una copia de su base de datos).
 
-Construye datos/cuenta.json y datos/estatico.json con el mismo formato que usa el resto de la app:
-  - Campeones y artefactos: base de datos de RSL Helper (%APPDATA%\\RslHelper\\Config\\<cuenta>_RSLHelper.db)
-  - Habilidades, tipos de campeón y sets: datos del juego de RSL Helper (rslSim.dat)
-Lo que RSL Helper no guarda (niveles del Gran Salón, equipos guardados por fase, niveles de habilidad,
-maestrías) se cubre así: Gran Salón y equipos en la configuración; habilidades al nivel máximo; maestrías,
-bendiciones y empoderamiento mediante la calibración con las stats reales que sí guarda RSL Helper.
+Construye datos/cuenta.json y datos/estatico.json:
+  - Campeones, artefactos (con ascensión) y registro de batallas: base de datos de RSL Helper
+    (%APPDATA%\\RslHelper\\Config\\<cuenta>_RSLHelper.db)
+  - Habilidades, tipos de campeón y sets (también los variables, con accesorios): rslSim.dat de RSL Helper
+Lo que RSL Helper no guarda se cubre así: Area Bonuses, reliquias y equipos en la configuración; habilidades
+al nivel máximo; Gran Salón, guardianes, maestrías, bendición y empoderamiento mediante la calibración con las
+stats sin equipo que sí guarda RSL Helper.
 """
 import json
 import os
@@ -117,14 +118,14 @@ def construir(carpeta_datos, carpeta_rsl=None, ruta_sim=None):
         kind = RANURA.get(a.get("type"), "UnknownArtifact")
         accesorio = kind in ("Ring", "Cloak", "Banner")
         art = {"id": a["ID"], "kind": kind, "rank": "Stars%d" % (a.get("rank") or 0), "rarity": RAREZA.get(a.get("rarity"), ""),
-               "level": a.get("lvl") or 0, "setKind": None if accesorio else str(a.get("aset") or 0),
+               "level": a.get("lvl") or 0, "setKind": str(a.get("aset")) if a.get("aset") else None,
                "requiredFraction": FACCION.get(a.get("accset")) if accesorio and a.get("accset") else None,
                "sellPrice": a.get("price") or 0,
                "primaryBonus": bono(a.get("mid"), a.get("mfl"), a.get("mlvlid"), a.get("mgv")),
                "secondaryBonuses": [b for b in subs if b],
-               "ascendLevel": a.get("ASCLEVEL") or 0,
+               "ascendLevel": max(0, a.get("ASCLEVEL") or 0),  # -1 = sin ascender
                "ascendBonus": bono(a.get("ASCID"), a.get("ASCFL"), a.get("ASCLVLID"), a.get("ASCGV"))
-               if a.get("ASCLEVEL") else None}
+               if (a.get("ASCLEVEL") or 0) > 0 else None}
         artefactos.append(art)
         if a.get("cID"):
             por_campeon.setdefault(a["cID"], []).append(a["ID"])
@@ -143,7 +144,7 @@ def construir(carpeta_datos, carpeta_rsl=None, ruta_sim=None):
             "fraction": FACCION.get(c.get("Fraction") or t.get("Fraction"), "Unknown"),
             "rarity": RAREZA.get(c.get("Rarity") or t.get("Rarity"), ""),
             "element": AFINIDAD.get(c.get("Affinity") or forma.get("Element"), ""),
-            "role": str(forma.get("Role", "")), "awakenLevel": c.get("BGrade") or 0,
+            "role": str(forma.get("Role", "")), "empowerLevel": c.get("EmpLvl") or 0, "blessingGrade": c.get("BGrade") or 0,
             "inStorage": bool(c.get("Vault") or c.get("RVault")), "locked": False, "marker": "None",
             "health": round(b.get("Health", 0) / Q * m * 15),
             "attack": round(b.get("Attack", 0) / Q * m), "defense": round(b.get("Defence", 0) / Q * m),
@@ -172,10 +173,17 @@ def construir(carpeta_datos, carpeta_rsl=None, ruta_sim=None):
         set_kinds[str(sid)] = {"setKindId": str(sid), "artifactCount": s.get("ArtifactCount", 2),
                                "name": {"localizedValue": txt(s.get("Name", {})) or (SETS[sid] if sid < len(SETS) else str(sid))},
                                "statBonuses": [{"kind": STAT.get(x.get("StatKindId")), "absolute": bool(x.get("IsAbsolute")),
-                                                "value": float(x.get("Value", 0)) / Q} for x in bonos if x]}
+                                                "value": float(x.get("Value", 0)) / Q} for x in bonos if x],
+                               # Sets variables (Stone Skin, Feral…): bonos acumulados según nº de piezas, accesorios incluidos
+                               "variable": [{"piezas": sub.get("ArtifactCount", 0),
+                                             "statBonuses": [{"kind": STAT.get(x.get("StatKindId")),
+                                                              "absolute": bool(x.get("IsAbsolute")),
+                                                              "value": float(x.get("Value", 0)) / Q}
+                                                             for x in sub.get("StatBonuses") or [] if x]}
+                                            for sub in s.get("SubSetInfos") or []]}
 
     os.makedirs(carpeta_datos, exist_ok=True)
-    volcado = {"heroes": heroes, "artifacts": artefactos, "greatHall": {}, "stagePresets": {},
+    volcado = {"heroes": heroes, "artifacts": artefactos,
                "_extraido": datetime.now().isoformat(timespec="seconds"), "_fuente": "RSL Helper",
                "_cuenta": {"name": player, "id": player},
                "_batallas_rsl": [{k: b.get(k) for k in ("BattleId", "StartedAt", "ContentKind", "StageId", "Element",

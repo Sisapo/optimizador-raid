@@ -1,7 +1,7 @@
 """Limpieza de la cuenta con aprobación del usuario.
 
 La app NUNCA vende nada. Detecta candidatos (artefactos obsoletos o de bajo rango, accesorios
-de facciones que no usas, campeones de relleno, reliquias repetidas si Raid Toolkit las expone),
+de facciones que no usas, campeones de relleno),
 los escribe en cuentas/<cuenta>/limpieza.xlsx y conserva lo que el usuario apruebe o rechace.
 En cada ejecución comprueba qué elementos aprobados ya no están (vendidos en el juego).
 """
@@ -35,14 +35,18 @@ def candidatos(cuenta, conf, inventario, formaciones, rsl=None):
     r = conf.reglas_limpieza
     limite = (date.today() - timedelta(days=r.get("dias_obsoleto", 180))).isoformat()
     uso = rsl.ultimo_uso if rsl is not None and rsl.ok else {}
-    reservados = rsl.reservados if rsl is not None and rsl.ok else set()
+    ok = rsl is not None and rsl.ok
+    reservados = rsl.reservados if ok else set()
+    art_bloq = rsl.art_bloqueados if ok else set()
+    camp_bloq = rsl.camp_bloqueados if ok else set()
     out = []
     obsoletos = set(r["sets_obsoletos"])
-    facciones_utiles = {c.faccion for c in cuenta.campeones if c.nivel >= 50}
+    # facciones con algún campeón a nivel 50+ (también los del almacén)
+    facciones_utiles = {h.get("fraction") for h in cuenta.raw.get("heroes", []) if int(h.get("level") or 0) >= 50}
     # ---- artefactos
     for x in inventario:
         a = x["artefacto"]
-        if a.get("_portador"):
+        if a.get("_portador") or a["id"] in art_bloq:
             continue
         nset, prin, subs, rango = desc_artefacto(a, cuenta)
         motivo = None
@@ -64,31 +68,16 @@ def candidatos(cuenta, conf, inventario, formaciones, rsl=None):
     en_equipos = _ids_en_equipos(formaciones)
     rarezas = {x.lower() for x in r["rarezas_campeon"]}
     for h in cuenta.raw.get("heroes", []):
-        if str(h.get("rarity", "")).lower() not in rarezas or h.get("locked") or h.get("artifacts") \
+        if str(h.get("rarity", "")).lower() not in rarezas or h["id"] in camp_bloq or h.get("artifacts") \
                 or h["id"] in en_equipos or int(h.get("level") or 0) > r["nivel_max_campeon"]:
             continue
-        if str(h.get("marker") or "None") not in ("None", "", "0"):
-            continue  # marcado en el juego: se respeta (reservas para fusión, etc.)
         if str(h.get("name") or "").strip().lower() in reservados:
             continue  # material de una fusión que sigue RSL Helper
         out.append({"clave": "C:%s" % h["id"], "tipo": "Campeón",
                     "elemento": "%s · %s · %s nv %s" % (h.get("name"), h.get("rarity"), h.get("grade"), h.get("level")),
                     "donde": "Taberna/Colección" + (" (almacén)" if h.get("inStorage") else ""),
-                    "motivo": "Relleno sin bloquear ni marcar: úsalo como alimento o véndelo", "plata": 0})
-    # ---- reliquias repetidas (si Raid Toolkit las expone)
-    for k, v in cuenta.raw.items():
-        if "relic" in str(k).lower() and isinstance(v, list):
-            por_tipo = {}
-            for rel in v:
-                if isinstance(rel, dict):
-                    t = rel.get("typeId") or rel.get("type") or rel.get("name")
-                    por_tipo.setdefault(str(t), []).append(rel)
-            for t, lst in por_tipo.items():
-                libres = [x for x in lst if not (x.get("heroId") or x.get("ownerId"))]
-                for rel in libres[1:] if len(lst) > 1 else []:
-                    out.append({"clave": "R:%s" % rel.get("id", t), "tipo": "Reliquia",
-                                "elemento": str(rel.get("name") or t), "donde": "Reliquias",
-                                "motivo": "Repetida y sin asignar (%d copias)" % len(lst), "plata": 0})
+                    "motivo": "Relleno de nivel bajo: úsalo como alimento o véndelo (comprueba antes que no lo tengas "
+                              "bloqueado o reservado en el juego)", "plata": 0})
     return out
 
 

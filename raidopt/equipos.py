@@ -71,6 +71,11 @@ class Evaluador:
         total = (3.0 * self.modo["p_danio"] * danio + self.modo["p_superv"] * superv
                  + self.modo["p_util"] * util - pen)
         if detalle:
+            prec = self.modo["prec"]
+            cortos = [c.nombre for c in eq if c.necesita_prec and prec
+                      and self.conf.stats_en_zona(c, self.modo["codigo"])["PREC"] < prec]
+            if cortos:
+                faltan = faltan + ["PREC < %d con su equipo actual: %s (ver Equipamiento)" % (prec, ", ".join(cortos))]
             return {"total": total, "danio": danio, "multiplicador": m, "superv": superv, "util": util,
                     "penal": pen, "faltan": faltan, "efectos": sorted(fuentes)}
         return total
@@ -124,39 +129,32 @@ def orden_en_equipo(eq):
     return sorted(eq, key=lambda c: -c.stats["VEL"])
 
 
-DIFICULTAD = {"normal": "NORMAL", "1": "NORMAL", "hard": "DIFICIL", "2": "DIFICIL", "brutal": "BRUTAL", "3": "BRUTAL",
-              "nightmare": "PESADILLA", "insane": "PESADILLA", "4": "PESADILLA"}
-ORDEN_DIF = ["NORMAL", "DIFICIL", "BRUTAL", "PESADILLA"]
 
 
-def detectar_equipos(cuenta):
-    """Lee los equipos guardados por el juego en cada fase (stagePresets) y los asigna a modos."""
-    from .modelo import texto
-    detectados, listado = {}, []
-    por_id = {c.id: c for c in cuenta.campeones}
-    todos = {h["id"]: h.get("name") for h in cuenta.raw.get("heroes", [])}
-    for sid, ids in cuenta.equipos_guardados.items():
-        fase = cuenta.fases.get(sid, {})
-        jefe = texto(fase.get("bossName")) if fase else ""
-        dif = DIFICULTAD.get(str(fase.get("difficulty", "")).lower(), "")
-        j = jefe.lower()
-        modo = None
-        if "hydra" in j or "hidra" in j:
-            modo = "HYDRA_" + dif if dif else None
-        elif "chimera" in j or "quimera" in j:
-            modo = "QUIMERA"
-        elif "demon" in j or "clan boss" in j or "demonio" in j:
-            modo = "CB_UNM"
-        nombres = [todos.get(i, "?") for i in ids]
-        listado.append({"fase": sid, "jefe": jefe, "dificultad": fase.get("difficulty", ""), "modo": modo or "",
-                        "campeones": nombres})
-        if modo:
-            eq = [por_id[i] for i in ids if i in por_id]
-            previo = detectados.get(modo)
-            rango = ORDEN_DIF.index(dif) if dif in ORDEN_DIF else 0
-            if eq and (previo is None or rango >= previo[0]):
-                detectados[modo] = (rango, eq)
-    return {k: v[1] for k, v in detectados.items()}, listado
+def buscar_campeon(nombre, campeones, heroes_raw=None):
+    """Busca un campeón por nombre aproximado: exacto, contenido o parecido (erratas, nombre corto)."""
+    import difflib
+    from .config import normalizar
+    if heroes_raw is not None:
+        nombres = {normalizar(h.get("name") or ""): h for h in heroes_raw}
+    else:
+        nombres = {normalizar(c.nombre): c for c in campeones}
+    q = normalizar(nombre)
+    if not q:
+        return None
+    if q in nombres:
+        return nombres[q]
+    cont = [k for k in nombres if q in k]
+    if cont:
+        return nombres[min(cont, key=len)]
+    # por palabras: "Wixmel" ~ "Vault Keeper Wixwell", "Lamatsu" ~ "Authoratrix Lamasu"
+    mejor, punt = None, 0.0
+    for k in nombres:
+        for palabra in [k] + k.split():
+            r = difflib.SequenceMatcher(None, q, palabra).ratio()
+            if r > punt:
+                mejor, punt = k, r
+    return nombres[mejor] if mejor and punt >= 0.75 else None
 
 
 def sustituciones(ev, equipo, pool, maximo=5):
@@ -188,10 +186,6 @@ def optimizar_formaciones(cuenta, conf, log=print):
     resultados = []
     camps = cuenta.campeones
     n = conf.ajuste_int("candidatos_por_modo", 16)
-    detectados, listado = detectar_equipos(cuenta)
-    cuenta.listado_equipos = listado
-    if detectados:
-        log("  Equipos detectados en el juego: " + ", ".join(sorted(detectados)))
     for modo in conf.modos:
         if not modo["activo"]:
             continue
@@ -221,22 +215,25 @@ def optimizar_formaciones(cuenta, conf, log=print):
         else:
             ev = Evaluador(conf, modo, camps)
             fijo = conf.fijos.get(modo["codigo"])
-            eq_det = detectados.get(modo["codigo"])
-            if eq_det or fijo:
-                from .config import normalizar
-                eq, no_encontrados, origen = [], [], "detectado en el juego"
-                if eq_det:
-                    eq = list(eq_det)
-                else:
-                    origen = "hoja Equipos_Fijos"
-                    por_nombre = {normalizar(c.nombre): c for c in camps}
-                    for nom in fijo:
-                        c = por_nombre.get(normalizar(nom)) or next(
-                            (x for k, x in por_nombre.items() if normalizar(nom) in k), None)
-                        (eq.append(c) if c else no_encontrados.append(nom))
-                r = _resultado(modo, modo["nombre"] + " — TU EQUIPO (%s)" % origen, eq, ev)
+            if fijo:
+                from .config import nombre_coincide
+                eq, no_encontrados = [], []
+                aprox = []
+                for nom in fijo:
+                    c = buscar_campeon(nom, camps)
+                    if c:
+                        eq.append(c)
+                        if not nombre_coincide(nom, c.nombre):
+                            aprox.append("«%s» → %s" % (nom, c.nombre))
+                    else:
+                        fuera = buscar_campeon(nom, [], cuenta.raw.get("heroes", []))
+                        no_encontrados.append(nom + (" (está en el almacén o por debajo del nivel mínimo)" if fuera else ""))
+                r = _resultado(modo, modo["nombre"] + " — TU EQUIPO", eq, ev)
                 r["fijo"] = True
                 r["puntuacion_actual"], r["sustituciones"] = sustituciones(ev, eq, camps)
+                if aprox:
+                    r["detalle"]["faltan"].append("Nombres interpretados (corrígelos en Equipos_Fijos si no son): "
+                                                  + ", ".join(aprox))
                 if no_encontrados:
                     r["detalle"]["faltan"].insert(0, "No encontrados en la cuenta: " + ", ".join(no_encontrados)
                                                   + " (revisa el nombre en Equipos_Fijos)")

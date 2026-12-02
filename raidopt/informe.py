@@ -4,7 +4,7 @@ from datetime import datetime
 
 from openpyxl import Workbook
 from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
-from openpyxl.formatting.rule import CellIsRule, FormulaRule
+from openpyxl.formatting.rule import CellIsRule
 from openpyxl.utils import get_column_letter
 
 from .modelo import STAT_RAID, RANURA_ES, DESCRIPCION_ETIQUETA, pct, texto
@@ -89,7 +89,7 @@ def _hojas_extra(wb, cuenta, extras):
     # ---- Historial de daño
     hist = sorted(extras.get("danio") or [], key=lambda h: (h["modo"], h["fecha"]))
     ws = wb.create_sheet("Historial_Danio")
-    _cab(ws, 1, ["Fecha", "Modo", "Daño", "Turnos", "Variación vs. anterior del mismo modo", "Equipos guardados de ese modo"],
+    _cab(ws, 1, ["Fecha", "Modo", "Daño", "Turnos", "Variación vs. anterior del mismo modo", "Tu equipo de ese modo (Equipos_Fijos)"],
          [20, 12, 18, 9, 14, 90])
     for r, h in enumerate(hist, 2):
         _celda(ws, r, 1, h["fecha"])
@@ -119,20 +119,21 @@ def _hojas_extra(wb, cuenta, extras):
     ws.auto_filter.ref = "A1:J%d" % max(2, n_inv)
     # ---- Mercy
     ws = wb.create_sheet("Mercy")
-    _cab(ws, 1, ["Fragmento", "Fragmentos que tienes", "Rareza", "Tiradas sin esa rareza", "Activa a partir de",
+    _cab(ws, 1, ["Fragmento", "Contador RSL Helper", "Rareza", "Tiradas sin esa rareza", "Activa a partir de",
                  "Prob. base %", "Incremento % por tirada", "Prob. actual %", "Tiradas hasta activar"],
-         [12, 12, 11, 12, 12, 10, 12, 12, 12])
+         [12, 26, 11, 12, 12, 10, 12, 12, 12])
     for r, m in enumerate(extras.get("mercy") or [], 2):
-        for col, v in enumerate([m["fragmento"], m["cantidad"], m["rareza"], m["tiradas"], m["umbral"], m["base"],
+        for col, v in enumerate([m["fragmento"], m["clave"], m["rareza"], m["tiradas"], m["umbral"], m["base"],
                                  m["incremento"]], 1):
             _celda(ws, r, col, v, color="0000FF" if col in (5, 6, 7) else None)
         _celda(ws, r, 8, '=IF(OR(E%d="",G%d=""),F%d,IF(D%d>E%d,MIN(100,F%d+(D%d-E%d)*G%d),F%d))'
                % (r, r, r, r, r, r, r, r, r, r), "0.0")
         _celda(ws, r, 9, '=IF(E%d="","",MAX(0,E%d-D%d))' % (r, r, r), "0")
     if not extras.get("mercy"):
-        _celda(ws, 2, 1, "Raid Toolkit no ha devuelto datos de fragmentos en esta extracción.")
+        _celda(ws, 2, 1, "RSL Helper no tiene contadores de mercy para esta cuenta (sección MercySystem de su .ini).")
     ws.cell(row=len(extras.get("mercy") or []) + 3, column=1,
-            value="Valores de la hoja Mercy de tu configuración (texto azul = editable aquí también).").font = \
+            value="Tiradas: contadores de mercy de RSL Helper. Umbral, prob. base e incremento: hoja Mercy de tu "
+                  "configuración (texto azul = editable aquí también). Vacío = sin regla de mercy conocida.").font = \
         Font(name=F, italic=True)
     # ---- Mínimos calculados con los datos del juego
     dj, fc = extras.get("datos_juego"), extras.get("fases_calc") or {}
@@ -216,24 +217,6 @@ def _hojas_extra(wb, cuenta, extras):
         ws.cell(row=len(cal) + 3, column=1, value="«juego» = stats SIN artefactos que guarda RSL Helper (incluyen Gran "
                 "Salón, guardianes, maestrías, bendición y empoderamiento). «app» = las que calcula la app sin artefactos. "
                 "La diferencia se suma a cada campeón para que sus totales coincidan con el juego.").font = Font(name=F, italic=True)
-    # ---- Mercy según RSL Helper
-    rsl = extras.get("rsl")
-    if rsl is not None and rsl.mercy:
-        ws = wb.create_sheet("Mercy_RSLHelper")
-        _cab(ws, 1, ["Contador (RSL Helper)", "Valor"], [36, 14])
-        for r, (k, v) in enumerate(rsl.mercy, 2):
-            _celda(ws, r, 1, k)
-            _celda(ws, r, 2, int(v) if str(v).lstrip("-").isdigit() else v)
-        ws.cell(row=len(rsl.mercy) + 3, column=1, value="Valores tal como los guarda RSL Helper en su archivo de "
-                "configuración (ValueLeg/ValueEpic = contadores; LastHero = último campeón).").font = Font(name=F, italic=True)
-    # ---- Recursos
-    rec = extras.get("recursos")
-    if rec:
-        ws = wb.create_sheet("Recursos")
-        _cab(ws, 1, ["Recurso", "Valor"], [50, 18])
-        for r, (k, v) in enumerate(_aplanar(rec), 2):
-            _celda(ws, r, 1, k)
-            _celda(ws, r, 2, v, "#,##0" if isinstance(v, (int, float)) else None)
     return n_inv
 
 
@@ -407,14 +390,6 @@ def generar_excel(ruta, cuenta, conf, formaciones, equipamiento, extras=None):
             r += 1
         ws.freeze_panes = "B2"
 
-    listado = getattr(cuenta, "listado_equipos", [])
-    if listado:
-        ws = wb.create_sheet("Equipos_Guardados")
-        _cab(ws, 1, ["Fase (ID)", "Jefe", "Dificultad", "Modo asignado", "Campeones guardados"], [10, 30, 12, 18, 100])
-        for r, x in enumerate(sorted(listado, key=lambda x: (x["modo"] == "", x["jefe"])), 2):
-            for col, v in enumerate([x["fase"], x["jefe"], str(x["dificultad"]), x["modo"], ", ".join(x["campeones"])], 1):
-                _celda(ws, r, col, v)
-
     # ---------------- Grim Forest
     grim = [f for f in formaciones if f.get("jefes") is not None]
     if grim:
@@ -474,8 +449,9 @@ def generar_excel(ruta, cuenta, conf, formaciones, equipamiento, extras=None):
     notas = [
         "Cómo leerlo: «Formaciones» = equipos propuestos; «Equipamiento» = artefactos a mover; «Stats_Objetivo» = "
         "stats antes y después contra los mínimos de «Referencias».",
-        "Stats = base + artefactos + sets + Gran Salón + guardianes + reliquias; con RSL Helper se ajustan además a "
-        "las del juego (maestrías, bendiciones, empoderamiento). El aura del líder no se aplica.",
+        "Stats = base + artefactos (con ascensión) + sets + lo que RSL Helper ya incluye (Gran Salón, guardianes, "
+        "maestrías, bendición, empoderamiento) + zona y reliquia de cada modo. Habilidades al nivel máximo. "
+        "El aura del líder no se aplica.",
         "El índice de daño es relativo (para comparar campeones y propuestas), no una cifra de daño real.",
     ]
     for n in notas:
@@ -583,8 +559,8 @@ def generar_html(ruta, cuenta, conf, formaciones, equipamiento, extras=None):
         partes.append("<details class='blk'><summary>Mercy de fragmentos</summary><div class='c'><table>"
                       "<tr><th>Fragmento</th><th>Rareza</th><th>Tiradas</th><th>Activa en</th></tr>")
         for m in extras.get("mercy") or []:
-            partes.append("<tr><td>%s (%s)</td><td>%s</td><td>%s</td><td>%s</td></tr>" % (
-                e(str(m["fragmento"])), m["cantidad"], e(str(m["rareza"])), m["tiradas"],
+            partes.append("<tr><td>%s</td><td>%s</td><td>%s</td><td>%s</td></tr>" % (
+                e(str(m["fragmento"])), e(str(m["rareza"])), m["tiradas"],
                 "" if m["umbral"] is None else int(m["umbral"])))
         partes.append("</table></div></details>")
         lim = extras.get("limpieza") or []
@@ -611,7 +587,7 @@ def generar_html(ruta, cuenta, conf, formaciones, equipamiento, extras=None):
         if m["activo"]:
             partes.append("<tr><td>%s</td><td>%d</td><td>%d</td><td>%d</td></tr>" % (
                 e(m["nombre"]), m["prec"], m["vel"], m["res"]))
-    partes.append("</table><p class='s'>Valores de tu configuracion.xlsx. Las stats incluyen Gran Salón, zona, guardianes y reliquias; con RSL Helper, también maestrías y bendiciones.</p></div></details>")
+    partes.append("</table><p class='s'>Valores de tu configuracion.xlsx. Las stats incluyen Gran Salón, guardianes, maestrías y bendición (RSL Helper), más la zona y la reliquia de cada modo.</p></div></details>")
     partes.append("</main><script>function f(){var q=document.getElementById('q').value.toLowerCase();"
                   "document.querySelectorAll('.blk').forEach(function(b){var t=b.textContent.toLowerCase();"
                   "b.style.display=t.indexOf(q)>-1?'':'none';if(q)b.open=true;});}</script></body></html>")

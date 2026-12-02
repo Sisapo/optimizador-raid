@@ -1,7 +1,7 @@
 """Modelo de cuenta: carga, stats totales, etiquetas de habilidades e índice de daño.
 
-Todo se calcula a partir de los datos extraídos por Raid Toolkit (formato
-RaidExtractor) y de los datos estáticos del juego. Nada se toma de memoria ni
+Todo se calcula a partir de la cuenta leída de RSL Helper (raidopt/fuente_rsl.py) y de los datos
+estáticos del juego (rslSim.dat). Nada se toma de memoria ni
 de listas externas: las etiquetas salen de los efectos reales de cada habilidad.
 """
 import ast
@@ -205,24 +205,24 @@ class Cuenta:
             a = dict(a)
             a["_portador"] = None
             self.artefactos[a["id"]] = a
-        self.gran_salon = volcado.get("greatHall") or {}
-        fases = (estatico.get("stageData") or {})
-        fases = fases.get("stages", fases) if isinstance(fases, dict) else {}
-        self.fases = {str(k): v for k, v in (fases or {}).items()} if isinstance(fases, dict) else {}
-        self.equipos_guardados = {str(k): list(v or []) for k, v in (volcado.get("stagePresets") or {}).items()}
+        # Portador real de cada artefacto: CUALQUIER campeón (también los del almacén o de nivel bajo que la app no
+        # analiza), para no proponer nunca como libre algo que está equipado.
+        self.nombre_de = {}
+        for h in volcado.get("heroes", []):
+            self.nombre_de[h["id"]] = h.get("name") or str(h.get("typeId"))
+            for aid in h.get("artifacts") or []:
+                if aid in self.artefactos:
+                    self.artefactos[aid]["_portador"] = h["id"]
         self.campeones = []
-        excl = {x.strip().lower() for x in conf.ajustes.get("excluir_campeones", "").split(";") if x.strip()}
+        from .config import nombre_en
+        excl = [x.strip() for x in conf.ajustes.get("excluir_campeones", "").split(";") if x.strip()]
         for h in volcado.get("heroes", []):
             c = Campeon(h, self)
-            if c.nombre.lower() in excl or h.get("inStorage") and conf.ajustes.get("ignorar_almacen", "SI") == "SI":
+            if nombre_en(c.nombre, excl) or h.get("inStorage") and conf.ajustes.get("ignorar_almacen", "SI") == "SI":
                 continue
             if c.nivel < int(conf.ajustes.get("nivel_minimo", 50)):
                 continue
             self.campeones.append(c)
-        for c in self.campeones:
-            for aid in c.ids_artefactos:
-                if aid in self.artefactos:
-                    self.artefactos[aid]["_portador"] = c.id
         for c in self.campeones:
             c.calcular()
 
@@ -265,11 +265,19 @@ def stats_con_artefactos(base, artefactos, cuenta, afinidad, extra_gs=True, facc
                 sumar_bono(total, base, b.get("kind"), b.get("isAbsolute", True),
                            float(b.get("value") or 0) + float(b.get("enhancement") or 0))
         sk = a.get("setKind")
-        if sk and sk != "None" and a.get("kind") not in ACCESORIOS:
-            piezas[sk] = piezas.get(sk, 0) + 1
+        if sk and sk != "None":
+            info = cuenta.info_set(sk) or {}
+            if a.get("kind") not in ACCESORIOS or info.get("variable"):  # los accesorios solo cuentan en sets variables
+                piezas[sk] = piezas.get(sk, 0) + 1
     for sk, n in piezas.items():
         info = cuenta.info_set(sk)
         if not info:
+            continue
+        if info.get("variable"):
+            tramo = [v for v in info["variable"] if v.get("piezas", 0) <= n]
+            if tramo:
+                for b in max(tramo, key=lambda v: v["piezas"])["statBonuses"]:
+                    sumar_bono(total, base, b.get("kind"), b.get("absolute", False), b.get("value", 0))
             continue
         veces = n // max(1, int(info.get("artifactCount") or 2))
         for _ in range(veces):
@@ -283,7 +291,7 @@ def stats_con_artefactos(base, artefactos, cuenta, afinidad, extra_gs=True, facc
             else:
                 total[stat] += val
     if extra_gs:
-        for stat, val in cuenta.conf.bono_gran_salon(cuenta.gran_salon, afinidad).items():
+        for stat, val in cuenta.conf.bono_gran_salon(afinidad).items():
             if stat in ("HP", "ATQ", "DEF"):
                 total[stat] += base[stat] * val / 100.0
             else:
@@ -305,7 +313,6 @@ class Campeon:
         self.nivel = int(h.get("level") or 0)
         g = str(h.get("grade") or "")
         self.estrellas = int(re.sub(r"\D", "", g) or 0)
-        self.despertar = int(h.get("awakenLevel") or 0)
         self.ids_artefactos = list(h.get("artifacts") or [])
         self.base = {
             "HP": float(h.get("health") or 0), "ATQ": float(h.get("attack") or 0),

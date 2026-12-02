@@ -1,4 +1,4 @@
-# Generado a partir de @raid-toolkit/webclient (SkillEnums.d.ts). No editar a mano.
+# Enumeraciones del juego (tipos de efecto y de estado de las habilidades). No editar a mano.
 
 EFFECTKINDID = {
     0: 'Revive',

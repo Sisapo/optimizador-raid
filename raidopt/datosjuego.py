@@ -42,7 +42,7 @@ def buscar_rslsim(carpeta=None):
 
 class DatosJuego:
     def __init__(self, ruta):
-        raw = open(ruta, "rb").read().decode("utf-8", "replace")
+        raw = open(ruta, "rb").read().decode("utf-8", "replace").replace("\ufffd", "'")
         d, _ = json.JSONDecoder().raw_decode(raw)
         self.loc = d.get("StaticDataLocalization", {})
         self.heroes = {h["Id"]: h for h in d["HeroData"]["HeroTypes"]}
@@ -125,29 +125,22 @@ class DatosJuego:
         return max(mejores, key=lambda x: x["prec_necesaria"]) if mejores else None
 
     # ------------------------------------------------------------------ modos
-    def minimos(self, presets=()):
+    def minimos(self):
         """Devuelve {codigo_modo: resumen} con la fase de referencia de cada modo."""
-        presets = {int(p) for p in presets if str(p).isdigit()}
         out = {}
-        # Hydra: fase guardada por el usuario; si no, la temporada más reciente
+        # Hydra: las cabezas rotan cada semana y los datos no dicen cuál está activa, así que se toma la rotación
+        # más exigente de cada dificultad (como hace HellHades: 215 / 265 / 330 / 410).
         regiones = self._ids("Hydra")
         dif_hydra = {1: "HYDRA_NORMAL", 2: "HYDRA_DIFICIL", 3: "HYDRA_BRUTAL", 4: "HYDRA_PESADILLA"}
-        todas = [i for _, _, _, ids in regiones for i in ids]
         for n, cod in dif_hydra.items():
-            usadas = [i for i in todas if i in presets and i % 10 == n]
-            if usadas:
-                out[cod] = self.resumen_fase(usadas[0], "Tu fase guardada")
-            elif regiones:
-                ult = max(regiones, key=lambda r: r[0])
-                cand = [i for i in ult[3] if i % 10 == n]
-                if cand:
-                    out[cod] = self.resumen_fase(cand[0], "%s (temporada más reciente)" % ult[1])
+            cand = [i for _, _, _, ids in regiones for i in ids if i % 10 == n]
+            if cand:
+                r = self._peor(cand, "Rotación más exigente")
+                if r:
+                    out[cod] = r
         # Quimera
         quim = [i for _, _, _, ids in self._ids("Chimera") for i in ids]
-        usadas = [i for i in quim if i in presets]
-        if usadas:
-            out["QUIMERA"] = self._peor(usadas, "Tu fase guardada")
-        elif quim:
+        if quim:
             niv = {i: max((e["nivel"] or 0) for e in self.enemigos(i)) if self.enemigos(i) else 0 for i in quim}
             top = max(niv.values())
             out["QUIMERA"] = self._peor([i for i in quim if niv[i] == top], "Dificultad máxima")
@@ -218,23 +211,3 @@ class DatosJuego:
 def _limpio(t):
     import re
     return re.sub(r"<[^>]+>", "", t or "")
-
-
-def reliquias_en_volcado(heroes, catalogo):
-    """Si Raid Toolkit incluye las reliquias equipadas en los campeones, las devuelve como filas de la hoja
-    Reliquias (campeón, nombre, nivel). Busca cualquier clave que contenga 'relic'."""
-    por_id = {r["id"]: r["nombre"] for r in catalogo}
-    out = []
-    for h in heroes:
-        for k, v in h.items():
-            if "relic" not in str(k).lower() or not v:
-                continue
-            items = v if isinstance(v, list) else [v]
-            for it in items:
-                if not isinstance(it, dict):
-                    continue
-                tid = it.get("typeId") or it.get("TypeId") or it.get("relicTypeId")
-                nivel = it.get("level") if it.get("level") is not None else it.get("Level")
-                if tid in por_id:
-                    out.append({"campeon": h.get("name"), "nombre": por_id[tid], "nivel": nivel})
-    return out
