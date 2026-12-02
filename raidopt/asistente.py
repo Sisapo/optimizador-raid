@@ -2,7 +2,7 @@
 
 La primera vez (y cada vez que detecta cambios) pide al jugador que ENTRE ÉL MISMO
 en las pantallas del juego donde están sus bonos (Gran Salón, Guardianes, reliquias…).
-La app no navega por el juego ni pulsa nada: solo comprueba, a través de Raid Toolkit
+La app no navega por el juego ni pulsa nada. Si Raid Toolkit funcionara, comprobaría a través de él
 (solo lectura), en qué pantalla está el jugador y lee los datos que el juego expone.
 """
 import json
@@ -173,7 +173,7 @@ def revisar(carpeta_cuenta, ruta_config, volcado, interactivo=True, forzar=False
         from .extraer import ClienteRTK
         cliente = ClienteRTK(timeout=10)
     except Exception:
-        print(" (Raid Toolkit no está abierto: no podré comprobar en qué pantalla estás.)")
+        print(" Abre cada pantalla en el juego (PC o móvil), copia los valores al Excel que se abre y pulsa Enter.")
     try:
         for p in PASOS:
             if p["id"] not in pasos:

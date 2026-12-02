@@ -52,3 +52,4 @@ python optimizador.py analizar           # genera el informe en informes/
 11. **Diferencia residual sin Raid Toolkit**: en Galleus, ATQ, VEL y PCRIT coinciden con el juego; HP queda ~5 % por debajo y PREC/DEF algo menos. Revisar bonos de sets de accesorios y la reliquia (comparar más campeones con su ficha).
 12. **Nivel de habilidades sin Raid Toolkit**: RSL Helper no lo guarda; se asume nivel máximo.
 13. **Ruta de instalación de Raid Toolkit**: confirmar en Windows dónde instala `Raid.Toolkit.exe` la versión actual para que la versión instalada se detecte siempre sin `raidtoolkit_version`.
+14. **Raid Toolkit abandonado**: RSL Helper es la fuente principal. Pendiente: leer el registro de batallas de RSL Helper con más datos (equipo usado, desde `FileName`) cuando haya ejemplos, y valorar OCR de capturas del Gran Salón/Guardianes para no rellenarlos a mano.

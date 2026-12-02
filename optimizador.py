@@ -1,11 +1,11 @@
 """Optimizador RAID — punto de entrada.
 
 Uso:
-    python optimizador.py              -> extrae datos (si RTK está abierto), revisa bonos y genera el informe
+    python optimizador.py              -> lee la cuenta desde RSL Helper, revisa bonos y genera el informe
     python optimizador.py extraer      -> solo extrae datos de la cuenta
-    python optimizador.py analizar     -> solo analiza los últimos datos guardados (sin RTK)
+    python optimizador.py analizar     -> solo analiza los últimos datos guardados
     python optimizador.py configurar   -> revisión guiada de los bonos de tu cuenta (Gran Salón, Guardianes…)
-    python optimizador.py actualizar   -> comprueba Raid Toolkit y la app; descarga/abre el instalador si lo confirmas
+    python optimizador.py actualizar   -> comprueba si hay versión nueva de la app (y de Raid Toolkit) y actualiza si lo confirmas
     python optimizador.py vender       -> envía a RSL Helper SOLO lo aprobado en limpieza.xlsx (confirmas tú)
 
 Cada cuenta tiene su propia configuración en  cuentas/<nombre_cuenta>/configuracion.xlsx
@@ -27,29 +27,28 @@ SALIDA = os.path.join(BASE, "informes")
 
 
 def extraer():
-    """Lee la cuenta con Raid Toolkit; si no está disponible, con los archivos de RSL Helper."""
-    from raidopt.extraer import extraer as ext, ErrorRTK
-    print("Leyendo la cuenta desde Raid Toolkit…")
-    try:
-        ext(DATOS)
-        return True
-    except ErrorRTK as e:
-        print("  Raid Toolkit no disponible: %s" % str(e).splitlines()[0])
-        print("  (Si da error al abrirlo, ejecuta actualizar.bat para ver si hay versión nueva.)")
+    """Lee la cuenta desde RSL Helper (fuente principal). Raid Toolkit (abandonado) solo como último recurso."""
     print("Leyendo la cuenta desde RSL Helper…")
     try:
         from raidopt import fuente_rsl
         carpeta, inst = _rutas_rsl_guardadas()
         n_c, n_a = fuente_rsl.construir(DATOS, carpeta, datosjuego.buscar_rslsim(inst))
         print("  %d campeones y %d artefactos leídos de RSL Helper." % (n_c, n_a))
-        print("  Sin Raid Toolkit: el Gran Salón se toma de la hoja GranSalon_Niveles y tus equipos de la hoja "
-              "Equipos_Fijos.")
+        print("  Gran Salón, guardianes, reliquias y tus equipos se toman de tu configuracion.xlsx.")
         return True
     except Exception as e:
-        print("\n[AVISO] Tampoco se pudo leer RSL Helper: %s" % e)
-        if os.path.exists(os.path.join(DATOS, "cuenta.json")):
-            print("Se usarán los últimos datos guardados.")
-        return False
+        print("  No se pudo leer RSL Helper: %s" % e)
+    from raidopt.extraer import extraer as ext, ErrorRTK
+    try:
+        ext(DATOS)
+        print("  Datos leídos con Raid Toolkit.")
+        return True
+    except ErrorRTK:
+        pass
+    print("\n[AVISO] No se pudo leer la cuenta. Abre RSL Helper con tu cuenta cargada y vuelve a ejecutar.")
+    if os.path.exists(os.path.join(DATOS, "cuenta.json")):
+        print("Se usarán los últimos datos guardados.")
+    return False
 
 
 def _ajustes_guardados():
@@ -90,7 +89,7 @@ def _rutas_rsl_guardadas():
 def _volcado():
     ruta = os.path.join(DATOS, "cuenta.json")
     if not os.path.exists(ruta):
-        print("No hay datos de la cuenta. Abre RAID en Plarium Play y Raid Toolkit, y ejecuta de nuevo.")
+        print("No hay datos de la cuenta. Abre RSL Helper con tu cuenta cargada y ejecuta de nuevo.")
         return None
     with open(ruta, encoding="utf-8") as f:
         return json.load(f)

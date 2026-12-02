@@ -116,6 +116,19 @@ def registrar_batalla(carpeta_cuenta, volcado, nombres_equipos):
         firma = (modo, v, ub.get("turnCount"))
         if not any((h["modo"], h["danio"], h.get("turnos")) == firma for h in hist):
             hist.append(reg)
+    # Registro de batallas de RSL Helper (modo sin Raid Toolkit)
+    vistos = {h.get("id_batalla") for h in hist}
+    for b in reversed(volcado.get("_batallas_rsl") or []):
+        if b.get("BattleId") in vistos:
+            continue
+        tipo = str(b.get("ContentKind") or "")
+        t = tipo.lower()
+        modo = ("Hydra" if "hydra" in t else "Clan Boss" if ("demon" in t or "clan" in t or "boss" in t)
+                else "Quimera" if "chim" in t else tipo or "Batalla")
+        hist.append({"fecha": str(b.get("StartedAt") or ""), "modo": modo, "danio": b.get("TotalDamage"),
+                     "turnos": b.get("TeamTurns") or b.get("BossTurns"), "tipo_batalla": tipo,
+                     "equipos": nombres_equipos.get(modo, ""), "id_batalla": b.get("BattleId"),
+                     "dificultad": b.get("Difficulty")})
     with open(ruta, "w", encoding="utf-8") as f:
         json.dump(hist, f, ensure_ascii=False)
     return hist

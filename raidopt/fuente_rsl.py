@@ -96,6 +96,12 @@ def construir(carpeta_datos, carpeta_rsl=None, ruta_sim=None):
         champs = [dict(zip(cc, r)) for r in con.execute("select * from Champs")]
         ca = [r[1] for r in con.execute("pragma table_info(Artifacts)")]
         arts = [dict(zip(ca, r)) for r in con.execute("select * from Artifacts")]
+        try:  # registro de batallas de RSL Helper (si lo tienes activado)
+            cb = [r[1] for r in con.execute("pragma table_info(BattleLogs)")]
+            batallas = [dict(zip(cb, r)) for r in con.execute(
+                "select * from BattleLogs where TotalDamage > 0 order by StartedAt desc limit 200")]
+        except sqlite3.Error:
+            batallas = []
     finally:
         con.close()
 
@@ -171,7 +177,10 @@ def construir(carpeta_datos, carpeta_rsl=None, ruta_sim=None):
     os.makedirs(carpeta_datos, exist_ok=True)
     volcado = {"heroes": heroes, "artifacts": artefactos, "greatHall": {}, "stagePresets": {},
                "_extraido": datetime.now().isoformat(timespec="seconds"), "_fuente": "RSL Helper",
-               "_cuenta": {"name": player, "id": player}}
+               "_cuenta": {"name": player, "id": player},
+               "_batallas_rsl": [{k: b.get(k) for k in ("BattleId", "StartedAt", "ContentKind", "StageId", "Element",
+                                                       "Difficulty", "BossTurns", "TeamTurns", "TotalDamage", "Result")}
+                                 for b in batallas]}
     with open(os.path.join(carpeta_datos, "cuenta.json"), "w", encoding="utf-8") as f:
         json.dump(volcado, f, ensure_ascii=False)
     with open(os.path.join(carpeta_datos, "estatico.json"), "w", encoding="utf-8") as f:
