@@ -60,6 +60,22 @@ def version_instalada_rtk(ajuste=None):
                 mejor = out
         if mejor:
             return mejor
+        # Programas instalados de Windows (registro) y, si no, el instalador descargado
+        ps = ("Get-ItemProperty 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*',"
+              "'HKLM:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*',"
+              "'HKLM:\\Software\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*' "
+              "-ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -like '*Raid Toolkit*' } | "
+              "ForEach-Object { $_.DisplayVersion }")
+        setups = glob.glob(os.path.join(os.path.expanduser("~"), "Downloads", "RaidToolkitSetup*.exe"))
+        for cmd in [ps] + ["(Get-Item -LiteralPath '%s').VersionInfo.ProductVersion" % x for x in setups]:
+            try:
+                out = subprocess.run(["powershell", "-NoProfile", "-Command", cmd], capture_output=True,
+                                     text=True, timeout=15).stdout.split()
+            except Exception:
+                continue
+            vers = [v for v in out if _version(v)]
+            if vers:
+                return max(vers, key=_version)
     return ajuste or None
 
 
