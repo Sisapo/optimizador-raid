@@ -8,7 +8,7 @@ Herramienta de **solo lectura** para RAID: Shadow Legends. Lee tu cuenta y propo
 |---|---|---|
 | **Python 3.10 o superior** ([python.org](https://www.python.org/downloads/), marca *Add Python to PATH*) | Sí | Ejecuta la app |
 | **RSL Helper** | **Sí** (o Raid Toolkit) | Lee tus campeones, artefactos (con ascensión), stats reales, último uso de cada pieza, fusiones y mercy; aporta los datos del juego (habilidades, fases y enemigos para los mínimos, reliquias y piedras) y vende lo que apruebes |
-| **Raid Toolkit** (`RaidToolkitSetup.exe` en [Releases](https://github.com/raid-toolkit/raid-toolkit-sdk/releases)) | No (opcional) | Si funciona en tu PC, añade lectura automática del Gran Salón, equipos guardados por fase, última batalla y la revisión guiada |
+| **Raid Toolkit** (`RaidToolkitSetup.exe` en [Releases](https://github.com/raid-toolkit/raid-toolkit-sdk/releases)) | No (opcional) | Si funciona en tu PC, añade lectura automática del Gran Salón, nivel real de las habilidades, equipos guardados por fase, daño de la última batalla y la revisión guiada |
 
 > **¿Basta con RSL Helper sin Raid Toolkit?** **Sí.** La app intenta primero Raid Toolkit y, si no está o falla, lee los archivos de RSL Helper (base de datos de la cuenta y `rslSim.dat`). Diferencias sin Raid Toolkit:
 > - El Gran Salón se toma de la hoja `GranSalon_Niveles` de tu configuración (rellénala una vez).
@@ -46,7 +46,7 @@ En `ejemplos/configuracion_ejemplo.xlsx` tienes una configuración ya rellena co
 | `Informe_RAID_<cuenta>_<fecha>.xlsx` | Informe completo (hojas descritas abajo) |
 | `Informe_RAID_<cuenta>_movil.html` | Versión móvil con buscador; funciona sin conexión |
 
-Si el juego no está abierto, `solo_analizar.bat` analiza los últimos datos guardados.
+`solo_analizar.bat` repite el análisis con los últimos datos guardados, sin volver a leer la cuenta.
 
 **En el móvil**: ninguna herramienta lee el juego desde el móvil. Ejecuta la app en el PC antes de viajar y pásate el HTML al móvil (Drive, correo…).
 
@@ -59,7 +59,7 @@ Si el juego no está abierto, `solo_analizar.bat` analiza los últimos datos gua
 - **Índice de daño** relativo según multiplicadores, críticos, velocidad y enfriamientos.
 
 **Monta formaciones** para Clan Boss, Hydra (por dificultad), Quimera, Guerras de Facción (un equipo por facción), dungeons y el mazo del Grim Forest (con los jefes cubiertos).
-- **Tus equipos se detectan solos** (último equipo guardado en cada fase). La app optimiza su equipamiento, propone qué campeón sustituir y muestra aparte una alternativa para comparar.
+- **Tus equipos se detectan solos** con Raid Toolkit (último equipo guardado en cada fase); sin él, se indican en la hoja `Equipos_Fijos`. La app optimiza su equipamiento, propone qué campeón sustituir y muestra aparte una alternativa para comparar.
 
 **Calcula los mínimos de cada fase** (como el Stages Tool de HellHades, pero solo): con los datos del juego que trae RSL Helper (`rslSim.dat`) obtiene la RES, PREC y VEL de cada enemigo de la fase que juegas (tu fase guardada de Hydra o Quimera; si no, la más exigente). La precisión necesaria es la RES máxima + 25, y +50 si está la Cabeza del Sufrimiento. Está contrastado con los valores publicados por HellHades: Hydra 215 / 265 / 330 / 410 y Guerras de Facción 21 ≈ 250. La hoja **Fases_Calculadas** muestra cada enemigo, y los márgenes son editables.
 
@@ -120,6 +120,8 @@ Todo se ajusta en `cuentas/<tu_cuenta>/configuracion.xlsx` (texto azul = editabl
 ## Límites
 
 - Sin RSL Helper, las stats no incluyen maestrías, bendiciones ni empoderamiento. El aura del líder no se aplica todavía.
+- Solo con RSL Helper, las habilidades se toman a nivel máximo y las stats calculadas pueden quedar algo por debajo de las del juego (comparado con Galleus: ATQ, VEL y PCRIT exactas; HP ~5 % menos).
+- Con Raid Toolkit, falta comprobar que exporta los bonos de ascensión de los artefactos (con RSL Helper sí se leen).
 - El índice de daño es relativo: sirve para comparar, no es una cifra real.
 - «Estable» significa aguante y efectos clave repetidos; la IA del juego en automático no garantiza la victoria.
 - Si una actualización de RAID cambia el formato de los datos, Raid Toolkit puede tardar unos días en adaptarse.
