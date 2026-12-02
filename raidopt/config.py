@@ -247,6 +247,12 @@ REGLAS_ART = [
     ("peso_DEF%", 1.5, "Peso por %"), ("peso_HP%", 1.5, "Peso por %"), ("peso_ATQ", 0.02, "Plana: poco valor"),
     ("peso_DEF", 0.02, "Plana: poco valor"), ("peso_HP", 0.002, "Plana: poco valor"),
 ]
+REGLAS_LIMPIEZA = [
+    ("sets_obsoletos", "", "Sets que consideras obsoletos, separados por ';' (código del juego, ej. AttackPower;Hp)"),
+    ("accesorios_sin_faccion", "SI", "SI = proponer accesorios de facciones sin campeones tuyos a nivel 50+"),
+    ("rarezas_campeon", "Common;Uncommon", "Rarezas de campeón que pueden proponerse como relleno"),
+    ("nivel_max_campeon", 10, "Solo se proponen campeones de relleno hasta este nivel"),
+]
 CUENTA_HOJAS = ("GranSalon_Niveles", "Bonos_Zona", "Guardianes", "Reliquias", "Ajustes_Campeon", "Equipos_Fijos")
 
 
@@ -448,6 +454,15 @@ def _crear(ruta):
     ws.cell(row=len(REGLAS_ART) + 3, column=1, value="La app solo PROPONE vender o mejorar: tú decides y lo haces en el "
             "juego (o con la herramienta que prefieras).").font = Font(name=F, italic=True)
 
+    ws = wb.create_sheet("Reglas_Limpieza")
+    _cabecera(ws, ["Clave", "Valor", "Descripción"], [24, 22, 80])
+    for r, x in enumerate(REGLAS_LIMPIEZA, 2):
+        _fila(ws, r, x)
+        ws.cell(row=r, column=1).font = Font(name=F)
+    ws.cell(row=len(REGLAS_LIMPIEZA) + 3, column=1, value="Nunca se propone nada equipado, bloqueado, marcado con "
+            "bandera en el juego o usado en tus equipos. La venta la apruebas tú y la haces tú.").font = \
+        Font(name=F, italic=True)
+
     ws = wb.create_sheet("Ajustes")
     _cabecera(ws, ["Clave", "Valor", "Descripción"], [26, 14, 80])
     for r, x in enumerate(AJUSTES, 2):
@@ -552,6 +567,15 @@ class Config:
                            "umbral_mejorar": float(val("umbral_mejorar")),
                            "guardar_con_vel": str(val("guardar_con_vel")).upper() == "SI",
                            "pesos": {k[5:]: float(v) for k, v in {**defecto, **reg}.items() if k.startswith("peso_")}}
+        rl = {str(r[0]): r[1] for r in wb["Reglas_Limpieza"].iter_rows(min_row=2, values_only=True)
+              if r and r[0]} if "Reglas_Limpieza" in wb.sheetnames else {}
+        dl = {k: v for k, v, _ in REGLAS_LIMPIEZA}
+        g = lambda k: rl.get(k) if rl.get(k) not in (None,) else dl[k]
+        lista = lambda x: [t.strip() for t in str(x or "").split(";") if t.strip()]
+        self.reglas_limpieza = {"sets_obsoletos": lista(g("sets_obsoletos")),
+                                "accesorios_sin_faccion": str(g("accesorios_sin_faccion")).upper() == "SI",
+                                "rarezas_campeon": lista(g("rarezas_campeon")),
+                                "nivel_max_campeon": int(float(g("nivel_max_campeon") or 10))}
         self.especiales = {}
         if "Ajustes_Campeon" in wb.sheetnames:
             for r in filas("Ajustes_Campeon"):

@@ -17,7 +17,7 @@ BASE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, BASE)
 
 from raidopt.config import Config, crear_configuracion  # noqa: E402
-from raidopt import modelo, equipos, equipamiento, informe, asistente, historial, artefactos  # noqa: E402
+from raidopt import modelo, equipos, equipamiento, informe, asistente, historial, artefactos, limpieza  # noqa: E402
 
 DATOS = os.path.join(BASE, "datos")
 SALIDA = os.path.join(BASE, "informes")
@@ -85,6 +85,15 @@ def analizar(interactivo):
         "mercy": artefactos.mercy(vol, conf.mercy),
         "recursos": vol.get("_recursos"),
     }
+    ruta_limpieza = os.path.join(carpeta, "limpieza.xlsx")
+    try:
+        extras["limpieza"] = limpieza.actualizar(
+            ruta_limpieza, limpieza.candidatos(cuenta, conf, extras["inventario"], forms), cuenta)
+        print("  Limpieza: %d elementos en %s (tú apruebas; la app no vende nada)" % (
+            len(extras["limpieza"]), ruta_limpieza))
+    except PermissionError:
+        print("  [AVISO] Cierra limpieza.xlsx en Excel para que la app pueda actualizarlo.")
+        extras["limpieza"] = []
     print("  Cambios desde la última vez: %d · Artefactos a revisar: %d" % (
         len(cambios), sum(1 for x in extras["inventario"] if x["decision"] != "GUARDAR")))
     os.makedirs(SALIDA, exist_ok=True)

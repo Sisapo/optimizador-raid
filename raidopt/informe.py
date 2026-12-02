@@ -492,6 +492,15 @@ def generar_html(ruta, cuenta, conf, formaciones, equipamiento, extras=None):
                 e(str(m["fragmento"])), m["cantidad"], e(str(m["rareza"])), m["tiradas"],
                 "" if m["umbral"] is None else int(m["umbral"])))
         partes.append("</table></div></details>")
+        lim = extras.get("limpieza") or []
+        aprob = [f for f in lim if f[6] == "SI" and f[7] is None]
+        pend = [f for f in lim if not f[6] and f[7] is None]
+        partes.append("<details class='blk'><summary>Limpieza: %d aprobados por vender · %d por revisar</summary>"
+                      "<div class='c'><p class='s'>Lo aprobado en limpieza.xlsx, para venderlo tú en el juego:</p>"
+                      % (len(aprob), len(pend)))
+        for f in aprob[:80]:
+            partes.append("<div class='mv'><b>%s</b> %s<br><small>%s</small></div>" % (e(f[1]), e(str(f[2])), e(str(f[3]))))
+        partes.append("</div></details>")
         inv = extras.get("inventario") or []
         cuenta_dec = {k: sum(1 for x in inv if x["decision"] == k) for k in ("VENDER", "MEJORAR", "GUARDAR")}
         partes.append("<details class='blk'><summary>Inventario: %d vender · %d mejorar</summary><div class='c'>" % (
