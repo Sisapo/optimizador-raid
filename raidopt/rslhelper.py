@@ -112,18 +112,19 @@ def _nombres_receta(x, dentro=False):
 
 
 def calibrar(cuenta, rsl):
-    """Ajuste por campeón = stats del juego (RSL Helper) - stats calculadas, solo si llevan el mismo equipo.
-    Así se incorporan maestrías, bendiciones, empoderamiento y lo que la app no calcula."""
+    """RSL Helper guarda las stats de cada campeón SIN artefactos pero con todo lo demás (Gran Salón, guardianes,
+    maestrías, bendición, empoderamiento). Ajuste = esas stats - las que calcula la app sin artefactos.
+    Así el total (app con artefactos + ajuste) coincide con el juego aunque la configuración no sea exacta."""
+    from .modelo import stats_con_artefactos
     filas = []
     for c in cuenta.campeones:
         r = rsl.campeones.get(c.id)
         if not r:
             continue
-        mismo = sorted(c.ids_artefactos) == r["artefactos"]
-        dif = {s: r["stats"][s] - c.stats[s] for s in STATS_DB}
-        filas.append({"campeon": c, "juego": r["stats"], "app": dict(c.stats), "dif": dif, "mismo_equipo": mismo})
-        if mismo:
-            c.aplicar_ajuste(dif)
+        sin_equipo, _ = stats_con_artefactos(c.base, [], cuenta, c.afinidad, faccion=c.faccion, rareza=c.rareza)
+        dif = {s: r["stats"][s] - sin_equipo[s] for s in STATS_DB}
+        filas.append({"campeon": c, "juego": r["stats"], "app": sin_equipo, "dif": dif, "mismo_equipo": True})
+        c.aplicar_ajuste(dif)
     return filas
 
 

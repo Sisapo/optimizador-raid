@@ -260,7 +260,7 @@ def stats_con_artefactos(base, artefactos, cuenta, afinidad, extra_gs=True, facc
     total = dict(base)
     piezas = {}
     for a in artefactos:
-        for b in [a.get("primaryBonus")] + list(a.get("secondaryBonuses") or []):
+        for b in [a.get("primaryBonus"), a.get("ascendBonus")] + list(a.get("secondaryBonuses") or []):
             if b:
                 sumar_bono(total, base, b.get("kind"), b.get("isAbsolute", True),
                            float(b.get("value") or 0) + float(b.get("enhancement") or 0))

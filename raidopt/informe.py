@@ -198,7 +198,7 @@ def _hojas_extra(wb, cuenta, extras):
     cal = extras.get("calibracion") or []
     if cal:
         ws = wb.create_sheet("Calibracion")
-        cab = ["Campeón", "Mismo equipo"]
+        cab = ["Campeón", "Aplicado"]
         for st in ("HP", "ATQ", "DEF", "VEL", "RES", "PREC", "PCRIT", "DCRIT"):
             cab += ["%s juego" % st, "%s app" % st, "%s dif." % st]
         _cab(ws, 1, cab, [24, 9] + [9] * 24)
@@ -213,9 +213,9 @@ def _hojas_extra(wb, cuenta, extras):
                 _celda(ws, r, col + 2, "=%s%d-%s%d" % (L(col), r, L(col + 1), r), "#,##0")
                 col += 3
         ws.freeze_panes = "C2"
-        ws.cell(row=len(cal) + 3, column=1, value="Stats del juego = las que guarda RSL Helper (incluyen maestrías, "
-                "bendiciones, empoderamiento…). Si el equipo coincide, la app aplica la diferencia como ajuste a ese "
-                "campeón; si no coincide (RSL Helper desactualizado), solo se muestra.").font = Font(name=F, italic=True)
+        ws.cell(row=len(cal) + 3, column=1, value="«juego» = stats SIN artefactos que guarda RSL Helper (incluyen Gran "
+                "Salón, guardianes, maestrías, bendición y empoderamiento). «app» = las que calcula la app sin artefactos. "
+                "La diferencia se suma a cada campeón para que sus totales coincidan con el juego.").font = Font(name=F, italic=True)
     # ---- Mercy según RSL Helper
     rsl = extras.get("rsl")
     if rsl is not None and rsl.mercy:

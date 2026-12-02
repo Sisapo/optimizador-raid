@@ -7,18 +7,27 @@ Herramienta de **solo lectura** para RAID: Shadow Legends. Lee tu cuenta y propo
 | Programa | ¿Obligatorio? | Para qué |
 |---|---|---|
 | **Python 3.10 o superior** ([python.org](https://www.python.org/downloads/), marca *Add Python to PATH*) | Sí | Ejecuta la app |
-| **Raid Toolkit** (`RaidToolkitSetup.exe` en [Releases](https://github.com/raid-toolkit/raid-toolkit-sdk/releases)) | **Sí** | Lee la cuenta: campeones, **habilidades y sus efectos**, artefactos, Gran Salón, equipos guardados por fase y última batalla |
-| **RSL Helper** | No (muy recomendado) | Aporta los datos del juego (fases y enemigos para calcular los mínimos, catálogo de reliquias y piedras), stats reales de tus campeones (calibración), fecha de último uso de cada artefacto, fusiones, mercy y la venta de lo que apruebes |
+| **RSL Helper** | **Sí** (o Raid Toolkit) | Lee tus campeones, artefactos (con ascensión), stats reales, último uso de cada pieza, fusiones y mercy; aporta los datos del juego (habilidades, fases y enemigos para los mínimos, reliquias y piedras) y vende lo que apruebes |
+| **Raid Toolkit** (`RaidToolkitSetup.exe` en [Releases](https://github.com/raid-toolkit/raid-toolkit-sdk/releases)) | No (opcional) | Si funciona en tu PC, añade lectura automática del Gran Salón, equipos guardados por fase, última batalla y la revisión guiada |
 
-> **¿Basta con RSL Helper sin Raid Toolkit?** Todavía no. RSL Helper guarda los datos del juego (habilidades, reliquias, fases) y tus campeones y artefactos, pero no los niveles del Gran Salón, los niveles de habilidad, las maestrías ni los equipos guardados por fase, y la app aún no lee sus artefactos. Por ahora Raid Toolkit es necesario; RSL Helper es un complemento.
+> **¿Basta con RSL Helper sin Raid Toolkit?** **Sí.** La app intenta primero Raid Toolkit y, si no está o falla, lee los archivos de RSL Helper (base de datos de la cuenta y `rslSim.dat`). Diferencias sin Raid Toolkit:
+> - El Gran Salón se toma de la hoja `GranSalon_Niveles` de tu configuración (rellénala una vez).
+> - Tus equipos actuales se indican en la hoja `Equipos_Fijos` (no se leen los equipos guardados por fase).
+> - No hay revisión guiada por pantallas ni historial de daño de la última batalla.
+> - Las habilidades se toman al nivel máximo (RSL Helper no guarda el nivel de cada habilidad).
+> - Las stats se calibran con las que guarda RSL Helper (sin equipo, pero con Gran Salón, guardianes, maestrías, bendición y empoderamiento). Las reliquias se indican en la hoja `Reliquias`.
+>
+> Si RSL Helper está en una carpeta no estándar, indícala en `Ajustes` (`rslhelper_carpeta` y `rslhelper_instalacion`).
 
-RAID tiene que estar abierto en **Plarium Play** (no sirve BlueStacks).
+Con Raid Toolkit, RAID tiene que estar abierto en **Plarium Play** (no sirve BlueStacks). Con solo RSL Helper basta con que RSL Helper haya leído la cuenta recientemente.
+
+**Raid Toolkit se queda en «An error occurred / Processing»**: suele ser que la versión de Raid Toolkit aún no es compatible con la última actualización de RAID (tarda días o semanas en adaptarse), o que el antivirus bloquea la lectura de memoria del juego. Con Norton: añade como excepción la carpeta de instalación de Raid Toolkit y el ejecutable de RAID, y desactiva temporalmente *Protección de datos / Data Protector* para probar. Si sigue igual, usa solo RSL Helper.
 
 Instalación: haz doble clic en **`instalar.bat`** (una sola vez).
 
 ## Primer uso: configura tu cuenta
 
-1. Abre RAID en Plarium Play y Raid Toolkit.
+1. Abre RAID en Plarium Play y Raid Toolkit (si no usas Raid Toolkit, ejecuta directamente `ejecutar.bat` y rellena a mano las hojas `GranSalon_Niveles`, `Guardianes`, `Reliquias` y `Equipos_Fijos`).
 2. Ejecuta **`configurar_cuenta.bat`**. El asistente te pide que entres **tú** en cada pantalla del juego: Gran Salón (Affinity y Area Bonuses), Academia > Guardianes y las fichas de los campeones con reliquia. Comprueba a través de Raid Toolkit que estás en esa pantalla, lee lo que el juego expone (los niveles del Gran Salón se leen solos) y te abre el Excel de tu cuenta para completar el resto.
 3. Tu configuración queda en `cuentas/<tu_cuenta>/configuracion.xlsx`. Cada cuenta tiene la suya.
 
@@ -28,7 +37,7 @@ En `ejemplos/configuracion_ejemplo.xlsx` tienes una configuración ya rellena co
 
 ## Uso normal
 
-1. Abre RAID, Raid Toolkit y, si lo usas, RSL Helper.
+1. Abre RSL Helper con la cuenta cargada (y RAID + Raid Toolkit, si lo usas).
 2. Ejecuta **`ejecutar.bat`**.
 3. Al terminar se abre la carpeta `informes`:
 

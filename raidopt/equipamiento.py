@@ -10,7 +10,7 @@ from .modelo import RANURAS, ACCESORIOS, STAT_RAID, pct, stats_con_artefactos, S
 
 def vector_artefacto(a, base):
     v = dict.fromkeys(STATS, 0.0)
-    for b in [a.get("primaryBonus")] + list(a.get("secondaryBonuses") or []):
+    for b in [a.get("primaryBonus"), a.get("ascendBonus")] + list(a.get("secondaryBonuses") or []):
         if not b:
             continue
         s = STAT_RAID.get(b.get("kind"))

@@ -15,6 +15,7 @@ python optimizador.py analizar           # genera el informe en informes/
 |---|---|
 | `optimizador.py` | Punto de entrada: `todo`, `extraer`, `analizar`, `configurar`, `vender` |
 | `raidopt/extraer.py` | Lectura desde Raid Toolkit (WebSocket local 127.0.0.1:9090) |
+| `raidopt/fuente_rsl.py` | Alternativa a Raid Toolkit: construye `cuenta.json`/`estatico.json` desde la base de datos de RSL Helper y `rslSim.dat` (campeones, artefactos con ascensión, habilidades, sets) |
 | `raidopt/rslhelper.py` | Lectura de los archivos de RSL Helper (copia de su SQLite, .ini, fusions.json) y envío de la selección aprobada (`selectArtifacts`, puerto 8080) |
 | `raidopt/datosjuego.py` | Datos del juego de RSL Helper (`rslSim.dat`): enemigos por fase, mínimos calculados y catálogo de reliquias y piedras |
 | `raidopt/modelo.py` | Stats, etiquetas automáticas de habilidades e índice de daño |
@@ -47,3 +48,5 @@ python optimizador.py analizar           # genera el informe en informes/
 - **Venta solo con aprobación**: nada se vende sin un SI explícito del usuario, y la confirmación final siempre la hace el usuario.
 - **Datos personales**: no subáis `datos/`, `informes/` ni `cuentas/` (ya están en `.gitignore`).
 - **Fuentes**: cada valor de la configuración debe indicar su origen (guía, captura del juego…) en la columna de notas.
+11. **Diferencia residual sin Raid Toolkit**: en Galleus, ATQ, VEL y PCRIT coinciden con el juego; HP queda ~5 % por debajo y PREC/DEF algo menos. Revisar bonos de sets de accesorios y la reliquia (comparar más campeones con su ficha).
+12. **Nivel de habilidades sin Raid Toolkit**: RSL Helper no lo guarda; se asume nivel máximo.

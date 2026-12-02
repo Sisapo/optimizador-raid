@@ -26,16 +26,41 @@ SALIDA = os.path.join(BASE, "informes")
 
 
 def extraer():
+    """Lee la cuenta con Raid Toolkit; si no está disponible, con los archivos de RSL Helper."""
     from raidopt.extraer import extraer as ext, ErrorRTK
     print("Leyendo la cuenta desde Raid Toolkit…")
     try:
         ext(DATOS)
         return True
     except ErrorRTK as e:
-        print("\n[AVISO] " + str(e))
+        print("  Raid Toolkit no disponible: %s" % str(e).splitlines()[0])
+    print("Leyendo la cuenta desde RSL Helper…")
+    try:
+        from raidopt import fuente_rsl
+        carpeta, inst = _rutas_rsl_guardadas()
+        n_c, n_a = fuente_rsl.construir(DATOS, carpeta, datosjuego.buscar_rslsim(inst))
+        print("  %d campeones y %d artefactos leídos de RSL Helper." % (n_c, n_a))
+        print("  Sin Raid Toolkit: el Gran Salón se toma de la hoja GranSalon_Niveles y tus equipos de la hoja "
+              "Equipos_Fijos.")
+        return True
+    except Exception as e:
+        print("\n[AVISO] Tampoco se pudo leer RSL Helper: %s" % e)
         if os.path.exists(os.path.join(DATOS, "cuenta.json")):
             print("Se usarán los últimos datos guardados.")
         return False
+
+
+def _rutas_rsl_guardadas():
+    """Rutas de RSL Helper indicadas en Ajustes de alguna configuración de cuenta (si las hay)."""
+    import glob
+    for ruta in sorted(glob.glob(os.path.join(BASE, "cuentas", "*", "configuracion.xlsx")), key=os.path.getmtime,
+                       reverse=True):
+        try:
+            aj = Config(ruta).ajustes
+            return aj.get("rslhelper_carpeta") or None, aj.get("rslhelper_instalacion") or None
+        except Exception:
+            continue
+    return None, None
 
 
 def _volcado():

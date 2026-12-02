@@ -1,0 +1,180 @@
+"""Lectura de la cuenta SOLO con RSL Helper (sin Raid Toolkit).
+
+Construye datos/cuenta.json y datos/estatico.json con el mismo formato que usa el resto de la app:
+  - Campeones y artefactos: base de datos de RSL Helper (%APPDATA%\\RslHelper\\Config\\<cuenta>_RSLHelper.db)
+  - Habilidades, tipos de campeón y sets: datos del juego de RSL Helper (rslSim.dat)
+Lo que RSL Helper no guarda (niveles del Gran Salón, equipos guardados por fase, niveles de habilidad,
+maestrías) se cubre así: Gran Salón y equipos en la configuración; habilidades al nivel máximo; maestrías,
+bendiciones y empoderamiento mediante la calibración con las stats reales que sí guarda RSL Helper.
+"""
+import json
+import os
+import shutil
+import sqlite3
+import tempfile
+from datetime import datetime
+
+from .rslhelper import carpeta_por_defecto
+import glob
+
+Q = 2 ** 32
+STAT = {1: "Health", 2: "Attack", 3: "Defense", 4: "Speed", 5: "Resistance", 6: "Accuracy", 7: "CriticalChance",
+        8: "CriticalDamage", 9: "CriticalHeal"}
+RANURA = {1: "Helmet", 2: "Chest", 3: "Gloves", 4: "Boots", 5: "Weapon", 6: "Shield", 7: "Ring", 8: "Cloak", 9: "Banner"}
+RAREZA = {1: "Common", 2: "Uncommon", 3: "Rare", 4: "Epic", 5: "Legendary", 6: "Mythic"}
+AFINIDAD = {1: "magic", 2: "force", 3: "spirit", 4: "void"}
+FACCION = {0: "Unknown", 1: "BannerLords", 2: "HighElves", 3: "SacredOrder", 4: "CovenOfMagi", 5: "OgrynTribes",
+           6: "LizardMen", 7: "Skinwalkers", 8: "Orcs", 9: "Demonspawn", 10: "UndeadHordes", 11: "DarkElves",
+           12: "KnightsRevenant", 13: "Barbarians", 14: "NyresanElves", 15: "Samurai", 16: "Dwarves", 17: "Argonites"}
+SETS = ["None", "Hp", "AttackPower", "Defense", "AttackSpeed", "CriticalChance", "CriticalDamage", "Accuracy",
+        "Resistance", "LifeDrain", "DamageIncreaseOnHpDecrease", "SleepChance", "BlockHealChance",
+        "FreezeRateOnDamageReceived", "Stamina", "Heal", "BlockDebuff", "Shield", "GetExtraTurn", "IgnoreDefense",
+        "DecreaseMaxHp", "StunChance", "DotRate", "ProvokeChance", "Counterattack", "CounterattackOnCrit",
+        "AoeDamageDecrease", "CooldownReductionChance", "CriticalHealMultiplier"]
+# Multiplicador de stats (ATQ/DEF/HP) a 6★ niveles 50 y 60 (valores del juego); el resto se aproxima y la
+# calibración con las stats reales de RSL Helper corrige la diferencia.
+MULT_6 = {50: 10.0633, 60: 11.0117}
+
+
+def _mult(estrellas, nivel):
+    if estrellas >= 6:
+        if nivel >= 60:
+            return MULT_6[60]
+        return MULT_6[50] + (MULT_6[60] - MULT_6[50]) * max(0, nivel - 50) / 10.0 if nivel >= 50 else \
+            MULT_6[50] * nivel / 50.0
+    return max(1.0, MULT_6[60] * (estrellas / 6.0) * (nivel / 60.0) ** 0.5)
+
+
+def _camel(x):
+    if isinstance(x, dict):
+        return {(k[:1].lower() + k[1:]): _camel(v) for k, v in x.items()}
+    if isinstance(x, list):
+        return [_camel(v) for v in x]
+    return x
+
+
+def _habilidad(sk, nombre):
+    s = _camel(sk)
+    for ef in s.get("effects", []) or []:
+        if "multiplierFormula" in ef:
+            ef["multiplier"] = ef.pop("multiplierFormula")
+        dp = ef.get("damageParams")
+        if isinstance(dp, dict):
+            dp["isFixed"] = bool(dp.get("isFixed"))
+    s["upgrades"] = [{"type": u.get("skillBonusType"), "value": float(u.get("value", 0)) / Q}
+                     for u in s.pop("skillLevelBonuses", []) or []]
+    s["typeId"] = s.get("id")
+    s["name"] = {"localizedValue": nombre}
+    s["cooldown"] = s.get("cooldown", 0)
+    return s
+
+
+def construir(carpeta_datos, carpeta_rsl=None, ruta_sim=None):
+    """Genera cuenta.json y estatico.json desde RSL Helper. Devuelve (n_campeones, n_artefactos)."""
+    from .datosjuego import buscar_rslsim
+    carpeta_rsl = carpeta_rsl or carpeta_por_defecto()
+    dbs = sorted(glob.glob(os.path.join(carpeta_rsl, "*_RSLHelper.db")), key=os.path.getmtime)
+    if not dbs:
+        raise FileNotFoundError("No se encuentra la base de datos de RSL Helper en %s" % carpeta_rsl)
+    ruta_sim = ruta_sim or buscar_rslsim()
+    if not ruta_sim:
+        raise FileNotFoundError("No se encuentra rslSim.dat (carpeta de instalación de RSL Helper). "
+                                "Indícala en Ajustes > rslhelper_instalacion")
+    player = os.path.basename(dbs[-1]).split("_RSLHelper.db")[0]
+    tmp = os.path.join(tempfile.gettempdir(), "optimizador_rsl_fuente.db")
+    shutil.copy2(dbs[-1], tmp)
+    raw = open(ruta_sim, "rb").read().decode("utf-8", "replace")
+    d, _ = json.JSONDecoder().raw_decode(raw)
+    loc = d.get("StaticDataLocalization", {})
+    txt = lambda o: loc.get(o.get("Key"), o.get("DefaultValue", "")) if isinstance(o, dict) else str(o)
+    tipos = {h["Id"]: h for h in d["HeroData"]["HeroTypes"]}
+    habil = {s["Id"]: s for s in d["SkillData"]["SkillTypes"]}
+
+    con = sqlite3.connect("file:%s?mode=ro" % tmp, uri=True)
+    try:
+        cc = [r[1] for r in con.execute("pragma table_info(Champs)")]
+        champs = [dict(zip(cc, r)) for r in con.execute("select * from Champs")]
+        ca = [r[1] for r in con.execute("pragma table_info(Artifacts)")]
+        arts = [dict(zip(ca, r)) for r in con.execute("select * from Artifacts")]
+    finally:
+        con.close()
+
+    # ---- artefactos
+    artefactos, por_campeon = [], {}
+    for a in arts:
+        def bono(i, fl, v, g):
+            if not i or i <= 0 or i not in STAT:
+                return None
+            return {"kind": STAT[i], "isAbsolute": bool(fl), "value": float(v or 0) / Q,
+                    "enhancement": float(g or 0) / Q, "level": 0}
+        subs = [bono(a.get("s%did" % k), a.get("s%dfl" % k), a.get("s%dlvlid" % k), a.get("s%dgv" % k)) for k in range(1, 5)]
+        kind = RANURA.get(a.get("type"), "UnknownArtifact")
+        accesorio = kind in ("Ring", "Cloak", "Banner")
+        art = {"id": a["ID"], "kind": kind, "rank": "Stars%d" % (a.get("rank") or 0), "rarity": RAREZA.get(a.get("rarity"), ""),
+               "level": a.get("lvl") or 0, "setKind": None if accesorio else str(a.get("aset") or 0),
+               "requiredFraction": FACCION.get(a.get("accset")) if accesorio and a.get("accset") else None,
+               "sellPrice": a.get("price") or 0,
+               "primaryBonus": bono(a.get("mid"), a.get("mfl"), a.get("mlvlid"), a.get("mgv")),
+               "secondaryBonuses": [b for b in subs if b],
+               "ascendLevel": a.get("ASCLEVEL") or 0,
+               "ascendBonus": bono(a.get("ASCID"), a.get("ASCFL"), a.get("ASCLVLID"), a.get("ASCGV"))
+               if a.get("ASCLEVEL") else None}
+        artefactos.append(art)
+        if a.get("cID"):
+            por_campeon.setdefault(a["cID"], []).append(a["ID"])
+
+    # ---- campeones
+    heroes = []
+    for c in champs:
+        t = tipos.get(c["HeroID"]) or {}
+        forma = (t.get("Forms") or [{}])[0]
+        b = forma.get("BaseStats", {})
+        m = _mult(int(c.get("Rang") or 6), int(c.get("Lvl") or 60))
+        ids_hab = forma.get("SkillTypeIds", [])
+        heroes.append({
+            "id": c["ID"], "typeId": c["HeroID"], "name": c.get("Name") or txt(t.get("Name", {})),
+            "grade": "Stars%d" % (c.get("Rang") or 0), "level": c.get("Lvl") or 0,
+            "fraction": FACCION.get(c.get("Fraction") or t.get("Fraction"), "Unknown"),
+            "rarity": RAREZA.get(c.get("Rarity") or t.get("Rarity"), ""),
+            "element": AFINIDAD.get(c.get("Affinity") or forma.get("Element"), ""),
+            "role": str(forma.get("Role", "")), "awakenLevel": c.get("BGrade") or 0,
+            "inStorage": bool(c.get("Vault") or c.get("RVault")), "locked": False, "marker": "None",
+            "health": round(b.get("Health", 0) / Q * m * 15),
+            "attack": round(b.get("Attack", 0) / Q * m), "defense": round(b.get("Defence", 0) / Q * m),
+            "speed": b.get("Speed", 0) / Q, "resistance": b.get("Resistance", 0) / Q,
+            "accuracy": b.get("Accuracy", 0) / Q, "criticalChance": b.get("CriticalChance", 0) / Q,
+            "criticalDamage": b.get("CriticalDamage", 0) / Q,
+            "skills": [{"typeId": i, "level": len(habil.get(i, {}).get("SkillLevelBonuses") or []) + 1} for i in ids_hab],
+            "artifacts": por_campeon.get(c["ID"], []), "masteries": [],
+        })
+
+    # ---- datos estáticos en el formato de la app
+    hero_types = {}
+    for i, t in tipos.items():
+        forma = (t.get("Forms") or [{}])[0]
+        hero_types[i] = {"typeId": i, "name": {"localizedValue": txt(t.get("Name", {}))},
+                         "faction": FACCION.get(t.get("Fraction"), "Unknown"), "rarity": RAREZA.get(t.get("Rarity"), ""),
+                         "affinity": AFINIDAD.get(forma.get("Element"), ""),
+                         "forms": [{"skillTypeIds": forma.get("SkillTypeIds", [])}]}
+    usados = {s for h in heroes for s in [x["typeId"] for x in h["skills"]]}
+    skill_types = {i: _habilidad(habil[i], txt(habil[i].get("Name", {}))) for i in usados if i in habil}
+    set_kinds = {}
+    for s in d["ArtifactData"].get("SetInfos", []):
+        sid = s.get("ArtifactSetKindId")
+        sb = s.get("StatBonus")
+        bonos = sb if isinstance(sb, list) else ([sb] if sb else [])
+        set_kinds[str(sid)] = {"setKindId": str(sid), "artifactCount": s.get("ArtifactCount", 2),
+                               "name": {"localizedValue": txt(s.get("Name", {})) or (SETS[sid] if sid < len(SETS) else str(sid))},
+                               "statBonuses": [{"kind": STAT.get(x.get("StatKindId")), "absolute": bool(x.get("IsAbsolute")),
+                                                "value": float(x.get("Value", 0)) / Q} for x in bonos if x]}
+
+    os.makedirs(carpeta_datos, exist_ok=True)
+    volcado = {"heroes": heroes, "artifacts": artefactos, "greatHall": {}, "stagePresets": {},
+               "_extraido": datetime.now().isoformat(timespec="seconds"), "_fuente": "RSL Helper",
+               "_cuenta": {"name": player, "id": player}}
+    with open(os.path.join(carpeta_datos, "cuenta.json"), "w", encoding="utf-8") as f:
+        json.dump(volcado, f, ensure_ascii=False)
+    with open(os.path.join(carpeta_datos, "estatico.json"), "w", encoding="utf-8") as f:
+        json.dump({"heroTypes": hero_types, "skillTypes": skill_types, "artifactData": {"setKinds": set_kinds}},
+                  f, ensure_ascii=False)
+    return len(heroes), len(artefactos)
