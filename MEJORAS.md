@@ -16,6 +16,7 @@ python optimizador.py analizar           # genera el informe en informes/
 | `optimizador.py` | Punto de entrada: `todo`, `extraer`, `analizar`, `configurar`, `vender` |
 | `raidopt/extraer.py` | Lectura desde Raid Toolkit (WebSocket local 127.0.0.1:9090) |
 | `raidopt/rslhelper.py` | Lectura de los archivos de RSL Helper (copia de su SQLite, .ini, fusions.json) y envío de la selección aprobada (`selectArtifacts`, puerto 8080) |
+| `raidopt/datosjuego.py` | Datos del juego de RSL Helper (`rslSim.dat`): enemigos por fase, mínimos calculados y catálogo de reliquias y piedras |
 | `raidopt/modelo.py` | Stats, etiquetas automáticas de habilidades e índice de daño |
 | `raidopt/equipos.py` | Formaciones, detección de equipos guardados y sustituciones |
 | `raidopt/equipamiento.py` | Optimizador de artefactos (búsqueda por haz con sets y mínimos) |
@@ -34,10 +35,11 @@ python optimizador.py analizar           # genera el informe en informes/
 3. **Simulador de turnos**: un simulador por velocidad y medidor de turno daría cifras de daño más realistas y permitiría ajustar velocidades exactas.
 4. **Mecánicas de Hydra por cabeza**: modelar cada cabeza y su contramedida en vez de pesos genéricos.
 5. **Guardianes automáticos**: el asistente guarda `academia.json` (salida de `getAcademy`). Falta interpretarlo para rellenar la hoja Guardianes sola.
-6. **Reliquias y piedras**: ni Raid Toolkit ni RSL Helper las dejan en archivo. Habría que localizar de dónde se pueden leer.
-7. **Comprobar el envío a RSL Helper**: verificar con más versiones de RSL Helper cómo trata `selectArtifacts` en modo venta.
-8. **Interfaz web local** para elegir modo y bloquear o forzar campeones sin editar el Excel.
-9. **Pruebas automáticas** (pytest) del cálculo de stats, etiquetas y limpieza.
+6. **Reliquias equipadas automáticas**: RSL Helper las muestra pero no las guarda en archivo. La app ya las toma si Raid Toolkit las incluye en el volcado (cualquier campo «relic» del campeón); falta confirmarlo con una versión de Raid Toolkit que las exponga. También falta calcular solos los efectos de las piedras.
+7. **Margen de RES**: la PREC necesaria está contrastada (RES + 25), pero la RES necesaria para resistir a los enemigos aún no tiene fórmula contrastada.
+8. **Comprobar el envío a RSL Helper**: verificar con más versiones de RSL Helper cómo trata `selectArtifacts` en modo venta.
+9. **Interfaz web local** para elegir modo y bloquear o forzar campeones sin editar el Excel.
+10. **Pruebas automáticas** (pytest) del cálculo de stats, etiquetas y limpieza.
 
 ## Reglas del proyecto
 

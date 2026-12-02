@@ -138,6 +138,8 @@ AJUSTES = [
     ("mejora_minima_pct", 5, "Solo se propone cambiar el equipo si mejora al menos este % (evita cambios inútiles)"),
     ("equipos_hydra", 3, "Nº de equipos distintos para Hydra (uno por llave)"),
     ("rslhelper_carpeta", "", "Carpeta Config de RSL Helper (vacío = %APPDATA%\\RslHelper\\Config)"),
+    ("rslhelper_instalacion", "", "Carpeta donde está instalado RSL Helper (vacío = buscarla sola). De ahí se lee rslSim.dat"),
+    ("minimos_automaticos", "SI", "SI = calcular PREC mínima de cada modo con los datos del juego (fase guardada o la más exigente)"),
     ("rslhelper_puerto", 8080, "Puerto WebSocket de RSL Helper (Sellfile Creator)"),
     ("rslhelper_calibrar", "SI", "SI = usar las stats del juego que guarda RSL Helper para calibrar (maestrías, bendiciones…)"),
     ("minimo_vel_soporte", 0, "Velocidad mínima deseada para soportes (0 = sin mínimo)"),
@@ -156,11 +158,11 @@ BONOS_ZONA = [  # zona (código o prefijo*), stat, valor total actual
     ("CABALLERO_FUEGO", "VEL", 0, "Rellenar con tus niveles (Gran Salón > Area Bonuses)"),
 ]
 
-RELIQUIAS = [  # campeón, modos, reliquia, daño a jefes %, ATQ%, DEF%, HP%, VEL, PREC, RES, PCRIT, DCRIT, nota
-    ("Titus", "HYDRA_PESADILLA", "Pergamino del Velo", 10, 0, 0, 0, 0, 0, 0, 0, 0,
-     "2 esferas = +10 % daño a jefes (dato del usuario). Una se toma prestada de la reliquia de Othorion"),
-    ("Othorion", "HYDRA_BRUTAL", "(nombre de su reliquia)", 0, 0, 0, 0, 0, 0, 0, 0, 0,
-     "Antes de Brutal se le devuelve la esfera a Othorion: rellenar sus bonos"),
+RELIQUIAS = [  # campeón, modos, reliquia, nivel, daño a jefes %, HP, ATQ, DEF, VEL, PREC, RES, PCRIT, DCRIT, nota
+    ("Titus", "HYDRA_PESADILLA", "Scroll of the Unseen", None, 10, None, None, None, None, None, None, None, None,
+     "2 piedras = +10 % daño a jefes (dato del usuario). Una se toma prestada de la reliquia de Othorion"),
+    ("Galleus Bloodcrest", "*", "Gilded Dragonstone", 9, None, None, None, None, None, None, None, None, None,
+     "Captura de RSL Helper: nivel 9. Stats calculadas del catálogo del juego"),
 ]
 
 # facción (código RTK), rareza, HP%, ATQ%, DEF%, VEL, PREC, RES, excepciones, nota
@@ -286,7 +288,8 @@ def crear_configuracion(ruta, ejemplo=False):
         GRAN_SALON_NIVELES = [("EJEMPLO magic", 7, 6, 7, 10, 10, 10)]
         BONOS_ZONA = [("EJEMPLO HYDRA_*", "PREC", 40, "Gran Salón > Area Bonuses: pon el valor que muestra el juego")]
         GUARDIANES = [("EJEMPLO BannerLords", "Legendary", 10, 10, 10, 0, 30, 30, "HYDRA_*:HP", "Solo ranuras activas")]
-        RELIQUIAS = [("EJEMPLO Titus", "HYDRA_PESADILLA", "Pergamino del Velo", 10, 0, 0, 0, 0, 0, 0, 0, 0, "")]
+        RELIQUIAS = [("EJEMPLO Galleus Bloodcrest", "*", "Gilded Dragonstone", 9, None, None, None, None, None, None,
+                      None, None, None, "Con nombre y nivel basta: las stats salen del catálogo del juego")]
         CAMPEONES_ESPECIALES = [("EJEMPLO Titus", "ATACANTE", "HP", "", "*", "Pega más con poca vida")]
         EQUIPOS_FIJOS = [("EJEMPLO HYDRA_PESADILLA", "Campeón 1", "Campeón 2", "Campeón 3", "Campeón 4",
                           "Campeón 5", "Campeón 6", "Solo si la app no detecta tu equipo guardado")]
@@ -408,14 +411,15 @@ def _crear(ruta):
                   "Pon el valor que muestra el juego, no el nivel.").font = Font(name=F, italic=True)
 
     ws = wb.create_sheet("Reliquias")
-    _cabecera(ws, ["Campeón", "Modos (código; separados por ';' o *)", "Reliquia", "Daño a jefes %", "ATQ %",
-                   "DEF %", "HP %", "VEL", "PREC", "RES", "Prob. crít.", "Daño crít.", "Nota (esferas, préstamos…)"],
-              [20, 26, 24, 10, 7, 7, 7, 7, 7, 7, 9, 9, 70])
+    _cabecera(ws, ["Campeón", "Modos (código; separados por ';' o *)", "Reliquia (nombre en inglés del juego)",
+                   "Nivel", "Daño a jefes % (piedras)", "HP", "ATQ", "DEF", "VEL", "PREC", "RES", "Prob. crít.",
+                   "Daño crít.", "Nota (piedras, préstamos…)"], [20, 22, 26, 7, 12, 8, 7, 7, 7, 7, 7, 9, 9, 60])
     for r, x in enumerate(RELIQUIAS, 2):
         _fila(ws, r, x)
     ws.cell(row=len(RELIQUIAS) + 3, column=1,
-            value="Pon el bono TOTAL que da la reliquia con sus esferas en ese modo. Si mueves una esfera entre "
-                  "reliquias según el modo, pon una fila por modo.").font = Font(name=F, italic=True)
+            value="Con RSL Helper instalado basta con nombre + nivel: las stats salen del catálogo del juego (hoja "
+                  "Catalogo_Reliquias del informe). Deja las stats vacías para usar el catálogo o escríbelas para forzarlas. "
+                  "El daño a jefes de las piedras se escribe a mano. Una fila por modo si mueves piedras.").font = Font(name=F, italic=True)
 
     ws = wb.create_sheet("Guardianes")
     _cabecera(ws, ["Facción (código)", "Rareza", "HP %", "ATQ %", "DEF %", "VEL", "PREC", "RES",
@@ -552,12 +556,19 @@ class Config:
                     "excepciones": exc}
         self.reliquias = []
         if "Reliquias" in wb.sheetnames:
+            cab = [c.value for c in wb["Reliquias"][1]]
+            nuevo = len(cab) > 3 and str(cab[3] or "").startswith("Nivel")
             for r in filas("Reliquias"):
-                r = list(r) + [None] * 13
+                r = list(r) + [None] * 14
                 modos = [t.strip().upper() for t in str(r[1] or "*").replace(",", ";").split(";") if t.strip()]
-                vals = dict(zip(["JEFES", "ATQ", "DEF", "HP", "VEL", "PREC", "RES", "PCRIT", "DCRIT"],
-                                [float(x or 0) for x in r[3:12]]))
-                self.reliquias.append({"campeon": normalizar(r[0]), "modos": modos, "nombre": r[2] or "", "bonos": vals})
+                if nuevo:
+                    claves, valores, nivel = ["JEFES", "HP", "ATQ", "DEF", "VEL", "PREC", "RES", "PCRIT", "DCRIT"], r[4:13], r[3]
+                else:  # formato anterior (sin nivel)
+                    claves, valores, nivel = ["JEFES", "ATQ", "DEF", "HP", "VEL", "PREC", "RES", "PCRIT", "DCRIT"], r[3:12], None
+                vals = {k: float(x or 0) for k, x in zip(claves, valores)}
+                manual = any(float(x or 0) != 0 for k, x in zip(claves, valores) if k != "JEFES")
+                self.reliquias.append({"campeon": normalizar(r[0]), "modos": modos, "nombre": r[2] or "",
+                                       "nivel": nivel, "bonos": vals, "manual": manual, "plano": nuevo})
         self.mercy = {}
         if "Mercy" in wb.sheetnames:
             for r in filas("Mercy"):
@@ -614,15 +625,22 @@ class Config:
         st = dict(stats or c.stats)
         rel = self.reliquia(c.nombre, codigo)
         bonos = dict(self.bono_zona(codigo))
+        planos = {}
         if rel:
             for k, v in rel["bonos"].items():
-                if k != "JEFES" and v:
+                if k == "JEFES" or not v:
+                    continue
+                if k in ("HP", "ATQ", "DEF") and rel.get("plano", True):
+                    planos[k] = planos.get(k, 0) + v  # las reliquias dan HP/ATQ/DEF planos
+                else:
                     bonos[k] = bonos.get(k, 0) + v
         g = self.guardian(c.faccion, c.rareza)
         if g:  # guardianes que el usuario retira en este modo
             for patron, stat in g["excepciones"]:
                 if patron == codigo.upper() or (patron.endswith("*") and codigo.upper().startswith(patron[:-1])):
                     bonos[stat] = bonos.get(stat, 0) - g["bonos"].get(stat, 0)
+        for k, v in planos.items():
+            st[k] += v
         for k, v in bonos.items():
             if k in ("HP", "ATQ", "DEF"):
                 st[k] += c.base[k] * v / 100.0

@@ -39,8 +39,9 @@ PASOS = [
      "pantallas": ("HeroesInfoOverlay", "HeroesDevelopmentDialog", "HeroesStatusInfoDialog"),
      "instruccion": "En el juego abre la ficha de cada campeón que lleve reliquia.",
      "hoja": "Reliquias",
-     "rellenar": "En la hoja Reliquias pon el bono total de cada reliquia por modo. En Ajustes_Campeon, las reglas "
-                 "especiales (ej. no subir HP a un campeón que pega con poca vida)."},
+     "rellenar": "En la hoja Reliquias pon campeón, nombre de la reliquia (en inglés, como en el juego) y nivel: "
+                 "las stats se calculan solas con el catálogo del juego de RSL Helper. Añade a mano el daño a jefes de "
+                 "las piedras. En Ajustes_Campeon, las reglas especiales (ej. no subir HP)."},
 ]
 
 

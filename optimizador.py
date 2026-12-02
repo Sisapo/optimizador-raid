@@ -19,7 +19,7 @@ sys.path.insert(0, BASE)
 
 from raidopt.config import Config, crear_configuracion  # noqa: E402
 from raidopt import modelo, equipos, equipamiento, informe, asistente, historial, artefactos, limpieza  # noqa: E402
-from raidopt import rslhelper  # noqa: E402
+from raidopt import rslhelper, datosjuego  # noqa: E402
 
 DATOS = os.path.join(BASE, "datos")
 SALIDA = os.path.join(BASE, "informes")
@@ -124,6 +124,41 @@ def analizar(interactivo):
         if conf.ajustes.get("rslhelper_calibrar", "SI").upper() == "SI":
             calibracion = rslhelper.calibrar(cuenta, rsl)
             print("  Calibración con stats del juego: %d campeones ajustados" % sum(1 for f in calibracion if f["mismo_equipo"]))
+    dj, fases_calc = None, {}
+    ruta_sim = datosjuego.buscar_rslsim(conf.ajustes.get("rslhelper_instalacion") or None)
+    if ruta_sim:
+        try:
+            dj = datosjuego.DatosJuego(ruta_sim)
+        except Exception as ex:
+            print("  [AVISO] No se pudieron leer los datos del juego de RSL Helper: %s" % ex)
+    if dj is not None:
+        from raidopt.config import normalizar
+        # Reliquias: las que Raid Toolkit traiga + stats del catálogo para las filas con nombre y nivel
+        ya = {r["campeon"] for r in conf.reliquias}
+        for x in datosjuego.reliquias_en_volcado(vol.get("heroes", []), dj.catalogo_reliquias()):
+            if normalizar(x["campeon"]) not in ya:
+                conf.reliquias.append({"campeon": normalizar(x["campeon"]), "modos": ["*"], "nombre": x["nombre"],
+                                       "nivel": x["nivel"], "bonos": {"JEFES": 0}, "manual": False, "plano": True})
+        n_rel = 0
+        for rel in conf.reliquias:
+            if not rel.get("manual") and rel.get("nivel") not in (None, ""):
+                b = dj.bonos_reliquia(rel["nombre"], rel["nivel"])
+                if b:
+                    rel["bonos"].update(b)
+                    rel["plano"] = True
+                    n_rel += 1
+        fases_calc = dj.minimos(cuenta.equipos_guardados.keys())
+        if conf.ajustes.get("minimos_automaticos", "SI").upper() == "SI":
+            for m in conf.modos:
+                c = fases_calc.get(m["codigo"])
+                if c:
+                    m["prec"] = c["prec_necesaria"]
+                    m["fuente"] = "Datos del juego (RSL Helper): %s, fase %s. RES máx. %d + 25%s" % (
+                        c["etiqueta"], c["fase"], c["res_max"], " + 50 (Cabeza del Sufrimiento)" if c["sufrimiento"] else "")
+        print("  Datos del juego: mínimos calculados para %d modos; %d reliquias con stats del catálogo" % (
+            len(fases_calc), n_rel))
+    else:
+        print("  (No se encontró rslSim.dat de RSL Helper: se usan los mínimos de la hoja Fases_HellHades)")
     print("Buscando formaciones:")
     forms = equipos.optimizar_formaciones(cuenta, conf)
     print("Optimizando equipamiento:")
@@ -141,6 +176,7 @@ def analizar(interactivo):
         "recursos": vol.get("_recursos"),
         "calibracion": calibracion,
         "rsl": rsl if rsl is not None and rsl.ok else None,
+        "datos_juego": dj, "fases_calc": fases_calc,
     }
     ruta_limpieza = os.path.join(carpeta, "limpieza.xlsx")
     try:

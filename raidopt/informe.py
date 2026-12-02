@@ -134,6 +134,66 @@ def _hojas_extra(wb, cuenta, extras):
     ws.cell(row=len(extras.get("mercy") or []) + 3, column=1,
             value="Valores de la hoja Mercy de tu configuración (texto azul = editable aquí también).").font = \
         Font(name=F, italic=True)
+    # ---- Mínimos calculados con los datos del juego
+    dj, fc = extras.get("datos_juego"), extras.get("fases_calc") or {}
+    if dj is not None and fc:
+        ws = wb.create_sheet("Fases_Calculadas", 3)
+        ws["A1"] = "Margen de PREC sobre la RES del enemigo"
+        ws["B1"] = 25
+        ws["A2"] = "Extra si está la Cabeza del Sufrimiento (Hydra)"
+        ws["B2"] = 50
+        for c in ("A1", "A2"):
+            ws[c].font = Font(name=F, bold=True)
+        for c in ("B1", "B2"):
+            ws[c].font = Font(name=F, color="0000FF")
+            ws[c].fill = PatternFill("solid", fgColor="FFF2CC")
+        ws["C1"] = ("Contrastado con HellHades: Hydra 215/265/330/410 = RES 140/190/255/335 + 25 + 50. "
+                    "Cambia estas celdas y se recalcula toda la columna H.")
+        ws["C1"].font = Font(name=F, italic=True, color="595959")
+        _cab(ws, 4, ["Código modo", "Referencia", "Fase (ID)", "RES máx. enemigo", "PREC máx. enemigo",
+                     "VEL máx. enemigo", "Cabeza del Sufrimiento", "PREC necesaria", "Enemigos"],
+             [18, 40, 11, 12, 12, 12, 12, 12, 90])
+        r = 5
+        for cod, c in fc.items():
+            vals = [cod, c["etiqueta"], c["fase"], c["res_max"], c["prec_max"], c["vel_max"],
+                    "SI" if c["sufrimiento"] else "NO"]
+            for col, v in enumerate(vals, 1):
+                _celda(ws, r, col, v)
+            _celda(ws, r, 8, '=D%d+$B$1+IF(G%d="SI",$B$2,0)' % (r, r), "0", bold=True)
+            _celda(ws, r, 9, ", ".join("%s (RES %d)" % (e["nombre"], e["RES"])
+                                       for e in sorted(c["enemigos"], key=lambda e: -e["RES"])[:6]))
+            r += 1
+        r += 1
+        _celda(ws, r, 1, "Guerras de Facción · fase 21 por facción", bold=True)
+        r += 1
+        for c in dj.faccion_wars_detalle():
+            vals = ["FW", c["etiqueta"], c["fase"], c["res_max"], c["prec_max"], c["vel_max"], "NO"]
+            for col, v in enumerate(vals, 1):
+                _celda(ws, r, col, v)
+            _celda(ws, r, 8, '=D%d+$B$1' % r, "0")
+            r += 1
+        ws.freeze_panes = "A5"
+        # catálogos
+        ws = wb.create_sheet("Catalogo_Reliquias")
+        _cab(ws, 1, ["Reliquia", "Rareza", "Stat 1 (nv 0)", "Stat 2 (nv 9)", "Stat 3 (nv 15)", "Huecos de piedra",
+                     "Stats a nivel 9", "Stats a nivel 15", "Habilidad"], [26, 8, 11, 11, 11, 10, 24, 30, 100])
+        for r, x in enumerate(sorted(dj.catalogo_reliquias(), key=lambda x: x["nombre"]), 2):
+            st = x["stats"] + [""] * 3
+            n9 = dj.bonos_reliquia(x["nombre"], 9) or {}
+            n15 = dj.bonos_reliquia(x["nombre"], 15) or {}
+            fmt = lambda b: ", ".join("%s +%d%s" % (k, round(v), "%" if k in ("PCRIT", "DCRIT") else "") for k, v in b.items())
+            for col, v in enumerate([x["nombre"], x["rareza"], st[0], st[1], st[2], x["huecos"], fmt(n9), fmt(n15),
+                                     x["descripcion"]], 1):
+                _celda(ws, r, col, v)
+        ws.freeze_panes = "B2"
+        ws.auto_filter.ref = "A1:I%d" % (len(dj.catalogo_reliquias()) + 1)
+        ws = wb.create_sheet("Catalogo_Piedras")
+        _cab(ws, 1, ["Piedra", "Rareza", "Efecto"], [26, 8, 110])
+        for r, x in enumerate(sorted(dj.catalogo_piedras(), key=lambda x: x["nombre"]), 2):
+            for col, v in enumerate([x["nombre"], x["rareza"], x["descripcion"]], 1):
+                _celda(ws, r, col, v)
+        ws.freeze_panes = "B2"
+
     # ---- Calibración con stats del juego (RSL Helper)
     cal = extras.get("calibracion") or []
     if cal:
@@ -192,6 +252,9 @@ def generar_excel(ruta, cuenta, conf, formaciones, equipamiento, extras=None):
         _celda(ref, r, 2, m["nombre"])
         for col, k in ((3, "prec"), (4, "vel"), (5, "res"), (6, "tamano")):
             _celda(ref, r, col, m[k], "0", color="0000FF")
+        if extras and m["codigo"] in (extras.get("fases_calc") or {}) and str(m.get("fuente", "")).startswith("Datos del juego"):
+            _celda(ref, r, 3, '=IFERROR(INDEX(Fases_Calculadas!$H$5:$H$60,MATCH($A%d,Fases_Calculadas!$A$5:$A$60,0)),%d)'
+                   % (r, m["prec"]), "0", color="008000")
         z = conf.bono_zona(m["codigo"])
         for col, k in ((7, "PREC"), (8, "VEL"), (9, "RES")):
             _celda(ref, r, col, z.get(k, 0), "0", color="0000FF")

@@ -8,7 +8,7 @@ Herramienta de **solo lectura** para RAID: Shadow Legends. Lee tu cuenta y propo
 |---|---|---|
 | **Python 3.10 o superior** ([python.org](https://www.python.org/downloads/), marca *Add Python to PATH*) | Sí | Ejecuta la app |
 | **Raid Toolkit** (`RaidToolkitSetup.exe` en [Releases](https://github.com/raid-toolkit/raid-toolkit-sdk/releases)) | **Sí** | Lee la cuenta: campeones, **habilidades y sus efectos**, artefactos, Gran Salón, equipos guardados por fase y última batalla |
-| **RSL Helper** | No (recomendado) | Aporta stats reales del juego (calibración), fecha de último uso de cada artefacto, fusiones, mercy y la venta de lo que apruebes |
+| **RSL Helper** | No (muy recomendado) | Aporta los datos del juego (fases y enemigos para calcular los mínimos, catálogo de reliquias y piedras), stats reales de tus campeones (calibración), fecha de último uso de cada artefacto, fusiones, mercy y la venta de lo que apruebes |
 
 > **¿Basta con RSL Helper sin Raid Toolkit?** Todavía no. RSL Helper guarda los datos del juego (habilidades, reliquias, fases) y tus campeones y artefactos, pero no los niveles del Gran Salón, los niveles de habilidad, las maestrías ni los equipos guardados por fase, y la app aún no lee sus artefactos. Por ahora Raid Toolkit es necesario; RSL Helper es un complemento.
 
@@ -45,11 +45,14 @@ Si el juego no está abierto, `solo_analizar.bat` analiza los últimos datos gua
 
 **Analiza cada campeón**
 - **Stats**: base + artefactos + sets + Gran Salón (afinidad y zona) + guardianes + reliquia. Con RSL Helper, además se ajustan a las stats reales del juego (maestrías, bendiciones, empoderamiento).
+- **Reliquias**: basta con poner nombre y nivel; las stats salen del catálogo del juego (hojas **Catalogo_Reliquias** y **Catalogo_Piedras**). RSL Helper muestra la reliquia de cada campeón, pero no la guarda en archivo, así que el nombre y el nivel se escriben una vez en la configuración.
 - **Etiquetas automáticas** sacadas de los efectos reales de sus habilidades: Reducción de DEF, Debilitar, Bloquear perjuicios, Veneno, Quemadura de HP…
 - **Índice de daño** relativo según multiplicadores, críticos, velocidad y enfriamientos.
 
 **Monta formaciones** para Clan Boss, Hydra (por dificultad), Quimera, Guerras de Facción (un equipo por facción), dungeons y el mazo del Grim Forest (con los jefes cubiertos).
 - **Tus equipos se detectan solos** (último equipo guardado en cada fase). La app optimiza su equipamiento, propone qué campeón sustituir y muestra aparte una alternativa para comparar.
+
+**Calcula los mínimos de cada fase** (como el Stages Tool de HellHades, pero solo): con los datos del juego que trae RSL Helper (`rslSim.dat`) obtiene la RES, PREC y VEL de cada enemigo de la fase que juegas (tu fase guardada de Hydra o Quimera; si no, la más exigente). La precisión necesaria es la RES máxima + 25, y +50 si está la Cabeza del Sufrimiento. Está contrastado con los valores publicados por HellHades: Hydra 215 / 265 / 330 / 410 y Guerras de Facción 21 ≈ 250. La hoja **Fases_Calculadas** muestra cada enemigo, y los márgenes son editables.
 
 **Optimiza el equipamiento**: elige la combinación de artefactos que cumple los mínimos del modo y maximiza el daño (atacantes) o la velocidad y el aguante (soportes). Solo propone cambios que compensan.
 
@@ -59,7 +62,9 @@ Si el juego no está abierto, `solo_analizar.bat` analiza los últimos datos gua
 |---|---|
 | Resumen | Puntuación de cada formación, qué le falta y totales |
 | Cambios | Qué ha cambiado desde la ejecución anterior (campeones nuevos o que ya no están, subidas, libros, maestrías, equipo) |
-| Referencias | Mínimos de cada modo; si cambias uno, las columnas «Cumple» se recalculan |
+| Referencias | Mínimos de cada modo (enlazados a Fases_Calculadas); si cambias uno, las columnas «Cumple» se recalculan |
+| Fases_Calculadas | Enemigos de cada fase con su RES, PREC y VEL, y la precisión necesaria (márgenes editables) |
+| Catalogo_Reliquias / Catalogo_Piedras | Todas las reliquias y piedras del juego con sus stats por nivel y efectos |
 | Campeones | Stats y efectos de todos tus campeones |
 | Formaciones / Equipamiento / Stats_Objetivo | Equipos propuestos, artefactos que mover y stats antes y después |
 | Mejoras_Tus_Equipos / Equipos_Guardados | Sustituciones para tus equipos y lo que se ha detectado |
@@ -94,14 +99,14 @@ Todo se ajusta en `cuentas/<tu_cuenta>/configuracion.xlsx` (texto azul = editabl
 | Hoja | Para qué |
 |---|---|
 | Modos | Modos activos y tamaño de equipo. Los mínimos de PREC, VEL y RES se calculan con fórmulas desde Fases_HellHades |
-| Fases_HellHades | Números naranjas del [Stages Tool de HellHades](https://hellhades.com/raid/stages-tool/) (95 % de aplicar perjuicios, 90 % de resistir). Trae Hydra 215/265/330/410 y Guerras de Facción 21 → 250 |
+| Fases_HellHades | Solo se usa si no está RSL Helper (o con `minimos_automaticos = NO`): números naranjas del [Stages Tool de HellHades](https://hellhades.com/raid/stages-tool/) copiados a mano |
 | Pesos / Requisitos / Multiplicadores | Importancia de cada efecto por tipo de modo, efectos imprescindibles y su efecto en el daño |
 | GranSalon / GranSalon_Niveles / Bonos_Zona | Tabla de bonos, tus niveles de afinidad y los Area Bonuses por zona |
 | Guardianes | Ranuras activas por facción y rareza; «Quitar en modos» para los que retiras antes de un modo |
-| Reliquias | Reliquia de cada campeón por modo y su bono total con piedras. Ni Raid Toolkit ni RSL Helper las guardan en archivo: se rellenan aquí |
+| Reliquias | Campeón, reliquia y nivel (las stats se calculan solas) y el daño a jefes de las piedras. Una fila por modo si mueves piedras |
 | Ajustes_Campeon / Equipos_Fijos | Reglas por campeón (ej. no subir HP) y equipos manuales si alguno no se detecta |
 | Reglas_Artefactos / Reglas_Limpieza / Mercy | Criterios de revisión de inventario, limpieza y mercy |
-| GrimForest / Ajustes | Efectos por jefe del Grim Forest y parámetros generales (incluida la carpeta y el puerto de RSL Helper) |
+| GrimForest / Ajustes | Efectos por jefe del Grim Forest y parámetros generales: carpeta de instalación y puerto de RSL Helper, `minimos_automaticos`… |
 
 ## Límites
 
