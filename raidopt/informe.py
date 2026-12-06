@@ -252,13 +252,14 @@ def _hojas_extra(wb, cuenta, extras):
     cal = extras.get("calibracion") or []
     if cal:
         ws = wb.create_sheet("Calibracion")
-        cab = ["Campeón", "Aplicado"]
+        cab = ["Campeón", "Dato de RSL Helper"]
         for st in ("HP", "ATQ", "DEF", "VEL", "RES", "PREC", "PCRIT", "DCRIT"):
             cab += ["%s juego" % st, "%s app" % st, "%s dif." % st]
-        _cab(ws, 1, cab, [24, 9] + [9] * 24)
+        _cab(ws, 1, cab, [24, 22] + [9] * 24)
         for r, f in enumerate(sorted(cal, key=lambda f: f["campeon"].nombre), 2):
             _celda(ws, r, 1, f["campeon"].nombre)
-            _celda(ws, r, 2, "SI" if f["mismo_equipo"] else "NO")
+            _celda(ws, r, 2, f.get("modo") or ("SI" if f["mismo_equipo"] else "NO"),
+                   fill=None if f["mismo_equipo"] else ROJO)
             col = 3
             for st in ("HP", "ATQ", "DEF", "VEL", "RES", "PREC", "PCRIT", "DCRIT"):
                 _celda(ws, r, col, round(f["juego"][st]), "#,##0")
@@ -267,9 +268,10 @@ def _hojas_extra(wb, cuenta, extras):
                 _celda(ws, r, col + 2, "=%s%d-%s%d" % (L(col), r, L(col + 1), r), "#,##0")
                 col += 3
         ws.freeze_panes = "C2"
-        ws.cell(row=len(cal) + 3, column=1, value="«juego» = stats SIN artefactos que guarda RSL Helper (incluyen Gran "
-                "Salón, guardianes, maestrías, bendición y empoderamiento). «app» = las que calcula la app sin artefactos. "
-                "La diferencia se suma a cada campeón para que sus totales coincidan con el juego.").font = Font(name=F, italic=True)
+        ws.cell(row=len(cal) + 3, column=1, value="«juego» = stats que guarda RSL Helper: unas veces el total de la ficha "
+                "(con equipo y reliquia) y otras sin equipo; la app detecta cuál por la velocidad y compara con su cálculo "
+                "equivalente («app»). La diferencia se suma al campeón. En rojo: dato de RSL Helper desactualizado (el "
+                "equipo ha cambiado desde que lo leyó): abre ese campeón con RSL Helper activo para que lo actualice.").font = Font(name=F, italic=True)
     return n_inv
 
 

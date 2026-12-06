@@ -115,10 +115,18 @@ def _nombres_receta(x, dentro=False):
     return out
 
 
-def calibrar(cuenta, rsl):
-    """RSL Helper guarda las stats de cada campeón SIN artefactos pero con todo lo demás (Gran Salón, guardianes,
-    maestrías, bendición, empoderamiento). Ajuste = esas stats - las que calcula la app sin artefactos.
-    Así el total (app con artefactos + ajuste) coincide con el juego aunque la configuración no sea exacta."""
+def _distancia(a, b, claves=("HP", "ATQ", "DEF", "VEL")):
+    return max(abs(a[k] - b[k]) / max(1.0, abs(b[k])) for k in claves)
+
+
+def calibrar(cuenta, rsl, tolerancia=0.12):
+    """Ajusta las stats de cada campeón a las que guarda RSL Helper.
+
+    RSL Helper no siempre guarda lo mismo: según cuándo leyó al campeón, sus stats son las de la ficha SIN equipo
+    (con Gran Salón, guardianes, maestrías, bendición y empoderamiento) o el TOTAL de la ficha (con equipo y
+    reliquia). La app compara con sus dos cálculos (sin equipo y con el equipo actual) y usa el más parecido; si
+    ninguno se parece (dato antiguo de RSL Helper, p. ej. con otro equipo), no ajusta ese campeón.
+    En modo «total» el ajuste ya incluye la reliquia, así que no se vuelve a sumar la de la hoja Reliquias."""
     from .modelo import stats_con_artefactos
     filas = []
     for c in cuenta.campeones:
@@ -126,8 +134,22 @@ def calibrar(cuenta, rsl):
         if not r:
             continue
         sin_equipo, _ = stats_con_artefactos(c.base, [], cuenta, c.afinidad, faccion=c.faccion, rareza=c.rareza)
-        dif = {s: r["stats"][s] - sin_equipo[s] for s in STATS_DB}
-        filas.append({"campeon": c, "juego": r["stats"], "app": sin_equipo, "dif": dif, "mismo_equipo": True})
+        con_equipo = dict(c.stats)
+        # La VELOCIDAD distingue los dos casos: casi toda viene del equipo (lo demás suma unos pocos puntos)
+        d_sin, d_con = _distancia(r["stats"], sin_equipo, ("VEL",)), _distancia(r["stats"], con_equipo, ("VEL",))
+        if min(d_sin, d_con) > tolerancia:
+            modo, ref = "no aplicado (dato de RSL Helper desactualizado)", con_equipo
+            dif = {s_: r["stats"][s_] - ref[s_] for s_ in STATS_DB}
+            filas.append({"campeon": c, "juego": r["stats"], "app": ref, "dif": dif, "mismo_equipo": False,
+                          "modo": modo})
+            continue
+        if d_con <= d_sin:
+            modo, ref = "total con equipo", con_equipo
+            c.reliquia_en_stats = True
+        else:
+            modo, ref = "sin equipo", sin_equipo
+        dif = {s_: r["stats"][s_] - ref[s_] for s_ in STATS_DB}
+        filas.append({"campeon": c, "juego": r["stats"], "app": ref, "dif": dif, "mismo_equipo": True, "modo": modo})
         c.aplicar_ajuste(dif)
     return filas
 

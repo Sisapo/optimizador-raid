@@ -214,9 +214,12 @@ CAMPEONES_ESPECIALES = [
     ("Titus", "ATACANTE", "HP", "", "*",
      "Indicado por el usuario: pega más con poca vida (escudo). Quitar Guardianes de facción antes de Hydra"),
 ]
-EQUIPOS_FIJOS = [
-    ("HYDRA_PESADILLA", "Mad Hatter", "Androc", "Titus", "Pheidi", "Vault Keeper Wixwell", "Authoratrix Lamasu",
-     "Equipo del usuario: 3.500 M de daño. Revisar nombres exactos tras la primera extracción"),
+EQUIPOS_FIJOS = []
+
+# Batallas que RSL Helper no grabó: fecha, código de modo, daño total, campeones (hasta 6) y nota
+BATALLAS_MANUALES = [
+    ("2026-12-06", "HYDRA_PESADILLA", 4430000000, "Androc", "Wixwell", "Titus", "Pheidi", "Mad Hatter", "Lamasu",
+     "Equipo predefinido de Hydra Pesadilla (captura «Team Performance»; Titus 3.669 M, Hatter 729 M)"),
 ]
 
 
@@ -263,7 +266,8 @@ REGLAS_LIMPIEZA = [
     ("nivel_max_campeon", 10, "Solo se proponen campeones de relleno hasta este nivel"),
     ("dias_obsoleto", 180, "Artefacto libre que nadie ha equipado en estos días (dato de RSL Helper) = obsoleto"),
 ]
-CUENTA_HOJAS = ("GranSalon_Niveles", "Bonos_Zona", "Guardianes", "Reliquias", "Ajustes_Campeon", "Equipos_Fijos")
+CUENTA_HOJAS = ("GranSalon_Niveles", "Bonos_Zona", "Guardianes", "Reliquias", "Ajustes_Campeon", "Equipos_Fijos",
+                "Batallas_Manuales")
 
 
 def _cabecera(ws, titulos, anchos):
@@ -283,11 +287,40 @@ def _fila(ws, r, valores, editable_desde=1):
         c.border = BORDE
 
 
+def _hoja_batallas(wb, filas=None):
+    ws = wb.create_sheet("Batallas_Manuales", wb.sheetnames.index("Equipos_Fijos") + 1
+                         if "Equipos_Fijos" in wb.sheetnames else None)
+    _cabecera(ws, ["Fecha (AAAA-MM-DD)", "Código modo", "Daño total", "Campeón 1", "Campeón 2", "Campeón 3",
+                   "Campeón 4", "Campeón 5", "Campeón 6", "Nota"], [14, 18, 16, 16, 16, 16, 16, 16, 16, 60])
+    lista = BATALLAS_MANUALES if filas is None else filas
+    for r, x in enumerate(lista, 2):
+        _fila(ws, r, x)
+        ws.cell(row=r, column=3).number_format = "#,##0"
+    ws.cell(row=len(lista) + 3, column=1,
+            value="Para batallas que RSL Helper no grabó (copia los datos de la pantalla «Team Performance»). Cuentan en "
+                  "el historial de daño y como tu equipo de ese modo si son las más recientes.").font = Font(name=F, italic=True)
+    return ws
+
+
+def asegurar_hojas(ruta):
+    """Añade a una configuración antigua las hojas nuevas (vacías). No toca nada más. Devuelve las añadidas."""
+    wb = load_workbook(ruta)
+    nuevas = []
+    if "Batallas_Manuales" not in wb.sheetnames:
+        _hoja_batallas(wb, [])
+        nuevas.append("Batallas_Manuales")
+    if nuevas:
+        wb.save(ruta)
+    return nuevas
+
+
 def crear_configuracion(ruta, ejemplo=False):
     """ejemplo=False crea la plantilla limpia (sin datos de ninguna cuenta). ejemplo=True rellena las hojas de
     cuenta con los datos de ejemplo."""
-    global GRAN_SALON_NIVELES, BONOS_ZONA, GUARDIANES, RELIQUIAS, CAMPEONES_ESPECIALES, EQUIPOS_FIJOS
-    originales = (GRAN_SALON_NIVELES, BONOS_ZONA, GUARDIANES, RELIQUIAS, CAMPEONES_ESPECIALES, EQUIPOS_FIJOS)
+    global GRAN_SALON_NIVELES, BONOS_ZONA, GUARDIANES, RELIQUIAS, CAMPEONES_ESPECIALES, EQUIPOS_FIJOS, \
+        BATALLAS_MANUALES
+    originales = (GRAN_SALON_NIVELES, BONOS_ZONA, GUARDIANES, RELIQUIAS, CAMPEONES_ESPECIALES, EQUIPOS_FIJOS,
+                  BATALLAS_MANUALES)
     if not ejemplo:
         GRAN_SALON_NIVELES = [("EJEMPLO magic", 7, 6, 7, 10, 10, 10)]
         BONOS_ZONA = [("EJEMPLO HYDRA_*", "PREC", 40, "Gran Salón > Area Bonuses: pon el valor que muestra el juego")]
@@ -297,10 +330,13 @@ def crear_configuracion(ruta, ejemplo=False):
         CAMPEONES_ESPECIALES = [("EJEMPLO Titus", "ATACANTE", "HP", "", "*", "Pega más con poca vida")]
         EQUIPOS_FIJOS = [("EJEMPLO HYDRA_PESADILLA", "Campeón 1", "Campeón 2", "Campeón 3", "Campeón 4",
                           "Campeón 5", "Campeón 6", "Tu equipo actual en ese modo")]
+        BATALLAS_MANUALES = [("EJEMPLO 2026-12-06", "HYDRA_PESADILLA", 4430000000, "Androc", "Wixwell", "Titus",
+                              "Pheidi", "Mad Hatter", "Lamasu", "Copia los datos de «Team Performance»")]
     try:
         _crear(ruta)
     finally:
-        GRAN_SALON_NIVELES, BONOS_ZONA, GUARDIANES, RELIQUIAS, CAMPEONES_ESPECIALES, EQUIPOS_FIJOS = originales
+        GRAN_SALON_NIVELES, BONOS_ZONA, GUARDIANES, RELIQUIAS, CAMPEONES_ESPECIALES, EQUIPOS_FIJOS, \
+            BATALLAS_MANUALES = originales
     if not ejemplo:  # filas de ejemplo en gris
         wb = load_workbook(ruta)
         for n in CUENTA_HOJAS:
@@ -454,6 +490,8 @@ def _crear(ruta):
     ws.cell(row=len(EQUIPOS_FIJOS) + 3, column=1,
             value="Opcional: la app toma tus equipos de las batallas que graba RSL Helper. Rellena un modo aquí solo para "
                   "fijar otro equipo (esta hoja manda). Se optimiza ESE equipo y la propuesta de la app sale aparte.").font = Font(name=F, italic=True)
+
+    _hoja_batallas(wb)
 
     ws = wb.create_sheet("Mercy")
     _cabecera(ws, ["Fragmento", "Rareza", "Tiradas para activar", "Prob. base %", "Incremento % por tirada",
@@ -640,6 +678,20 @@ class Config:
         if "Equipos_Fijos" in wb.sheetnames:
             for r in filas("Equipos_Fijos"):
                 self.fijos[str(r[0]).strip()] = [str(x).strip() for x in r[1:7] if x not in (None, "")]
+        self.batallas_manuales = []
+        if "Batallas_Manuales" in wb.sheetnames:
+            for r in filas("Batallas_Manuales"):
+                r = list(r) + [None] * 10
+                if not r[1]:
+                    continue
+                fecha = r[0].strftime("%Y-%m-%d") if hasattr(r[0], "strftime") else str(r[0] or "")
+                try:
+                    danio = float(str(r[2]).replace(".", "").replace(",", ".")) if isinstance(r[2], str) else float(r[2] or 0)
+                except ValueError:
+                    danio = 0
+                self.batallas_manuales.append({"fecha": fecha, "codigo": str(r[1]).strip().upper(), "danio": danio,
+                                               "campeones": [str(x).strip() for x in r[3:9] if x not in (None, "")],
+                                               "nota": r[9] or ""})
 
     def bono_zona(self, codigo):
         out = {}
@@ -664,7 +716,7 @@ class Config:
         rel = self.reliquia(c.nombre, codigo)
         bonos = dict(self.bono_zona(codigo))
         planos = {}
-        if rel:
+        if rel and not getattr(c, "reliquia_en_stats", False):  # si RSL Helper ya la incluye, no se suma dos veces
             for k, v in rel["bonos"].items():
                 if k == "JEFES" or not v:
                     continue

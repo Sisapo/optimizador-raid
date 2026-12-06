@@ -18,7 +18,7 @@ import time
 BASE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, BASE)
 
-from raidopt.config import Config, crear_configuracion  # noqa: E402
+from raidopt.config import Config, crear_configuracion, asegurar_hojas  # noqa: E402
 from raidopt import modelo, equipos, equipamiento, informe, asistente, historial, artefactos, limpieza  # noqa: E402
 from raidopt import rslhelper, datosjuego  # noqa: E402
 
@@ -142,6 +142,11 @@ def analizar(interactivo):
     t0 = time.time()
     anterior, actual = historial.guardar_foto(carpeta, vol)
     cambios = historial.comparar(anterior, actual)
+    try:
+        for n in asegurar_hojas(ruta_conf):
+            print("  Añadida a tu configuración la hoja nueva «%s»." % n)
+    except PermissionError:
+        print("  [AVISO] Cierra configuracion.xlsx para que la app pueda añadirle las hojas nuevas.")
     conf = Config(ruta_conf)
     print("Cargando cuenta…")
     cuenta = modelo.cargar(DATOS, conf)
@@ -168,6 +173,20 @@ def analizar(interactivo):
     for b in cuenta.raw.get("_batallas_rsl") or []:
         info = dj.info_fase(b.get("StageId")) if dj is not None else {"codigo": None, "nombre": "Fase %s" % b.get("StageId")}
         b["codigo"], b["fase_nombre"] = info["codigo"], info["nombre"]
+    # Batallas que anotaste a mano (hoja Batallas_Manuales)
+    nombres_modo = {m["codigo"]: m["nombre"] for m in conf.modos}
+    for bm in conf.batallas_manuales:
+        ids, no = [], []
+        for nom in bm["campeones"]:
+            h = equipos.buscar_campeon(nom, [], cuenta.raw.get("heroes", []))
+            (ids.append(h["id"]) if h else no.append(nom))
+        if no:
+            print("  [AVISO] Batallas_Manuales %s: no encuentro %s" % (bm["fecha"], ", ".join(no)))
+        cuenta.raw.setdefault("_batallas_rsl", []).append({
+            "BattleId": "manual-%s-%s" % (bm["fecha"], bm["codigo"]), "StartedAt": bm["fecha"] + "T23:59:59",
+            "TotalDamage": bm["danio"], "Result": "manual", "codigo": bm["codigo"],
+            "fase_nombre": "%s (anotada a mano)" % nombres_modo.get(bm["codigo"], bm["codigo"]),
+            "equipo": [{"id": i, "tipo": None, "stats": None, "habilidades": []} for i in ids]})
     if dj is not None:
         # Reliquias de la hoja Reliquias: stats del catálogo del juego según nombre y nivel
         n_rel = 0
