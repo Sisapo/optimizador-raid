@@ -149,6 +149,8 @@ AJUSTES = [
     ("minimos_automaticos", "SI", "SI = calcular PREC mínima de cada modo con los datos del juego (la fase más exigente o la más reciente)"),
     ("rslhelper_puerto", 8080, "Puerto WebSocket de RSL Helper (Sellfile Creator)"),
     ("comprobar_actualizaciones", "SI", "SI = avisa (una vez al día) si hay una versión nueva de la app en GitHub"),
+    ("actualizar_automaticamente", "SI", "SI = al arrancar, la app se actualiza sola desde GitHub (una vez al día; "
+     "nunca toca cuentas/, datos/ ni informes/). NO = solo con actualizar.bat"),
     ("rslhelper_calibrar", "SI", "SI = usar las stats del juego que guarda RSL Helper para calibrar (maestrías, bendiciones…)"),
     ("minimo_vel_soporte", 0, "Velocidad mínima deseada para soportes (0 = sin mínimo)"),
 ]

@@ -55,7 +55,9 @@ La app vuelve a proponer la revisión si tienes legendarios o épicos nuevos (po
 | `solo_analizar.bat` | Repite el análisis con los últimos datos leídos, sin volver a leer la cuenta |
 | `configurar_cuenta.bat` | Revisión guiada de tu configuración |
 | `vender_aprobados_rslhelper.bat` | Envía a RSL Helper solo lo que hayas aprobado con SI en `limpieza.xlsx` |
-| `actualizar.bat` | Comprueba si hay una versión nueva de la app en GitHub y la descarga si escribes SI |
+| `actualizar.bat` | Comprueba ahora mismo si hay una versión nueva y la instala si escribes SI |
+
+**Actualizaciones automáticas**: cada vez que abres un `.bat`, la app mira en GitHub (una vez al día) si hay una versión nueva y se actualiza sola: sustituye solo sus propios archivos, guarda una copia de los anteriores en `datos/copia_actualizacion/` y **nunca toca** `cuentas/`, `datos/` ni `informes/`. Si cambian las dependencias, las instala. Para desactivarlo: `Ajustes > actualizar_automaticamente = NO` (entonces solo con `actualizar.bat`). Sin conexión, sigue con la versión que tengas.
 
 **En el móvil**: ninguna herramienta lee el juego desde el móvil. Ejecuta la app en el PC antes de viajar y pásate el HTML al móvil (Drive, correo…).
 

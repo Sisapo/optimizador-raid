@@ -24,7 +24,7 @@ python optimizador.py analizar           # genera el informe en informes/
 | `raidopt/historial.py` | Fotos de la cuenta, cambios entre ejecuciones e historial de daño |
 | `raidopt/artefactos.py` | Revisión de inventario y mercy |
 | `raidopt/limpieza.py` | Libro de limpieza con aprobación del usuario |
-| `raidopt/actualizaciones.py` | Aviso diario y actualización de la app con git |
+| `raidopt/actualizaciones.py` | Actualización automática desde GitHub: zip de la rama `main` (archivo a archivo, con copia) o `git pull` |
 | `raidopt/config.py` | Creación y lectura de `configuracion.xlsx` |
 | `raidopt/informe.py` | Informe Excel con fórmulas cruzadas e informe HTML para el móvil |
 | `raidopt/enums.py` | Enumeraciones del juego (tipos de efecto y de estado) |

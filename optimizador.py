@@ -6,6 +6,7 @@ Uso:
     python optimizador.py analizar     -> solo analiza los últimos datos guardados
     python optimizador.py configurar   -> revisión guiada de tu configuración (zonas, guardianes, reliquias, equipos)
     python optimizador.py actualizar   -> comprueba si hay versión nueva de la app y actualiza si lo confirmas
+    python optimizador.py actualizar --auto -> igual, sin preguntar (lo usan los .bat al arrancar; 1 vez al día)
     python optimizador.py vender       -> envía a RSL Helper SOLO lo aprobado en limpieza.xlsx (confirmas tú)
 
 Cada cuenta tiene su propia configuración en  cuentas/<nombre_cuenta>/configuracion.xlsx
@@ -257,7 +258,7 @@ if __name__ == "__main__":
         sys.exit(enviar_venta())
     if orden == "actualizar":
         from raidopt import actualizaciones
-        actualizaciones.actualizar(BASE, DATOS)
+        actualizaciones.actualizar(BASE, DATOS, _ajustes_guardados(), auto="--auto" in sys.argv)
         sys.exit(0)
     if orden in ("todo", "extraer", "configurar"):
         avisar_actualizaciones()
