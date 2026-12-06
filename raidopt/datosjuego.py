@@ -119,6 +119,44 @@ class DatosJuego:
                     out.append((r["Id"], nombre, k, ids))
         return out
 
+    def info_fase(self, fase_id):
+        """Zona, región, dificultad y código de modo de la app para una fase (o código None si no es un modo de la app)."""
+        if not hasattr(self, "_indice_fases"):
+            self._indice_fases = {}
+            for area, a in self.areas.items():
+                for r in a.get("Regions", []):
+                    for dif, ids in r.get("StageIdsByDifficulty", {}).items():
+                        for n, i in enumerate(ids, 1):
+                            self._indice_fases[i] = (area, r["Name"]["DefaultValue"], dif, n, len(ids))
+        x = self._indice_fases.get(int(fase_id or 0))
+        if not x:
+            return {"fase": fase_id, "zona": "?", "region": "?", "dificultad": "", "codigo": None,
+                    "nombre": "Fase %s" % fase_id}
+        area, region, dif, n, total = x
+        nd = NOMBRE_DIF.get(dif, "dif. %s" % dif)
+        codigo = None
+        reg = region.lower()
+        if area == "Hydra":
+            codigo = {1: "HYDRA_NORMAL", 2: "HYDRA_DIFICIL", 3: "HYDRA_BRUTAL", 4: "HYDRA_PESADILLA"}.get(int(fase_id) % 10)
+        elif area == "AllianceBoss":
+            codigo = "CB_UNM" if n == total else None
+        elif area == "Chimera":
+            codigo = "QUIMERA"
+        elif area == "Dungeon":
+            for cod, clave in (("DRAGON", "dragon"), ("ARANA", "spider"), ("CABALLERO_FUEGO", "fire golem"),
+                               ("GOLEM_HIELO", "ice golem"), ("GEMELOS_HIERRO", "doubleascend")):
+                if clave in reg:
+                    codigo = cod
+        elif area == "Fractions":
+            codigo = {"9": "FW_NORMAL", "2": "FW_DIFICIL"}.get(dif)
+        fase = self.fases.get(int(fase_id), {})
+        jefe = next((e["nombre"] for e in self.enemigos(int(fase_id)) if e["jefe"]), None) if fase else None
+        nombre = "%s · %s%s · fase %d" % (area, region.replace("Fraction_", ""), (" · " + nd) if nd else "", n)
+        if jefe:
+            nombre += " (%s)" % jefe
+        return {"fase": fase_id, "zona": area, "region": region, "dificultad": nd, "codigo": codigo, "nombre": nombre,
+                "numero": n}
+
     def _peor(self, lista, etiqueta):
         mejores = [self.resumen_fase(i, etiqueta) for i in lista]
         mejores = [x for x in mejores if x]

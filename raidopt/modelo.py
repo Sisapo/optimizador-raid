@@ -359,6 +359,8 @@ class Campeon:
             for i, up in enumerate(st.get("upgrades") or []):
                 if i < nivel - 1 and str(up.get("type")) in ("Attack", "0"):
                     bono_danio += pct(up.get("value", 0)) / 100.0
+                elif i < nivel - 1 and str(up.get("type")) in ("CooldownReduction", "3"):
+                    cd = max(0, cd - int(round(up.get("value", 1) or 1)))  # libros que reducen el enfriamiento
             danio_hab, aoe_hab = 0.0, False
             for ef in st.get("effects") or []:
                 kind = nombre_enum(ef.get("kindId"), EFFECTKINDID)

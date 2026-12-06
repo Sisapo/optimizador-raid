@@ -30,9 +30,8 @@ PASOS = [
                  "las stats salen solas del catálogo del juego. Añade el daño a jefes de las piedras. En "
                  "Ajustes_Campeon, las reglas especiales (ej. no subir HP)."},
     {"id": "equipos", "titulo": "Tus equipos actuales",
-     "instruccion": "Mira los equipos que usas en Hydra, Quimera, Clan Boss, etc.",
-     "rellenar": "En la hoja Equipos_Fijos pon el código del modo y los campeones de tu equipo: la app optimiza su "
-                 "equipo, propone sustituciones y lo compara con una alternativa."},
+     "instruccion": "Activa la grabación de batallas en RSL Helper y juega cada modo: la app toma de ahí tus equipos.",
+     "rellenar": "Solo si quieres fijar otro equipo para un modo, ponlo en la hoja Equipos_Fijos (esa hoja manda)."},
 ]
 
 

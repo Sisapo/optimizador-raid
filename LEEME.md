@@ -21,18 +21,19 @@ Instalación: haz doble clic en **`instalar.bat`** (una sola vez; instala `openp
 | Gran Salón por afinidad, guardianes, maestrías, bendición, empoderamiento | Ya van incluidos en las stats que guarda RSL Helper; la app los aplica con la **calibración** |
 | Area Bonuses del Gran Salón por zona | Hoja `Bonos_Zona` (la rellenas tú una vez) |
 | Reliquia y nivel de cada campeón | Hoja `Reliquias` (nombre y nivel; las stats salen solas del catálogo del juego) |
-| Tus equipos actuales | Hoja `Equipos_Fijos` |
+| Tus equipos actuales | Batallas grabadas por RSL Helper (el último día que jugaste cada modo; en Hydra hasta 3 equipos). Si rellenas `Equipos_Fijos`, manda la hoja |
 | Guardianes que retiras antes de un modo | Hoja `Guardianes`, columna «Quitar en modos» |
 | Nivel de las habilidades | Se toma el máximo (RSL Helper no lo guarda) |
-| Historial de daño | Registro de batallas de RSL Helper (tabla `BattleLogs`), si lo tienes activado |
+| Historial de daño, stats reales en combate y libros | Batallas grabadas por RSL Helper (activa la grabación de batallas) |
 
 Si RSL Helper no está en su carpeta habitual, indícalo en la hoja `Ajustes` (`rslhelper_carpeta` = carpeta `Config` con la base de datos; `rslhelper_instalacion` = carpeta con `rslSim.dat`).
 
 ## Primer uso
 
 1. Abre RSL Helper con tu cuenta cargada y ejecuta **`ejecutar.bat`**. La primera vez crea tu configuración en `cuentas/<tu_cuenta>/configuracion.xlsx` (cada cuenta tiene la suya).
-2. Ejecuta **`configurar_cuenta.bat`**: te guía paso a paso (Area Bonuses, guardianes que retiras, reliquias y tus equipos), te abre el Excel y espera a que copies los valores. Puedes mirar las pantallas en el móvil. En `ejemplos/configuracion_ejemplo.xlsx` tienes una configuración rellena como referencia.
-3. Vuelve a ejecutar `ejecutar.bat`.
+2. En RSL Helper activa la **grabación de batallas**: así la app ve tus equipos, el daño y las stats reales en combate.
+3. Ejecuta **`configurar_cuenta.bat`**: te guía paso a paso (Area Bonuses, guardianes que retiras, reliquias y tus equipos), te abre el Excel y espera a que copies los valores. Puedes mirar las pantallas en el móvil. En `ejemplos/configuracion_ejemplo.xlsx` tienes una configuración rellena como referencia.
+4. Vuelve a ejecutar `ejecutar.bat`.
 
 La app vuelve a proponer la revisión si tienes legendarios o épicos nuevos (posibles guardianes) o si pasan 30 días.
 
@@ -65,7 +66,7 @@ La app vuelve a proponer la revisión si tienes legendarios o épicos nuevos (po
 - **Etiquetas automáticas** sacadas de los efectos reales de sus habilidades: Reducción de DEF, Debilitar, Bloquear perjuicios, Veneno, Quemadura de HP…
 - **Índice de daño** relativo según multiplicadores, críticos, velocidad y enfriamientos.
 
-**Monta formaciones** para Clan Boss, Hydra (por dificultad), Quimera, Guerras de Facción (un equipo por facción), dungeons y el mazo del Grim Forest (con los jefes cubiertos). Con tus equipos de `Equipos_Fijos`, optimiza su equipamiento, propone qué campeón sustituir y muestra aparte su propia propuesta para comparar. Los nombres pueden ser cortos («Titus») o con pequeñas erratas: la app indica cómo los ha interpretado.
+**Monta formaciones** para Clan Boss, Hydra (por dificultad), Quimera, Guerras de Facción (un equipo por facción), dungeons y el mazo del Grim Forest (con los jefes cubiertos). Con tus equipos (sacados de tus batallas grabadas o de `Equipos_Fijos`), optimiza su equipamiento, propone qué campeón sustituir y muestra aparte su propia propuesta para comparar. Los nombres pueden ser cortos («Titus») o con pequeñas erratas: la app indica cómo los ha interpretado.
 
 **Calcula la precisión necesaria de cada fase** con los datos del juego: RES máxima de los enemigos + 25, y +50 si está la Cabeza del Sufrimiento. En Hydra toma la rotación de cabezas más exigente de cada dificultad; coincide con los valores publicados por HellHades (215 / 265 / 330 / 410). La hoja **Fases_Calculadas** muestra cada enemigo y los márgenes son editables.
 
@@ -83,7 +84,8 @@ La app vuelve a proponer la revisión si tienes legendarios o épicos nuevos (po
 | Formaciones / Equipamiento / Stats_Objetivo | Equipos propuestos, artefactos que mover y stats antes y después |
 | Mejoras_Tus_Equipos | Sustituciones para tus equipos de `Equipos_Fijos` |
 | Calibracion | Stats sin equipo según RSL Helper frente a las calculadas, y el ajuste aplicado |
-| Historial_Danio | Daño de cada batalla registrada por RSL Helper y su variación |
+| Historial_Danio | Cada batalla grabada por RSL Helper: fase, resultado, daño, turnos, equipo usado y variación |
+| Batallas_Stats | Stats reales de cada campeón al empezar el combate (con zona, reliquia y aura), si llega a la PREC de esa fase y qué habilidades no tienen todos los libros de enfriamiento |
 | Artefactos_Revision | Propuesta de VENDER, MEJORAR o GUARDAR para cada artefacto |
 | Mercy | Contadores de mercy de RSL Helper con la probabilidad actual por fragmento |
 | Catalogo_Reliquias / Catalogo_Piedras | Todas las reliquias y piedras del juego con sus stats por nivel |
@@ -128,7 +130,8 @@ Todo se ajusta en `cuentas/<tu_cuenta>/configuracion.xlsx` (texto azul = editabl
 
 ## Límites
 
-- Las habilidades se toman a nivel máximo.
+- Las habilidades se toman a nivel máximo; la hoja Batallas_Stats muestra las que en combate aún enfrían más de lo que tocaría con todos los libros.
+- Los equipos guardados dentro del juego no están en los archivos de RSL Helper: la app ve los equipos de las batallas que graba.
 - Las stats calculadas quedan muy cerca de las del juego (comparado con Galleus: ATQ, VEL y PCRIT exactas; HP, DEF y RES a un 3-5 %, la mayor parte por la reliquia si no está en la hoja `Reliquias`). El aura del líder no se aplica.
 - El índice de daño es relativo: sirve para comparar, no es una cifra real.
 - «Estable» significa aguante y efectos clave repetidos; la IA del juego en automático no garantiza la victoria.

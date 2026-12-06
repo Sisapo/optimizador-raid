@@ -186,19 +186,17 @@ def analizar(interactivo):
             len(fases_calc), n_rel))
     else:
         print("  (No se encontró rslSim.dat de RSL Helper: se usan los mínimos de la hoja Fases_HellHades)")
+    # Batallas grabadas por RSL Helper: fase, modo de la app y equipo usado
+    for b in cuenta.raw.get("_batallas_rsl") or []:
+        info = dj.info_fase(b.get("StageId")) if dj is not None else {"codigo": None, "nombre": "Fase %s" % b.get("StageId")}
+        b["codigo"], b["fase_nombre"] = info["codigo"], info["nombre"]
     print("Buscando formaciones:")
     forms = equipos.optimizar_formaciones(cuenta, conf)
     print("Optimizando equipamiento:")
     eqp = equipamiento.optimizar_equipamiento(cuenta, conf, forms)
-    equipos_por_modo = {}
-    for f in forms:
-        if f.get("fijo"):
-            clave = "Hydra" if f["modo"]["codigo"].startswith("HYDRA") else ("Clan Boss" if f["modo"]["codigo"] == "CB_UNM" else None)
-            if clave:
-                equipos_por_modo.setdefault(clave, []).append("%s: %s" % (f["nombre"], ", ".join(c.nombre for c in f["equipo"])))
     extras = {
         "cambios": cambios,
-        "danio": historial.registrar_batalla(carpeta, vol, {k: " | ".join(v) for k, v in equipos_por_modo.items()}),
+        "danio": historial.registrar_batalla(carpeta, cuenta.raw),
         "inventario": artefactos.revisar_inventario(cuenta, conf.reglas_art),
         "mercy": artefactos.mercy(rsl.mercy if rsl is not None and rsl.ok else [], conf.mercy),
         "calibracion": calibracion,

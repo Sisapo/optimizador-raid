@@ -89,17 +89,70 @@ def _hojas_extra(wb, cuenta, extras):
     # ---- Historial de daño
     hist = sorted(extras.get("danio") or [], key=lambda h: (h["modo"], h["fecha"]))
     ws = wb.create_sheet("Historial_Danio")
-    _cab(ws, 1, ["Fecha", "Modo", "Daño", "Turnos", "Variación vs. anterior del mismo modo", "Tu equipo de ese modo (Equipos_Fijos)"],
-         [20, 12, 18, 9, 14, 90])
+    _cab(ws, 1, ["Fecha", "Fase", "Modo de la app", "Resultado", "Daño", "Turnos del equipo",
+                 "Variación vs. la anterior en esa fase", "Equipo usado"], [19, 58, 16, 10, 16, 9, 14, 90])
     for r, h in enumerate(hist, 2):
         _celda(ws, r, 1, h["fecha"])
         _celda(ws, r, 2, h["modo"])
-        _celda(ws, r, 3, h["danio"], "#,##0")
-        _celda(ws, r, 4, h.get("turnos"))
-        _celda(ws, r, 5, '=IF(AND(ROW()>2,B%d=B%d),C%d/C%d-1,"")' % (r, r - 1, r, r - 1) if r > 2 else "", "0.0%")
-        _celda(ws, r, 6, h.get("equipos", ""))
+        _celda(ws, r, 3, h.get("codigo") or "")
+        _celda(ws, r, 4, h.get("resultado") or "")
+        _celda(ws, r, 5, h["danio"], "#,##0")
+        _celda(ws, r, 6, h.get("turnos"))
+        if r > 2:
+            _celda(ws, r, 7, '=IFERROR(E%d/LOOKUP(2,1/(B$2:B%d=B%d),E$2:E%d)-1,"")' % (r, r - 1, r, r - 1), "0.0%")
+        _celda(ws, r, 8, h.get("equipos", ""))
     if not hist:
-        _celda(ws, 2, 1, "Aún no hay batallas registradas: juega Hydra o Clan Boss y vuelve a ejecutar la app.")
+        _celda(ws, 2, 1, "Aún no hay batallas grabadas: activa la grabación de batallas en RSL Helper, juega y vuelve "
+                         "a ejecutar la app.")
+    ws.freeze_panes = "B2"
+    ws.auto_filter.ref = "A1:H%d" % max(2, len(hist) + 1)
+    # ---- Stats reales en combate y libros (de las batallas grabadas)
+    bats = [b for b in (cuenta.raw.get("_batallas_rsl") or []) if b.get("equipo")]
+    if bats:
+        dj = extras.get("datos_juego")
+        nombres = {h["id"]: h.get("name") for h in cuenta.raw.get("heroes", [])}
+        ws = wb.create_sheet("Batallas_Stats")
+        _cab(ws, 1, ["Fecha", "Fase", "Campeón", "HP", "ATQ", "DEF", "VEL", "RES", "PREC", "Prob. crít.", "Daño crít.",
+                     "PREC necesaria en la fase", "PREC suficiente", "Habilidades sin libros de enfriamiento"],
+             [19, 50, 24, 10, 8, 8, 7, 7, 7, 8, 8, 12, 10, 50])
+        r = 2
+        vistos = set()
+        for b in sorted(bats, key=lambda x: str(x.get("StartedAt") or ""), reverse=True):
+            fase = b.get("StageId")
+            nec = None
+            if dj is not None:
+                rf = dj.resumen_fase(int(fase), "") if fase else None
+                nec = rf["prec_necesaria"] if rf else None
+            for h in b["equipo"]:
+                clave = (fase, h["id"])
+                if clave in vistos or not h.get("stats"):
+                    continue
+                vistos.add(clave)
+                st = h["stats"]
+                sin_libros = []
+                for x in h.get("habilidades") or []:
+                    tipo = cuenta.tipos_hab.get(int(x.get("tipo") or 0)) or {}
+                    red = sum(1 for u in tipo.get("upgrades") or [] if str(u.get("type")) == "3")
+                    if x.get("cd_base") and x.get("cd_real") is not None and red and \
+                            x["cd_real"] > x["cd_base"] - red:
+                        sin_libros.append("%s (enfría %d, con libros %d)" % (
+                            texto(tipo.get("name")) or x["tipo"], x["cd_real"], x["cd_base"] - red))
+                vals = [str(b.get("StartedAt") or "").replace("T", " ")[:19], b.get("fase_nombre") or fase,
+                        nombres.get(h["id"], h["tipo"]), st.get("HP"), st.get("ATQ"), st.get("DEF"), st.get("VEL"),
+                        st.get("RES"), st.get("PREC"), st.get("PCRIT"), st.get("DCRIT"), nec]
+                for col, v in enumerate(vals, 1):
+                    _celda(ws, r, col, v, "#,##0" if 4 <= col <= 12 else None, color="0000FF" if col == 12 else None)
+                _celda(ws, r, 13, '=IF(L%d="","—",IF(I%d>=L%d,"SÍ","NO"))' % (r, r, r))
+                _celda(ws, r, 14, "; ".join(sin_libros) or "—")
+                r += 1
+        ws.conditional_formatting.add("M2:M%d" % max(2, r), CellIsRule(operator="equal", formula=['"SÍ"'], fill=VERDE))
+        ws.conditional_formatting.add("M2:M%d" % max(2, r), CellIsRule(operator="equal", formula=['"NO"'], fill=ROJO))
+        ws.cell(row=r + 1, column=1, value="Stats reales al empezar el combate (incluyen zona, reliquia, aura y pasivas), "
+                "grabadas por RSL Helper. La PREC necesaria (texto azul, editable) es la RES máxima de la fase + 25. "
+                "«Sin libros»: la habilidad enfría más de lo que enfriaría con todos los libros.").font = \
+            Font(name=F, italic=True, color="666666")
+        ws.freeze_panes = "D2"
+        ws.auto_filter.ref = "A1:N%d" % max(2, r - 1)
     # ---- Revisión de artefactos
     inv = extras.get("inventario") or []
     ws = wb.create_sheet("Artefactos_Revision")
@@ -432,8 +485,8 @@ def generar_excel(ruta, cuenta, conf, formaciones, equipamiento, extras=None):
         filas += [("Cambios desde la última foto", "=MAX(0,COUNTA(Cambios!$A$2:$A$5000))"),
                   ("Artefactos: proponer VENDER", '=COUNTIF(Artefactos_Revision!$I$2:$I$%d,"VENDER")' % max(2, n_inv)),
                   ("Artefactos: proponer MEJORAR", '=COUNTIF(Artefactos_Revision!$I$2:$I$%d,"MEJORAR")' % max(2, n_inv)),
-                  ("Último daño registrado en Hydra", '=IFERROR(LOOKUP(2,1/(Historial_Danio!$B$2:$B$5000="Hydra"),'
-                                                     'Historial_Danio!$C$2:$C$5000),"—")')]
+                  ("Último daño registrado en Hydra", '=IFERROR(LOOKUP(2,1/(LEFT(Historial_Danio!$C$2:$C$5000,5)="HYDRA"),'
+                                                     'Historial_Danio!$E$2:$E$5000),"—")')]
     for i, (k, v) in enumerate(filas, 3):
         _celda(res, i, 1, k, bold=True)
         _celda(res, i, 2, v)
@@ -554,7 +607,7 @@ def generar_html(ruta, cuenta, conf, formaciones, equipamiento, extras=None):
                       "<tr><th>Fecha</th><th>Modo</th><th>Daño</th></tr>")
         for h in hist[-30:][::-1]:
             partes.append("<tr><td>%s</td><td>%s</td><td>%s</td></tr>" % (
-                e(str(h["fecha"])[:16]), e(h["modo"]), "{:,}".format(int(h["danio"])).replace(",", ".")))
+                e(str(h["fecha"])[:16]), e(h["modo"]), "{:,}".format(int(h["danio"] or 0)).replace(",", ".")))
         partes.append("</table></div></details>")
         partes.append("<details class='blk'><summary>Mercy de fragmentos</summary><div class='c'><table>"
                       "<tr><th>Fragmento</th><th>Rareza</th><th>Tiradas</th><th>Activa en</th></tr>")

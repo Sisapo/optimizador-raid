@@ -70,6 +70,54 @@ def _habilidad(sk, nombre):
     return s
 
 
+def leer_registro_batalla(nombre, carpeta_rsl, player):
+    """Equipo y stats reales en combate de una batalla grabada por RSL Helper (battlelogs/<cuenta>/*.jsonl.z).
+    Devuelve {} si el archivo no está. Cada héroe: id (= id del campeón), tipo, stats en batalla (con zona,
+    reliquia, aura y pasivas de inicio) y enfriamientos reales de sus habilidades (para ver los libros)."""
+    import zlib
+    if not nombre:
+        return {}
+    ruta = nombre if os.path.exists(str(nombre)) else os.path.join(
+        os.path.dirname(os.path.abspath(carpeta_rsl)), "battlelogs", player, os.path.basename(str(nombre).replace("\\", "/")))
+    if not os.path.exists(ruta):
+        return {}
+    try:
+        lineas = zlib.decompress(open(ruta, "rb").read()).decode("utf-8", "replace").splitlines()
+    except Exception:
+        return {}
+    con_stats, ultimo = None, None
+    for ln in lineas:
+        try:
+            d = json.loads(ln)
+        except ValueError:
+            continue
+        if d.get("type") != "battleLiveState":
+            continue
+        ultimo = d
+        if con_stats is None and d.get("hasStats"):
+            con_stats = d
+    if not ultimo:
+        return {}
+    stats_por_id = {}
+    for t in (con_stats or {}).get("teams") or []:
+        if t.get("isPlayer"):
+            for h in t.get("heroes") or []:
+                st = h.get("stats") or {}
+                stats_por_id[h.get("inv")] = {"HP": h.get("maxHp"), "ATQ": st.get("atk"), "DEF": st.get("def"),
+                                              "VEL": st.get("spd"), "RES": st.get("res"), "PREC": st.get("acc"),
+                                              "PCRIT": st.get("critCh"), "DCRIT": st.get("critDmg")}
+    equipo = []
+    for t in ultimo.get("teams") or []:
+        if not t.get("isPlayer"):
+            continue
+        for h in sorted(t.get("heroes") or [], key=lambda x: x.get("slot") or 0):
+            habs = [{"tipo": x.get("t"), "cd_base": x.get("base"), "cd_real": x.get("max")}
+                    for x in h.get("skills") or [] if (x.get("t") or 0) < 100000]
+            equipo.append({"id": h.get("inv"), "tipo": h.get("typeId"), "nivel": h.get("lvl"),
+                           "muerto": bool(h.get("dead")), "stats": stats_por_id.get(h.get("inv")), "habilidades": habs})
+    return {"equipo": equipo, "region": ultimo.get("regionTypeId"), "terminada": bool(ultimo.get("finished"))}
+
+
 def construir(carpeta_datos, carpeta_rsl=None, ruta_sim=None):
     """Genera cuenta.json y estatico.json desde RSL Helper. Devuelve (n_campeones, n_artefactos)."""
     from .datosjuego import buscar_rslsim
@@ -100,7 +148,7 @@ def construir(carpeta_datos, carpeta_rsl=None, ruta_sim=None):
         try:  # registro de batallas de RSL Helper (si lo tienes activado)
             cb = [r[1] for r in con.execute("pragma table_info(BattleLogs)")]
             batallas = [dict(zip(cb, r)) for r in con.execute(
-                "select * from BattleLogs where TotalDamage > 0 order by StartedAt desc limit 200")]
+                "select * from BattleLogs order by StartedAt desc limit 300")]
         except sqlite3.Error:
             batallas = []
     finally:
@@ -186,8 +234,10 @@ def construir(carpeta_datos, carpeta_rsl=None, ruta_sim=None):
     volcado = {"heroes": heroes, "artifacts": artefactos,
                "_extraido": datetime.now().isoformat(timespec="seconds"), "_fuente": "RSL Helper",
                "_cuenta": {"name": player, "id": player},
-               "_batallas_rsl": [{k: b.get(k) for k in ("BattleId", "StartedAt", "ContentKind", "StageId", "Element",
-                                                       "Difficulty", "BossTurns", "TeamTurns", "TotalDamage", "Result")}
+               "_batallas_rsl": [dict({k: b.get(k) for k in ("BattleId", "StartedAt", "ContentKind", "StageId",
+                                                             "Element", "Difficulty", "BossTurns", "TeamTurns",
+                                                             "TotalDamage", "Result", "DurationMs")},
+                                      **leer_registro_batalla(b.get("FileName"), carpeta_rsl, player))
                                  for b in batallas]}
     with open(os.path.join(carpeta_datos, "cuenta.json"), "w", encoding="utf-8") as f:
         json.dump(volcado, f, ensure_ascii=False)

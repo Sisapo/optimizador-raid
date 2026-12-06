@@ -444,8 +444,8 @@ def _crear(ruta):
     for r, x in enumerate(EQUIPOS_FIJOS, 2):
         _fila(ws, r, x)
     ws.cell(row=len(EQUIPOS_FIJOS) + 3, column=1,
-            value="Pon aquí tus equipos actuales (código del modo y campeones). La app optimiza ESE equipo, propone "
-                  "sustituciones y muestra aparte su propia propuesta para comparar.").font = Font(name=F, italic=True)
+            value="Opcional: la app toma tus equipos de las batallas que graba RSL Helper. Rellena un modo aquí solo para "
+                  "fijar otro equipo (esta hoja manda). Se optimiza ESE equipo y la propuesta de la app sale aparte.").font = Font(name=F, italic=True)
 
     ws = wb.create_sheet("Mercy")
     _cabecera(ws, ["Fragmento", "Rareza", "Tiradas para activar", "Prob. base %", "Incremento % por tirada",

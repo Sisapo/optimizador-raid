@@ -14,7 +14,7 @@ python optimizador.py analizar           # genera el informe en informes/
 | Archivo | Qué hace |
 |---|---|
 | `optimizador.py` | Punto de entrada: `todo`, `extraer`, `analizar`, `configurar`, `vender`, `actualizar` |
-| `raidopt/fuente_rsl.py` | Lee la cuenta de RSL Helper (copia de su SQLite + `rslSim.dat`) y genera `datos/cuenta.json` y `datos/estatico.json`: campeones, artefactos con ascensión, habilidades, sets (también variables) y registro de batallas |
+| `raidopt/fuente_rsl.py` | Lee la cuenta de RSL Helper (copia de su SQLite + `rslSim.dat`) y genera `datos/cuenta.json` y `datos/estatico.json`: campeones, artefactos con ascensión, habilidades, sets (también variables) y batallas grabadas (`battlelogs/<cuenta>/*.jsonl.z`: equipo, stats en combate, enfriamientos) |
 | `raidopt/rslhelper.py` | Datos extra de RSL Helper (stats sin equipo para calibrar, último uso, bloqueos, mercy del .ini, fusions.json) y envío de la selección aprobada (`selectArtifacts`, puerto 8080) |
 | `raidopt/datosjuego.py` | Datos del juego (`rslSim.dat`): enemigos por fase, PREC necesaria y catálogo de reliquias y piedras |
 | `raidopt/modelo.py` | Stats, etiquetas automáticas de habilidades e índice de daño |
@@ -38,7 +38,7 @@ python optimizador.py analizar           # genera el informe en informes/
 5. **Reliquias automáticas**: RSL Helper muestra la reliquia de cada campeón pero no la guarda en archivo. Hoy se escriben nombre y nivel en la hoja `Reliquias`; falta calcular solos los efectos de las piedras.
 6. **Margen de RES**: la PREC necesaria está contrastada (RES + 25), pero la RES necesaria para resistir a los enemigos aún no tiene fórmula contrastada.
 7. **Diferencia residual de stats**: en Galleus, ATQ, VEL y PCRIT coinciden con el juego; HP, DEF y RES quedan a un 3-5 % (en parte la reliquia). Comparar más campeones con su ficha.
-8. **Registro de batallas**: leer de RSL Helper el equipo usado en cada batalla (`BattleLogs.FileName`) cuando haya ejemplos.
+8. **Batallas**: usar los eventos de cada turno para el daño por campeón, y añadir modos nuevos (Cursed City, Doom Tower) con pesos propios.
 9. **Mercy de Primal, Prism y Remnant**: faltan reglas contrastadas en la hoja `Mercy`.
 10. **Comprobar el envío a RSL Helper**: verificar con más versiones de RSL Helper cómo trata `selectArtifacts` en modo venta.
 11. **Interfaz web local** para elegir modo y bloquear o forzar campeones sin editar el Excel.

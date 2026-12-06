@@ -86,27 +86,28 @@ def comparar(anterior, actual):
     return cambios
 
 
-def registrar_batalla(carpeta_cuenta, volcado, nombres_equipos):
-    """Añade al historial las batallas nuevas del registro de RSL Helper. Devuelve el historial completo."""
+def registrar_batalla(carpeta_cuenta, volcado):
+    """Añade al historial las batallas nuevas grabadas por RSL Helper (fase, equipo, daño, turnos y resultado).
+    Devuelve el historial completo."""
     ruta = os.path.join(carpeta_cuenta, "historial", "danio.json")
     os.makedirs(os.path.dirname(ruta), exist_ok=True)
     hist = []
     if os.path.exists(ruta):
         with open(ruta, encoding="utf-8") as f:
             hist = json.load(f)
-    # Registro de batallas de RSL Helper
-    vistos = {h.get("id_batalla") for h in hist}
+    nombres = {h["id"]: h.get("name") or str(h.get("typeId")) for h in volcado.get("heroes", [])}
+    por_id = {h.get("id_batalla"): h for h in hist}
     for b in reversed(volcado.get("_batallas_rsl") or []):
-        if b.get("BattleId") in vistos:
-            continue
-        tipo = str(b.get("ContentKind") or "")
-        t = tipo.lower()
-        modo = ("Hydra" if "hydra" in t else "Clan Boss" if ("demon" in t or "clan" in t or "boss" in t)
-                else "Quimera" if "chim" in t else tipo or "Batalla")
-        hist.append({"fecha": str(b.get("StartedAt") or ""), "modo": modo, "danio": b.get("TotalDamage"),
-                     "turnos": b.get("TeamTurns") or b.get("BossTurns"), "tipo_batalla": tipo,
-                     "equipos": nombres_equipos.get(modo, ""), "id_batalla": b.get("BattleId"),
-                     "dificultad": b.get("Difficulty")})
+        fila = {"fecha": str(b.get("StartedAt") or "").replace("T", " ")[:19], "modo": b.get("fase_nombre")
+                or "Fase %s" % b.get("StageId"), "codigo": b.get("codigo"), "danio": b.get("TotalDamage") or 0,
+                "turnos": b.get("TeamTurns"), "resultado": b.get("Result"),
+                "equipos": ", ".join(nombres.get(h["id"], str(h["tipo"])) for h in b.get("equipo") or []),
+                "id_batalla": b.get("BattleId")}
+        if b.get("BattleId") in por_id:
+            por_id[b["BattleId"]].update(fila)   # completa datos de versiones anteriores
+        else:
+            hist.append(fila)
+    hist.sort(key=lambda h: h.get("fecha") or "")
     with open(ruta, "w", encoding="utf-8") as f:
         json.dump(hist, f, ensure_ascii=False)
     return hist

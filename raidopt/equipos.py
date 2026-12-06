@@ -182,6 +182,36 @@ def sustituciones(ev, equipo, pool, maximo=5):
     return base, out
 
 
+def _cifra(x):
+    x = float(x or 0)
+    for lim, suf in ((1e9, " mil M"), (1e6, " M"), (1e3, " mil")):
+        if x >= lim:
+            return ("%.1f" % (x / lim)).replace(".", ",") + suf
+    return str(int(x))
+
+
+def equipos_de_batallas(cuenta, codigo, maximo=3):
+    """Tus equipos de un modo según las batallas grabadas por RSL Helper: los distintos equipos del último día
+    en que jugaste ese modo (hasta 3, p. ej. los tres equipos de Hydra), del más reciente al más antiguo."""
+    bats = [b for b in cuenta.raw.get("_batallas_rsl") or [] if b.get("codigo") == codigo and b.get("equipo")]
+    if not bats:
+        return []
+    bats.sort(key=lambda b: str(b.get("StartedAt") or ""), reverse=True)
+    dia = str(bats[0].get("StartedAt") or "")[:10]
+    out, vistos = [], set()
+    for b in bats:
+        if str(b.get("StartedAt") or "")[:10] != dia:
+            break
+        ids = tuple(h["id"] for h in b["equipo"])
+        if ids in vistos:
+            continue
+        vistos.add(ids)
+        out.append({"ids": list(ids), "fecha": dia, "danio": b.get("TotalDamage")})
+        if len(out) >= (maximo if codigo.startswith("HYDRA") else 1):
+            break
+    return out
+
+
 def optimizar_formaciones(cuenta, conf, log=print):
     resultados = []
     camps = cuenta.campeones
@@ -214,11 +244,11 @@ def optimizar_formaciones(cuenta, conf, log=print):
             resultados.append(r)
         else:
             ev = Evaluador(conf, modo, camps)
+            tuyos = []   # (etiqueta, campeones, avisos)
             fijo = conf.fijos.get(modo["codigo"])
             if fijo:
                 from .config import nombre_coincide
-                eq, no_encontrados = [], []
-                aprox = []
+                eq, no_encontrados, aprox = [], [], []
                 for nom in fijo:
                     c = buscar_campeon(nom, camps)
                     if c:
@@ -228,16 +258,28 @@ def optimizar_formaciones(cuenta, conf, log=print):
                     else:
                         fuera = buscar_campeon(nom, [], cuenta.raw.get("heroes", []))
                         no_encontrados.append(nom + (" (está en el almacén o por debajo del nivel mínimo)" if fuera else ""))
-                r = _resultado(modo, modo["nombre"] + " — TU EQUIPO", eq, ev)
-                r["fijo"] = True
-                r["puntuacion_actual"], r["sustituciones"] = sustituciones(ev, eq, camps)
-                if aprox:
-                    r["detalle"]["faltan"].append("Nombres interpretados (corrígelos en Equipos_Fijos si no son): "
-                                                  + ", ".join(aprox))
+                avisos = []
                 if no_encontrados:
-                    r["detalle"]["faltan"].insert(0, "No encontrados en la cuenta: " + ", ".join(no_encontrados)
-                                                  + " (revisa el nombre en Equipos_Fijos)")
-                resultados.append(r)
+                    avisos.append("No encontrados en la cuenta: " + ", ".join(no_encontrados)
+                                  + " (revisa el nombre en Equipos_Fijos)")
+                if aprox:
+                    avisos.append("Nombres interpretados (corrígelos en Equipos_Fijos si no son): " + ", ".join(aprox))
+                tuyos.append(("TU EQUIPO (Equipos_Fijos)", eq, avisos))
+            else:
+                por_id = {c.id: c for c in camps}
+                for b in equipos_de_batallas(cuenta, modo["codigo"]):
+                    eq = [por_id[i] for i in b["ids"] if i in por_id]
+                    fuera = len(b["ids"]) - len(eq)
+                    avisos = ["%d del equipo están en el almacén o por debajo del nivel mínimo" % fuera] if fuera else []
+                    tuyos.append(("TU EQUIPO (batalla del %s%s)" % (b["fecha"], ", %s de daño" % _cifra(b["danio"])
+                                                                   if b["danio"] else ""), eq, avisos))
+            if tuyos:
+                for etiqueta, eq, avisos in tuyos:
+                    r = _resultado(modo, modo["nombre"] + " — " + etiqueta, eq, ev)
+                    r["fijo"] = True
+                    r["puntuacion_actual"], r["sustituciones"] = sustituciones(ev, eq, camps)
+                    r["detalle"]["faltan"][:0] = avisos
+                    resultados.append(r)
                 prop = mejor_equipo(ev, camps, modo["tamano"], n)
                 if prop:
                     rp = _resultado(modo, modo["nombre"] + " — propuesta alternativa", prop, ev)
