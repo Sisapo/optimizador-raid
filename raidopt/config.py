@@ -46,6 +46,25 @@ MODOS = [
      "PREC calculada con los datos del juego (RES 450 + 25). Perfil de jefe (como Clan Boss) mientras no haya guía"),
     ("DOOM_TOWER", "Doom Tower (último piso jugado)", "EQUIPO", 5, "SI", 235, 0, 0, 1.0, 1.1, 1.0, "FASES",
      "PREC del último piso que hayas grabado en RSL Helper; si no hay, el piso más exigente de Difícil"),
+    # Dungeons difíciles y Ascensión: la fase sale del código (…_DIFICIL_10 = Difícil 10). PREC y VEL (la del jefe,
+    # para actuar antes que él) se calculan con los datos del juego
+    ("FK_DIFICIL_10", "Caballero de Fuego Difícil 10", "EQUIPO", 5, "SI", 345, 250, 0, 1.0, 1.0, 1.0, "FK_DIFICIL",
+     "HellHades: en Difícil no se le puede bajar el medidor de turno; hace falta Congelar y muchos golpes (escudo de 21 golpes en la fase 10)"),
+    ("ARANA_DIFICIL_10", "Araña Difícil 10", "EQUIPO", 5, "SI", 345, 245, 0, 1.0, 1.0, 1.0, "ARANA_DIFICIL",
+     "HellHades: en Difícil la araña es inmune a control de medidor y velocidad; se usa Quemadura de HP y activarla, y daño a todos"),
+    ("DRAGON_DIFICIL_10", "Dragón Difícil 10", "EQUIPO", 5, "NO", 345, 250, 0, 1.0, 1.0, 1.0, "DRAGON", "Datos del juego"),
+    ("GOLEM_DIFICIL_10", "Gólem de Hielo Difícil 10", "EQUIPO", 5, "NO", 345, 250, 0, 1.0, 1.1, 1.0, "FASES", "Datos del juego"),
+    ("SAND_DEVIL_25", "Necrópolis del Diablo de Arena 25", "EQUIPO", 5, "NO", 495, 0, 0, 1.0, 1.0, 1.0, "FASES",
+     "Datos del juego. Cambia el número final del código para otra fase"),
+    ("SHOGUN_25", "Arboleda del Shogun 25", "EQUIPO", 5, "NO", 425, 0, 0, 1.0, 1.0, 1.0, "FASES",
+     "Datos del juego. Cambia el número final del código para otra fase"),
+    # Granjas: Tamaño = campeones que hacen el trabajo; el resto de huecos quedan para subir de nivel a otros
+    ("GRANJA_DRAGON_20", "Granja · Dragón 20 con 1 campeón", "GRANJA", 1, "SI", 225, 101, 0, 1.0, 1.2, 0.6, "GRANJA",
+     "Tu forma de farmear: 1 campeón + 4 huecos para subir de nivel"),
+    ("GRANJA_ARANA_DIFICIL_8", "Granja · Araña Difícil 8 con 1 campeón", "GRANJA", 1, "SI", 300, 230, 0, 1.0, 1.2, 0.6, "GRANJA",
+     "Tu forma de farmear: Arix (Slayer 6 piezas) + 4 para subir de nivel"),
+    ("GRANJA_SAND_DEVIL_10", "Granja · Diablo de Arena con 2 campeones", "GRANJA", 2, "SI", 300, 0, 0, 1.0, 1.2, 0.6, "GRANJA",
+     "Tu forma de farmear: Gnut + Godseeker Aniri + 3 para subir de nivel. Pon en el código la fase que haces"),
     ("GRIM_FOREST", "Grim Forest (mazo modo Normal)", "MAZO", 10, "SI", 250, 0, 0, 0.8, 1.2, 1.2, "GRIM",
      "Ayumilove / Lootbar: modo Normal con 10 campeones por mazo. HellHades: Block Debuffs es el buff más importante"),
 ]
@@ -71,6 +90,15 @@ PERFILES = {
     "DRAGON": {"BAJA_DEF": 10, "DEBILITAR": 8, "VENENO": 7, "QUEMADURA_HP": 6, "CURACION": 7, "LIMPIAR": 5,
                "BLOQ_DEBUFFS": 5, "SUBE_ATQ": 6, "SUBE_DEF": 5, "ATAQUE_ALIADO": 5, "REVIVIR": 5, "AOE": 3,
                "ESCUDO": 4, "SUBE_TM": 4, "BAJA_VEL": 4},
+    "FK_DIFICIL": {"CONGELAR": 10, "MULTIGOLPE": 9, "BAJA_DEF": 8, "DEBILITAR": 7, "CURACION": 7, "REVIVIR": 6,
+                   "BLOQ_DEBUFFS": 6, "LIMPIAR": 5, "ESCUDO": 5, "SUBE_ATQ": 6, "SUBE_VEL": 6, "SUBE_TM": 5,
+                   "AOE": 5, "ATAQUE_ALIADO": 6, "INMORTAL": 5, "PROTEGER_ALIADO": 4},
+    "ARANA_DIFICIL": {"AOE": 10, "ACTIVAR_DOT": 9, "QUEMADURA_HP": 9, "VENENO": 5, "REDUC_CURA": 6, "CURACION": 7,
+                      "REVIVIR": 6, "ESCUDO": 5, "BLOQ_DEBUFFS": 6, "LIMPIAR": 5, "SUBE_ATQ": 4, "BAJA_DEF": 5,
+                      "DEBILITAR": 4, "CONTROL": 4, "INMORTAL": 5},
+    "GRANJA": {"AOE": 10, "ROBO_VIDA": 9, "CURACION": 8, "SANGUIJUELA": 5, "INMORTAL": 6, "REVIVIR": 5, "ESCUDO": 5,
+               "BLOQ_DEBUFFS": 5, "BAJA_DEF": 4, "DEBILITAR": 3, "CONTROL": 4, "SUBE_TM": 3, "TURNO_EXTRA": 4,
+               "QUEMADURA_HP": 4, "ACTIVAR_DOT": 4, "MULTIGOLPE": 3},
     "ARANA": {"AOE": 10, "CONTROL": 6, "REDUC_CURA": 8, "BAJA_TM": 5, "BAJA_DEF": 7, "DEBILITAR": 5,
               "CURACION": 5, "SUBE_ATQ": 5, "SUBE_TM": 5, "QUEMADURA_HP": 5, "VENENO": 4, "LIMPIAR": 4},
     "GRIM": {"BLOQ_DEBUFFS": 10, "LIMPIAR": 7, "QUEMADURA_HP": 8, "REDUC_CURA": 6, "CURACION": 7, "REVIVIR": 7,
@@ -90,6 +118,14 @@ REQUISITOS = [
     ("CABALLERO_FUEGO", "BAJA_TM|AUMENTA_CD", 15), ("CABALLERO_FUEGO", "CURACION|ESCUDO|REVIVIR", 15),
     ("GOLEM_HIELO", "CURACION|REVIVIR", 25), ("GEMELOS_HIERRO", "CURACION|REVIVIR|ESCUDO", 20),
     ("GRIM_FOREST", "BLOQ_DEBUFFS", 30), ("GRIM_FOREST", "CURACION|REVIVIR", 20),
+    ("FK_DIFICIL_*", "CONGELAR", 40), ("FK_DIFICIL_*", "MULTIGOLPE", 20),
+    ("FK_DIFICIL_*", "CURACION|REVIVIR|ESCUDO|INMORTAL", 20),
+    ("ARANA_DIFICIL_*", "AOE", 30), ("ARANA_DIFICIL_*", "ACTIVAR_DOT|QUEMADURA_HP", 20),
+    ("ARANA_DIFICIL_*", "CURACION|REVIVIR|ESCUDO|INMORTAL", 15),
+    ("DRAGON_DIFICIL_*", "BAJA_DEF", 25), ("DRAGON_DIFICIL_*", "CURACION|REVIVIR|ESCUDO", 20),
+    ("GOLEM_DIFICIL_*", "CURACION|REVIVIR", 25), ("SAND_DEVIL_*", "CURACION|REVIVIR|ESCUDO", 20),
+    ("SHOGUN_*", "CURACION|REVIVIR|ESCUDO", 20),
+    ("GRANJA_*", "CURACION|ROBO_VIDA|SANGUIJUELA|INMORTAL|ESCUDO", 40), ("GRANJA_*", "AOE", 25),
     ("AMIUS_*", "BAJA_DEF", 30), ("AMIUS_*", "DEBILITAR", 10), ("AMIUS_*", "CURACION|REVIVIR|ESCUDO|INMORTAL", 20),
     ("DOOM_TOWER", "CURACION|REVIVIR|ESCUDO", 20), ("DOOM_TOWER", "BAJA_DEF|DEBILITAR", 10),
 ]
@@ -148,6 +184,7 @@ AJUSTES = [
     ("rslhelper_instalacion", "", "Carpeta donde está instalado RSL Helper (vacío = buscarla sola). De ahí se lee rslSim.dat"),
     ("minimos_automaticos", "SI", "SI = calcular PREC mínima de cada modo con los datos del juego (la fase más exigente o la más reciente)"),
     ("rslhelper_puerto", 8080, "Puerto WebSocket de RSL Helper (Sellfile Creator)"),
+    ("optimizar_equipo_fw", "NO", "SI = también optimiza el equipo de cada facción de Guerras de Facción (más lento)"),
     ("comprobar_actualizaciones", "SI", "SI = avisa (una vez al día) si hay una versión nueva de la app en GitHub"),
     ("actualizar_automaticamente", "SI", "SI = al arrancar, la app se actualiza sola desde GitHub (una vez al día; "
      "nunca toca cuentas/, datos/ ni informes/). NO = solo con actualizar.bat"),
@@ -605,6 +642,11 @@ class Config:
             for i, p in enumerate(cab[2:], 2):
                 if p:
                     self.pesos[p][r[0]] = float(r[i] or 0)
+        # perfiles y etiquetas añadidos en versiones nuevas: valores por defecto si tu hoja no los tiene
+        for p, defecto in PERFILES.items():
+            actual = self.pesos.setdefault(p, {})
+            for et, v in defecto.items():
+                actual.setdefault(et, v)
         self.requisitos = [(str(r[0]), [x.strip() for x in str(r[1]).split("|") if x.strip()], float(r[2] or 0))
                            for r in filas("Requisitos")]
         for p_, t, v in REQUISITOS:

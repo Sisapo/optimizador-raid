@@ -102,30 +102,34 @@ def optimizar_equipamiento(cuenta, conf, formaciones, log=print):
     orden, vistos = [], set()
     companeros = {}   # id -> ids de su mismo equipo (no se les quita equipo: lo necesitan en ese combate)
     de_tu_equipo = set()
-    forms = [f for f in formaciones if f.get("fijo")] + [f for f in formaciones
-                                                         if not f.get("fijo") and not f.get("alternativa")]
+    fw = conf.ajustes.get("optimizar_equipo_fw", "NO").upper() == "SI"
+    forms = [f for f in formaciones if f.get("fijo")] + [
+        f for f in formaciones if not f.get("fijo") and not f.get("alternativa")
+        and f["modo"]["tipo"] != "MAZO" and (fw or f["modo"]["tipo"] != "FACCION")]
     for f in forms:
         eq = sorted(f["equipo"], key=lambda c: -c.indice_danio)
         for c in eq:
-            companeros.setdefault(c.id, set()).update(x.id for x in eq if x.id != c.id)
+            companeros.setdefault((f["modo"]["codigo"], c.id), set()).update(x.id for x in eq if x.id != c.id)
             if f.get("fijo"):
                 de_tu_equipo.add(c.id)
         for i, c in enumerate(eq):
-            if c.id not in vistos:
-                vistos.add(c.id)
+            if (f["modo"]["codigo"], c.id) not in vistos:   # cada modo tiene su propio reparto de equipo
+                vistos.add((f["modo"]["codigo"], c.id))
                 atac = c.indice_danio > 0 and i < max(1, len(eq) // 2)
                 orden.append((c, f["modo"], atac))
 
-    bloqueados = set()  # artefactos ya asignados en esta propuesta
+    fijos = set()  # equipo de campeones protegidos (Ajustes > proteger_equipo_de)
     for c in cuenta.campeones:
         if nombre_en(c.nombre, protegidos):
-            bloqueados.update(c.ids_artefactos)
+            fijos.update(c.ids_artefactos)
+    por_modo = {}  # artefactos ya asignados en cada modo (entre modos se puede reutilizar: se cambia al cambiar de modo)
     prioritarios = {c.id for c, _, _ in orden}
 
     resultados = []
     for c, modo, atac in orden:
         if nombre_en(c.nombre, protegidos):
             continue
+        bloqueados = por_modo.setdefault(modo["codigo"], set(fijos))
         obj = Objetivo(c, modo, atac, conf.especial(c.nombre, modo["codigo"]))
         zona = conf.bono_zona(modo["codigo"])
         if c.id in de_tu_equipo and not obj.atacante:
@@ -140,7 +144,7 @@ def optimizar_equipamiento(cuenta, conf, formaciones, log=print):
                 continue
             portador = a.get("_portador")
             if portador and portador != c.id:
-                if not usar_otros or portador in companeros.get(c.id, ()):
+                if not usar_otros or portador in companeros.get((modo["codigo"], c.id), ()):
                     continue
             r = a.get("kind")
             if r not in por_ranura:

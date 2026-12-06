@@ -77,6 +77,10 @@ La app vuelve a proponer la revisión si tienes legendarios o épicos nuevos (po
 
 **Tamaño de equipo y PREC de cada modo** salen de los datos del juego: Hydra 6, Clan Boss 5, Quimera 5, Cursed City 5.
 
+**Dungeons difíciles, Ascensión y granjas**: el número del código del modo es la fase (`FK_DIFICIL_10` = Caballero de Fuego Difícil 10, `SAND_DEVIL_25`, `SHOGUN_25`…); cámbialo en la hoja `Modos` para otra fase. En Difícil la VEL necesaria es la del jefe (para actuar antes que él). Los modos `GRANJA_…` buscan los 1 o 2 campeones que hacen el trabajo solos (Tamaño = nº de campeones) y dejan el resto de huecos para subir de nivel a otros.
+
+**Un reparto de equipo por modo**: cada modo tiene su equipamiento ideal; la hoja `Cambios_Entre_Modos` dice qué ranuras cambiar a cada campeón al pasar de un modo a otro.
+
 **Hojas del informe Excel**
 
 | Hoja | Qué muestra |
@@ -87,6 +91,9 @@ La app vuelve a proponer la revisión si tienes legendarios o épicos nuevos (po
 | Fases_Calculadas | Enemigos de cada fase con su RES, PREC y VEL, y la precisión necesaria |
 | Campeones | Stats y efectos de todos tus campeones |
 | Formaciones / Equipamiento / Stats_Objetivo | Equipos propuestos, artefactos que mover y stats antes y después |
+| Rendimiento_Real | Resultados reales de cada equipo por fase (batallas, victorias, turnos, daño): mandan sobre la puntuación teórica |
+| Requisitos_Clave | Para cada efecto imprescindible de cada modo, quién de tu cuenta lo tiene y si llega a la VEL y PREC de la fase |
+| Cambios_Entre_Modos | Ranuras que cambiar a cada campeón al pasar de un modo a otro |
 | Sets_Obligatorios | Para cada campeón con set obligatorio: todas sus stats con su equipo actual y con el set, y de quién salen las piezas |
 | Mejoras_Tus_Equipos | Sustituciones para tus equipos de `Equipos_Fijos` |
 | Calibracion | Stats que guarda RSL Helper frente a las calculadas y el ajuste aplicado; en rojo, campeones con dato desactualizado en RSL Helper |
@@ -140,7 +147,7 @@ Todo se ajusta en `cuentas/<tu_cuenta>/configuracion.xlsx` (texto azul = editabl
 - Las habilidades se toman a nivel máximo; la hoja Batallas_Stats muestra las que en combate aún enfrían más de lo que tocaría con todos los libros.
 - Los equipos guardados dentro del juego no están en los archivos de RSL Helper: la app ve los equipos de las batallas que graba.
 - Las stats coinciden con la ficha del juego cuando RSL Helper tiene al campeón al día (comprobado con el equipo de Hydra Pesadilla: Titus, Androc, Pheidi, Wixwell y Lamasu exactos). Si cambias el equipo de un campeón, RSL Helper puede tardar en actualizarlo: la hoja Calibracion lo marca en rojo cuando lo detecta. El aura del líder no se aplica.
-- El índice de daño es relativo: sirve para comparar, no es una cifra real.
+- El índice de daño y la puntuación son relativos: sirven para comparar, no simulan el combate. Mecánicas especiales (el escudo de Titus, sets como Slayer o Protection) no entran en la puntuación: los resultados reales (Rendimiento_Real) mandan.
 - «Estable» significa aguante y efectos clave repetidos; la IA del juego en automático no garantiza la victoria.
 - Tras una actualización de RAID, espera a que RSL Helper se actualice y vuelva a leer la cuenta.
 

@@ -202,7 +202,20 @@ def analizar(interactivo):
         for b in sorted(cuenta.raw.get("_batallas_rsl") or [], key=lambda x: str(x.get("StartedAt") or ""), reverse=True):
             if b.get("codigo") and b.get("StageId"):
                 jugadas.setdefault(b["codigo"], []).append(b["StageId"])
-        fases_calc = dj.minimos(jugadas)
+        fases_calc = dj.minimos(jugadas, [m["codigo"] for m in conf.modos])
+        # Batallas en una fase concreta de tus modos (p. ej. Araña Difícil 8): se asignan a ese modo. Si en el equipo
+        # hay campeones de nivel bajo, es una granja (GRANJA_…)
+        por_fase = {}
+        for cod, c in fases_calc.items():
+            if dj.fase_de_codigo(cod):
+                por_fase.setdefault(c["fase"], []).append(cod)
+        niveles = {h["id"]: int(h.get("level") or 0) for h in cuenta.raw.get("heroes", [])}
+        for b in cuenta.raw.get("_batallas_rsl") or []:
+            cands = por_fase.get(b.get("StageId"))
+            if cands:
+                granja = any(niveles.get(h["id"], 60) < 50 for h in b.get("equipo") or [])
+                pref = [x for x in cands if x.startswith("GRANJA") == granja] or cands
+                b["codigo"] = pref[0]
         if conf.ajustes.get("minimos_automaticos", "SI").upper() == "SI":
             for m in conf.modos:
                 c = fases_calc.get(m["codigo"])
@@ -210,6 +223,8 @@ def analizar(interactivo):
                     m["prec"] = c["prec_necesaria"]
                     if c.get("equipo") and m["tipo"] == "EQUIPO":
                         m["tamano"] = c["equipo"]   # nº de campeones que admite la fase (dato del juego)
+                    if c.get("vel_jefe") and ("DIFICIL" in m["codigo"] or m["tipo"] == "GRANJA"):
+                        m["vel"] = c["vel_jefe"]    # actuar antes que el jefe
                     m["fuente"] = "Datos del juego (RSL Helper): %s, fase %s. RES máx. %d + 25%s" % (
                         c["etiqueta"], c["fase"], c["res_max"], " + 50 (Cabeza del Sufrimiento)" if c["sufrimiento"] else "")
         print("  Datos del juego: mínimos calculados para %d modos; %d reliquias con stats del catálogo" % (

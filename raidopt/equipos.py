@@ -271,7 +271,10 @@ def optimizar_formaciones(cuenta, conf, log=print):
                 for b in equipos_de_batallas(cuenta, modo["codigo"]):
                     eq = [por_id[i] for i in b["ids"] if i in por_id]
                     fuera = len(b["ids"]) - len(eq)
-                    avisos = ["%d del equipo están en el almacén o por debajo del nivel mínimo" % fuera] if fuera else []
+                    if modo["tipo"] == "GRANJA":   # los de nivel bajo son los que estabas subiendo
+                        avisos = ["+ %d campeón(es) subiendo de nivel" % fuera] if fuera else []
+                    else:
+                        avisos = ["%d del equipo están en el almacén o por debajo del nivel mínimo" % fuera] if fuera else []
                     tuyos.append(("TU EQUIPO (batalla del %s%s)" % (b["fecha"], ", %s de daño" % _cifra(b["danio"])
                                                                    if b["danio"] else ""), eq, avisos))
             if tuyos:
@@ -288,6 +291,8 @@ def optimizar_formaciones(cuenta, conf, log=print):
                     resultados.append(rp)
                 continue
             veces = conf.ajuste_int("equipos_hydra", 1) if modo["codigo"].startswith("HYDRA") else 1
+            if modo["tipo"] == "GRANJA":
+                veces = 2   # dos opciones de granja, con campeones distintos
             usados = set()
             for k in range(max(1, veces)):
                 pool = [c for c in camps if c.id not in usados]
@@ -296,6 +301,9 @@ def optimizar_formaciones(cuenta, conf, log=print):
                     break
                 usados.update(c.id for c in eq)
                 nombre = modo["nombre"] + (" — equipo %d" % (k + 1) if veces > 1 else "")
+                if modo["tipo"] == "GRANJA":
+                    nombre = modo["nombre"] + " — opción %d (+ %d huecos para subir de nivel)" % (
+                        k + 1, max(0, 5 - modo["tamano"]))
                 resultados.append(_resultado(modo, nombre, eq, ev))
     return resultados
 

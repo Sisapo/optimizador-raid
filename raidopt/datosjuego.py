@@ -103,7 +103,9 @@ class DatosJuego:
             return None
         res = max(e["RES"] for e in en)
         suf = any("Suffering" in e["nombre"] or "Sufrimiento" in e["nombre"] for e in en)
+        jefes = [e for e in en if e["jefe"]]
         return {"fase": fase_id, "etiqueta": etiqueta, "enemigos": en, "res_max": res,
+                "vel_jefe": max((e["VEL"] for e in jefes), default=0),
                 "equipo": int(self.fases.get(fase_id, {}).get("UserHeroesCount") or 0),
                 "prec_max": max(e["PREC"] for e in en), "vel_max": max(e["VEL"] for e in en),
                 "sufrimiento": suf, "prec_necesaria": res + MARGEN_PREC + (SUFRIMIENTO if suf else 0)}
@@ -168,11 +170,39 @@ class DatosJuego:
         return max(mejores, key=lambda x: x["prec_necesaria"]) if mejores else None
 
     # ------------------------------------------------------------------ modos
-    def minimos(self, jugadas=None):
+    REGIONES_CODIGO = (("SAND_DEVIL", "artifactascend"), ("SHOGUN", "accessoryascend"), ("FK", "fire golem"),
+                       ("CABALLERO_FUEGO", "fire golem"), ("GOLEM_HIELO", "ice golem"), ("GOLEM", "ice golem"),
+                       ("DRAGON", "dragon"), ("ARANA", "spider"), ("MINOTAURO", "minotaur"))
+
+    def fase_de_codigo(self, codigo):
+        """Fase de dungeon indicada en el código de modo: «FK_DIFICIL_10», «GRANJA_DRAGON_20», «SAND_DEVIL_25»…"""
+        import re
+        cod = codigo.upper()
+        m = re.search(r"_(\d+)$", cod)
+        if not m:
+            return None
+        n = int(m.group(1))
+        dif = "2" if "DIFICIL" in cod else "9"
+        for clave, region in self.REGIONES_CODIGO:
+            if clave in cod:
+                regs = self._ids("Dungeon", lambda x, r=region: r in x.lower().replace("doubleascend", ""), dif)
+                for _, _, _, ids in regs:
+                    if 1 <= n <= len(ids):
+                        return ids[n - 1]
+        return None
+
+    def minimos(self, jugadas=None, codigos=()):
         """Devuelve {codigo_modo: resumen} con la fase de referencia de cada modo.
-        jugadas: {codigo: [fases jugadas, la más reciente primero]} (de las batallas grabadas)."""
+        jugadas: {codigo: [fases jugadas, la más reciente primero]} (de las batallas grabadas).
+        codigos: modos de tu configuración; los que indican fase en el código se calculan con esa fase."""
         jugadas = jugadas or {}
         out = {}
+        for cod in codigos:
+            fid = self.fase_de_codigo(cod)
+            if fid:
+                r = self.resumen_fase(fid, self.info_fase(fid)["nombre"])
+                if r:
+                    out[cod] = r
         # Cursed City: jefe principal (Amius) por dificultad
         for cod, dif in (("AMIUS_NORMAL", "1"), ("AMIUS_DIFICIL", "2")):
             regs = self._ids("CursedCity", lambda n: "mainboss" in n.lower(), dif)
@@ -222,6 +252,10 @@ class DatosJuego:
             regs = self._ids("Fractions", None, dif)
             if regs:
                 out[cod] = self._peor([r[3][-1] for r in regs], "Fase 21 %s (facción más exigente)" % NOMBRE_DIF[dif])
+        for cod in codigos:   # los modos con fase en el código mandan sobre los genéricos
+            fid = self.fase_de_codigo(cod)
+            if fid:
+                out[cod] = self.resumen_fase(fid, self.info_fase(fid)["nombre"])
         return {k: v for k, v in out.items() if v}
 
     def faccion_wars_detalle(self):

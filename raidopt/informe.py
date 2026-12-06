@@ -391,6 +391,106 @@ def generar_excel(ruta, cuenta, conf, formaciones, equipamiento, extras=None):
         r += 1
     ws.freeze_panes = "C2"
 
+    # ---------------- Rendimiento real de tus equipos (batallas grabadas o anotadas)
+    bats = [b for b in (cuenta.raw.get("_batallas_rsl") or []) if b.get("equipo")]
+    if bats:
+        nombres = {h["id"]: h.get("name") for h in cuenta.raw.get("heroes", [])}
+        grupos = {}
+        for b in bats:
+            clave = (b.get("fase_nombre") or str(b.get("StageId")), tuple(sorted(h["id"] for h in b["equipo"])))
+            grupos.setdefault(clave, []).append(b)
+        ws = wb.create_sheet("Rendimiento_Real")
+        _cab(ws, 1, ["Fase", "Equipo", "Batallas", "Victorias", "% victorias", "Turnos medios", "Mejor daño",
+                     "Daño medio", "Última"], [52, 80, 9, 9, 10, 10, 16, 16, 19])
+        r = 2
+        for (fase, ids), lista in sorted(grupos.items(), key=lambda x: (x[0][0], -len(x[1]))):
+            gan = sum(1 for b in lista if str(b.get("Result") or "").lower() in ("win", "victory", "1"))
+            turnos = [b.get("TeamTurns") for b in lista if b.get("TeamTurns")]
+            danios = [b.get("TotalDamage") or 0 for b in lista]
+            vals = [fase, ", ".join(nombres.get(i, str(i)) for i in ids), len(lista), gan, None,
+                    round(sum(turnos) / len(turnos), 1) if turnos else None, max(danios), sum(danios) / len(danios),
+                    max(str(b.get("StartedAt") or "") for b in lista).replace("T", " ")[:19]]
+            for col, v in enumerate(vals, 1):
+                _celda(ws, r, col, v, "#,##0" if col in (7, 8) else None)
+            _celda(ws, r, 5, "=IF(C%d=0,\"\",D%d/C%d)" % (r, r, r), "0%")
+            r += 1
+        ws.cell(row=r + 1, column=1, value="Resultados REALES de tus batallas (grabadas por RSL Helper o anotadas en "
+                "Batallas_Manuales). Mandan sobre la puntuación teórica: si un equipo gana aquí, es tu equipo para esa "
+                "fase. En Clan Boss, Hydra o Quimera «finished» cuenta como batalla terminada, no como victoria.").font = \
+            Font(name=F, italic=True, color="666666")
+        ws.freeze_panes = "C2"
+        ws.auto_filter.ref = "A1:I%d" % max(2, r - 1)
+
+    # ---------------- Requisitos clave: quién de tu cuenta aporta cada efecto imprescindible y si llega a VEL/PREC
+    ws = wb.create_sheet("Requisitos_Clave")
+    _cab(ws, 1, ["Modo", "Efecto imprescindible", "Campeón", "Nivel", "VEL (con zona)", "VEL necesaria", "Llega VEL",
+                 "PREC (con zona)", "PREC necesaria", "Llega PREC", "Habilidad"], [34, 34, 24, 7, 10, 10, 9, 10, 10, 9, 30])
+    r = 2
+    for m in conf.modos:
+        if not m["activo"] or m["tipo"] in ("FACCION", "MAZO"):
+            continue
+        for tags, _ in conf.requisitos_de(m["codigo"]):
+            cands = []
+            for c in cuenta.campeones:
+                t = next((x for x in tags if x in c.etiquetas), None)
+                if not t:
+                    continue
+                st = conf.stats_en_zona(c, m["codigo"])
+                ok_v = not m["vel"] or st["VEL"] >= m["vel"]
+                ok_p = not (m["prec"] and c.necesita_prec and c.etiquetas[t].get("resistible")) or st["PREC"] >= m["prec"]
+                cands.append((ok_v and ok_p, ok_v + ok_p, st["VEL"], c, st, t))
+            cands.sort(key=lambda x: (-x[1], -x[2]))
+            for _, _, _, c, st, t in cands[:6]:
+                resist = c.etiquetas[t].get("resistible")
+                vals = [m["nombre"], " o ".join(tags), c.nombre, c.nivel, round(st["VEL"]), m["vel"] or "—", None,
+                        round(st["PREC"]), m["prec"] if resist else "—", None, c.etiquetas[t].get("hab")]
+                for col, v in enumerate(vals, 1):
+                    _celda(ws, r, col, v)
+                _celda(ws, r, 7, '=IF(F%d="—","—",IF(E%d>=F%d,"SÍ","NO"))' % (r, r, r))
+                _celda(ws, r, 10, '=IF(I%d="—","—",IF(H%d>=I%d,"SÍ","NO"))' % (r, r, r))
+                r += 1
+            if not cands:
+                for col, v in enumerate([m["nombre"], " o ".join(tags), "NADIE EN TU CUENTA"], 1):
+                    _celda(ws, r, col, v, fill=ROJO if col == 3 else None)
+                r += 1
+    for col in ("G", "J"):
+        ws.conditional_formatting.add("%s2:%s%d" % (col, col, max(2, r)), CellIsRule(operator="equal", formula=['"SÍ"'], fill=VERDE))
+        ws.conditional_formatting.add("%s2:%s%d" % (col, col, max(2, r)), CellIsRule(operator="equal", formula=['"NO"'], fill=ROJO))
+    ws.cell(row=r + 1, column=1, value="Para cada efecto imprescindible de cada modo, los campeones de tu cuenta que lo "
+            "tienen, primero los que ya llegan a la velocidad (la del jefe en Difícil, para actuar antes que él) y a la "
+            "precisión de la fase. Stats con su equipo ACTUAL más el bono de zona.").font = Font(name=F, italic=True, color="666666")
+    ws.freeze_panes = "C2"
+    ws.auto_filter.ref = "A1:K%d" % max(2, r - 1)
+
+    # ---------------- Cambios de equipo entre modos (cada modo tiene su reparto ideal)
+    por_camp = {}
+    for e in equipamiento:
+        por_camp.setdefault(e["campeon"].id, []).append(e)
+    multi = {k: v for k, v in por_camp.items() if len({x["modo"]["codigo"] for x in v}) > 1}
+    if multi:
+        ws = wb.create_sheet("Cambios_Entre_Modos")
+        _cab(ws, 1, ["Campeón", "Modo de referencia", "Otro modo", "Ranuras que cambian", "Piezas distintas",
+                     "VEL ref.", "VEL otro", "PREC ref.", "PREC otro"], [24, 34, 34, 50, 10, 9, 9, 9, 9])
+        r = 2
+        for lista in sorted(multi.values(), key=lambda l: l[0]["campeon"].nombre):
+            base = lista[0]
+            ids_b = {mv["artefacto"]["id"]: mv["ranura"] for mv in base["movimientos"]}
+            for otro in lista[1:]:
+                ids_o = {mv["artefacto"]["id"]: mv["ranura"] for mv in otro["movimientos"]}
+                ranuras = sorted({RANURA_ES.get(ids_o[i], ids_o[i]) for i in ids_o if i not in ids_b})
+                vals = [base["campeon"].nombre, base["modo"]["nombre"], otro["modo"]["nombre"],
+                        ", ".join(ranuras) or "Mismo equipo", len(ranuras), round(base["despues"]["VEL"]),
+                        round(otro["despues"]["VEL"]), round(base["despues"]["PREC"]), round(otro["despues"]["PREC"])]
+                for col, v in enumerate(vals, 1):
+                    _celda(ws, r, col, v, fill=VERDE if col == 4 and not ranuras else None)
+                r += 1
+        ws.cell(row=r + 1, column=1, value="Cada modo tiene su reparto ideal de artefactos. Si un campeón juega en "
+                "varios modos, aquí ves qué ranuras cambiar al pasar de uno a otro (los artefactos concretos están en "
+                "la hoja Equipamiento, filtrando por modo). Si el juego te deja guardar equipos predefinidos por "
+                "campeón, guárdalos así.").font = Font(name=F, italic=True, color="666666")
+        ws.freeze_panes = "B2"
+        ws.auto_filter.ref = "A1:I%d" % max(2, r - 1)
+
     # ---------------- Sets obligatorios (Ajustes_Campeon): comparación completa antes / después
     forzados = [e for e in equipamiento if e.get("set_obligatorio") or e.get("aviso_set")]
     if forzados:

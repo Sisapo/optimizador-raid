@@ -83,6 +83,9 @@ ETIQUETAS_PERJUICIO = {"BAJA_DEF", "DEBILITAR", "BAJA_ATQ", "BAJA_VEL", "BAJA_PR
 OBJETIVO_TODOS = {"AllEnemies", "AllAllies", "OwnerAllies", "AllHeroes"}
 
 DESCRIPCION_ETIQUETA = {
+    "CONGELAR": "Congelar (controla al Caballero de Fuego en Difícil)",
+    "MULTIGOLPE": "Habilidad de 3 o más golpes (rompe escudos por golpes)",
+    "ROBO_VIDA": "Robo de vida por equipo (set Lifesteal)",
     "BAJA_DEF": "Reducción de defensa", "DEBILITAR": "Debilitar (más daño recibido)", "BAJA_ATQ": "Reducción de ataque",
     "BAJA_VEL": "Reducción de velocidad", "BAJA_PREC": "Reducción de precisión", "BAJA_RES": "Reducción de resistencia",
     "BAJA_CRIT": "Reducción de crítico", "VENENO": "Veneno", "SENSIB_VENENO": "Sensibilidad al veneno",
@@ -334,6 +337,14 @@ class Campeon:
         self.stats, self.sets_actuales = stats_con_artefactos(self.base, arts, self.cuenta, self.afinidad,
                                                                      faccion=self.faccion, rareza=self.rareza)
         self._analizar_habilidades()
+        piezas = {}
+        for a in arts:
+            if a.get("kind") not in ACCESORIOS and a.get("setKind"):
+                piezas[str(a["setKind"])] = piezas.get(str(a["setKind"]), 0) + 1
+        for k, n in piezas.items():
+            info = self.cuenta.info_set(k) or {}
+            if n >= 4 and "lifesteal" in texto(info.get("name")).lower().replace(" ", ""):
+                self._etiquetar("ROBO_VIDA", False, 0, "Set Lifesteal", False)
 
     def _habilidades(self):
         hs = []
@@ -361,7 +372,7 @@ class Campeon:
                     bono_danio += pct(up.get("value", 0)) / 100.0
                 elif i < nivel - 1 and str(up.get("type")) in ("CooldownReduction", "3"):
                     cd = max(0, cd - int(round(up.get("value", 1) or 1)))  # libros que reducen el enfriamiento
-            danio_hab, aoe_hab = 0.0, False
+            danio_hab, aoe_hab, golpes = 0.0, False, 0
             for ef in st.get("effects") or []:
                 kind = nombre_enum(ef.get("kindId"), EFFECTKINDID)
                 tp = ef.get("targetParams") or {}
@@ -374,6 +385,7 @@ class Campeon:
                             self.escala[v] += 1
                     var = {"ATK": self.stats["ATQ"], "DEF": self.stats["DEF"], "HP": self.stats["HP"],
                            "SPD": self.stats["VEL"], "ACC": self.stats["PREC"], "RES": self.stats["RES"]}
+                    golpes += max(1, int(ef.get("count") or 1))
                     val = evaluar_multiplicador(mult, var) * max(1, int(ef.get("count") or 1))
                     danio_hab += val
                     aoe_hab = aoe_hab or a_todos
@@ -391,6 +403,8 @@ class Campeon:
                         if resistible:
                             self.necesita_prec = True
                         self._etiquetar(et, a_todos, cd, nombre_h, resistible)
+                        if est == "Freeze":
+                            self._etiquetar("CONGELAR", a_todos, cd, nombre_h, resistible)
                     if kind == "ApplyOrProlongDebuff":
                         self._etiquetar("EXTIENDE_DEBUFFS", a_todos, cd, nombre_h, False)
                     continue
@@ -400,6 +414,8 @@ class Campeon:
                                                                       "StealBuff", "IncreaseCooldown"))
                     if kind in ("ReduceStamina", "RemoveBuff", "StealBuff", "IncreaseCooldown"):
                         self.necesita_prec = True
+            if golpes >= 3:
+                self._etiquetar("MULTIGOLPE", aoe_hab, cd, nombre_h, False)
             if danio_hab > 0:
                 self.danio_habs.append((nombre_h, cd, danio_hab * (1 + bono_danio), aoe_hab))
                 if aoe_hab:
