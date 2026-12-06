@@ -73,7 +73,9 @@ La app vuelve a proponer la revisión si tienes legendarios o épicos nuevos (po
 
 **Calcula la precisión necesaria de cada fase** con los datos del juego: RES máxima de los enemigos + 25, y +50 si está la Cabeza del Sufrimiento. En Hydra toma la rotación de cabezas más exigente de cada dificultad; coincide con los valores publicados por HellHades (215 / 265 / 330 / 410). La hoja **Fases_Calculadas** muestra cada enemigo y los márgenes son editables.
 
-**Optimiza el equipamiento**: elige la combinación de artefactos que cumple los mínimos del modo y maximiza el daño (atacantes) o la velocidad y el aguante (soportes). Solo propone cambios que compensan: a un atacante nunca le propone perder daño, salvo para alcanzar un mínimo que hoy no cumple y como mucho un 10 %.
+**Optimiza el equipamiento**: elige la combinación de artefactos que cumple los mínimos del modo y maximiza el daño (atacantes) o la velocidad y el aguante (soportes). Solo propone cambios que compensan: a un atacante nunca le propone perder daño, salvo para alcanzar un mínimo que hoy no cumple y como mucho un 10 %. Nunca quita piezas a un compañero del mismo equipo, y a los soportes de tus equipos no les baja la velocidad (para no romper la sincronización).
+
+**Tamaño de equipo y PREC de cada modo** salen de los datos del juego: Hydra 6, Clan Boss 5, Quimera 5, Cursed City 5.
 
 **Hojas del informe Excel**
 
@@ -85,6 +87,7 @@ La app vuelve a proponer la revisión si tienes legendarios o épicos nuevos (po
 | Fases_Calculadas | Enemigos de cada fase con su RES, PREC y VEL, y la precisión necesaria |
 | Campeones | Stats y efectos de todos tus campeones |
 | Formaciones / Equipamiento / Stats_Objetivo | Equipos propuestos, artefactos que mover y stats antes y después |
+| Sets_Obligatorios | Para cada campeón con set obligatorio: todas sus stats con su equipo actual y con el set, y de quién salen las piezas |
 | Mejoras_Tus_Equipos | Sustituciones para tus equipos de `Equipos_Fijos` |
 | Calibracion | Stats que guarda RSL Helper frente a las calculadas y el ajuste aplicado; en rojo, campeones con dato desactualizado en RSL Helper |
 | Historial_Danio | Cada batalla grabada por RSL Helper: fase, resultado, daño, turnos, equipo usado y variación |
@@ -127,7 +130,8 @@ Todo se ajusta en `cuentas/<tu_cuenta>/configuracion.xlsx` (texto azul = editabl
 | GranSalon / GranSalon_Niveles | Bonos por afinidad. Solo se usan si pones `rslhelper_calibrar = NO` |
 | Guardianes | «Quitar en modos» para los guardianes que retiras antes de un modo (el resto ya lo incluye RSL Helper) |
 | Reliquias | Campeón, reliquia y nivel, y el daño a jefes de las piedras. Una fila por modo si mueves piedras |
-| Ajustes_Campeon / Equipos_Fijos | Reglas por campeón (ej. no subir HP) y tus equipos actuales |
+| Ajustes_Campeon | Reglas por campeón: papel, stats que no subir o priorizar y **set obligatorio** (ej. Protection de 9 piezas): la app monta el mejor equipo solo con ese set y lo compara con el actual en la hoja Sets_Obligatorios |
+| Equipos_Fijos / Batallas_Manuales | Equipos fijos por modo y batallas que RSL Helper no grabó |
 | Reglas_Artefactos / Reglas_Limpieza / Mercy | Criterios de revisión de inventario, limpieza y mercy |
 | GrimForest / Ajustes | Efectos por jefe del Grim Forest y parámetros generales (carpetas y puerto de RSL Helper, `comprobar_actualizaciones`…) |
 

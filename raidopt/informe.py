@@ -55,7 +55,8 @@ def desc_artefacto(a, cuenta):
     info = cuenta.info_set(a.get("setKind"))
     nombre_set = texto(info.get("name")) if info else (a.get("setKind") or "")
     if a.get("kind") in ("Ring", "Cloak", "Banner"):
-        nombre_set = "Accesorio" + (" (%s)" % a.get("requiredFraction") if a.get("requiredFraction") else "")
+        nombre_set = ((nombre_set + " · ") if info else "") + "Accesorio" + (
+            " (%s)" % a.get("requiredFraction") if a.get("requiredFraction") else "")
     subs = ", ".join(desc_bono(b) for b in (a.get("secondaryBonuses") or []))
     rango = str(a.get("rank") or "").replace("Stars", "").replace("Six", "6").replace("Five", "5") \
         .replace("Four", "4").replace("Three", "3").replace("Two", "2").replace("One", "1")
@@ -389,6 +390,35 @@ def generar_excel(ruta, cuenta, conf, formaciones, equipamiento, extras=None):
             r += 1
         r += 1
     ws.freeze_panes = "C2"
+
+    # ---------------- Sets obligatorios (Ajustes_Campeon): comparación completa antes / después
+    forzados = [e for e in equipamiento if e.get("set_obligatorio") or e.get("aviso_set")]
+    if forzados:
+        ws = wb.create_sheet("Sets_Obligatorios")
+        st_l = ("HP", "ATQ", "DEF", "VEL", "RES", "PREC", "PCRIT", "DCRIT")
+        _cab(ws, 1, ["Código modo", "Campeón", "Set", "Stat", "Actual", "Con el set", "Diferencia", "Nota"],
+             [16, 24, 14, 8, 11, 11, 11, 70])
+        r = 2
+        for e in forzados:
+            n_set = sum(1 for mv in e["movimientos"] if desc_artefacto(mv["artefacto"], cuenta)[0].startswith(e["set_obligatorio"]))
+            nota = ("%d piezas de %s; %d hay que quitárselas a otros campeones (ver Equipamiento)" % (
+                n_set, e["set_obligatorio"], sum(1 for mv in e["movimientos"] if mv["origen"].startswith("quitar")))
+                if e["cambia"] else "Ya lleva el set o no hay mejora posible") + (
+                ". " + e["aviso_set"] if e.get("aviso_set") else "")
+            for i, st in enumerate(st_l):
+                vals = [e["modo"]["codigo"], e["campeon"].nombre, e["set_obligatorio"] or "—", st,
+                        round(e["antes"][st]), round(e["despues"][st])]
+                for col, v in enumerate(vals, 1):
+                    _celda(ws, r, col, v, "#,##0" if col >= 5 else None)
+                _celda(ws, r, 7, "=F%d-E%d" % (r, r), "#,##0;[Red]-#,##0")
+                if i == 0:
+                    _celda(ws, r, 8, nota)
+                r += 1
+            r += 1
+        ws.cell(row=r, column=1, value="Las bonificaciones especiales del set (p. ej. Protection: buff Protegido y +5 % "
+                "de daño por buff a los aliados) no entran en estas stats: valóralas aparte.").font = \
+            Font(name=F, italic=True, color="666666")
+        ws.freeze_panes = "C2"
 
     # ---------------- Stats objetivo (antes / después, contra Referencias)
     ws = wb.create_sheet("Stats_Objetivo")

@@ -5,7 +5,7 @@ combinación de artefactos que cumple las stats mínimas del modo y maximiza su
 objetivo (daño si es atacante, velocidad y aguante si es soporte). Los
 artefactos asignados a un campeón dejan de estar disponibles para los demás.
 """
-from .modelo import RANURAS, ACCESORIOS, STAT_RAID, pct, stats_con_artefactos, STATS
+from .modelo import RANURAS, ACCESORIOS, STAT_RAID, RANURA_ES, pct, stats_con_artefactos, STATS
 
 
 def vector_artefacto(a, base):
@@ -100,10 +100,16 @@ def optimizar_equipamiento(cuenta, conf, formaciones, log=print):
 
     # Orden de prioridad: según orden de modos, atacantes primero dentro de cada equipo
     orden, vistos = [], set()
+    companeros = {}   # id -> ids de su mismo equipo (no se les quita equipo: lo necesitan en ese combate)
+    de_tu_equipo = set()
     forms = [f for f in formaciones if f.get("fijo")] + [f for f in formaciones
                                                          if not f.get("fijo") and not f.get("alternativa")]
     for f in forms:
         eq = sorted(f["equipo"], key=lambda c: -c.indice_danio)
+        for c in eq:
+            companeros.setdefault(c.id, set()).update(x.id for x in eq if x.id != c.id)
+            if f.get("fijo"):
+                de_tu_equipo.add(c.id)
         for i, c in enumerate(eq):
             if c.id not in vistos:
                 vistos.add(c.id)
@@ -122,6 +128,9 @@ def optimizar_equipamiento(cuenta, conf, formaciones, log=print):
             continue
         obj = Objetivo(c, modo, atac, conf.especial(c.nombre, modo["codigo"]))
         zona = conf.bono_zona(modo["codigo"])
+        if c.id in de_tu_equipo and not obj.atacante:
+            # soporte de un equipo tuyo: no bajar su velocidad (el equipo suele ir sincronizado por velocidad)
+            obj.min["VEL"] = max(obj.min.get("VEL", 0), c.stats["VEL"] + zona.get("VEL", 0) - 3)
         for s_ in list(obj.min):
             if s_ in zona:
                 obj.min[s_] = obj.min[s_] - zona[s_]   # lo que falta lo pone el Gran Salón de esa zona
@@ -131,7 +140,7 @@ def optimizar_equipamiento(cuenta, conf, formaciones, log=print):
                 continue
             portador = a.get("_portador")
             if portador and portador != c.id:
-                if not usar_otros:
+                if not usar_otros or portador in companeros.get(c.id, ()):
                     continue
             r = a.get("kind")
             if r not in por_ranura:
@@ -139,6 +148,27 @@ def optimizar_equipamiento(cuenta, conf, formaciones, log=print):
             if r in ACCESORIOS and a.get("requiredFraction") not in (None, "", "Unknown", c.faccion):
                 continue
             por_ranura[r].append(a)
+        # Set obligatorio (hoja Ajustes_Campeon): solo piezas de ese set en todas las ranuras que lo permitan
+        set_oblig, aviso_set = None, ""
+        nombre_set = (obj.especial or {}).get("set") or ""
+        if nombre_set:
+            from .modelo import texto
+            from .config import normalizar
+            set_oblig = next((k for k, v in cuenta.sets.items()
+                              if normalizar(texto(v.get("name"))) == normalizar(nombre_set)), None)
+            if set_oblig is None:
+                aviso_set = "Set «%s» no reconocido" % nombre_set
+            else:
+                variable = bool(cuenta.info_set(set_oblig).get("variable"))
+                for r in por_ranura:
+                    if r in ACCESORIOS and not variable:
+                        continue
+                    del_set = [a for a in por_ranura[r] if str(a.get("setKind")) == str(set_oblig)]
+                    if del_set:
+                        por_ranura[r] = del_set
+                    else:
+                        aviso_set = (aviso_set + "; " if aviso_set else "") + "sin pieza de %s para %s" % (
+                            nombre_set, RANURA_ES.get(r, r))
         candidatos = {}
         for r, lista in por_ranura.items():
             punt = sorted(((obj.puntuar_vector(vector_artefacto(a, c.base)), a) for a in lista),
@@ -179,7 +209,10 @@ def optimizar_equipamiento(cuenta, conf, formaciones, log=print):
                 mejor, mejor_v, mejor_stats = elegidos, v, st
         actual_v = obj.valor(c.stats)
         rechazar = mejor is None or mejor_v <= actual_v * (1 + mejora_min / 100.0) + 0.5
-        if not rechazar and obj.atacante:
+        if set_oblig is not None and mejor is not None:
+            ya = sum(1 for i in c.ids_artefactos if str((cuenta.artefactos.get(i) or {}).get("setKind")) == str(set_oblig))
+            rechazar = ya >= sum(1 for a in mejor if str(a.get("setKind")) == str(set_oblig))  # ya lo lleva
+        if not rechazar and obj.atacante and set_oblig is None:
             # Un atacante no pierde más de un 10 % de daño, y solo si así cumple un mínimo que hoy no cumple
             d0, d1 = c.indice_danio or 0, c.indice_danio_con(mejor_stats)
             arregla = any(c.stats[s_] < m <= mejor_stats[s_] for s_, m in obj.min.items())
@@ -203,9 +236,10 @@ def optimizar_equipamiento(cuenta, conf, formaciones, log=print):
                 origen = "quitar a " + nombre_de.get(p, "otro campeón") + (
                     " (se le reequipa después)" if p in prioritarios else "")
             movimientos.append({"ranura": a.get("kind"), "artefacto": a, "origen": origen})
-        resultados.append({"campeon": c, "modo": modo, "atacante": atac, "cambia": cambia,
+        resultados.append({"campeon": c, "modo": modo, "atacante": obj.atacante, "cambia": cambia,
                            "antes": dict(c.stats), "despues": mejor_stats, "minimos": obj.min,
-                           "movimientos": movimientos,
+                           "movimientos": movimientos, "set_obligatorio": nombre_set if set_oblig else "",
+                           "aviso_set": aviso_set,
                            "danio_antes": c.indice_danio, "danio_despues": c.indice_danio_con(mejor_stats)})
     log("  · %d campeones revisados, %d con mejoras de equipo" % (len(resultados), sum(r["cambia"] for r in resultados)))
     return resultados

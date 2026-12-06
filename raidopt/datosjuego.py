@@ -104,6 +104,7 @@ class DatosJuego:
         res = max(e["RES"] for e in en)
         suf = any("Suffering" in e["nombre"] or "Sufrimiento" in e["nombre"] for e in en)
         return {"fase": fase_id, "etiqueta": etiqueta, "enemigos": en, "res_max": res,
+                "equipo": int(self.fases.get(fase_id, {}).get("UserHeroesCount") or 0),
                 "prec_max": max(e["PREC"] for e in en), "vel_max": max(e["VEL"] for e in en),
                 "sufrimiento": suf, "prec_necesaria": res + MARGEN_PREC + (SUFRIMIENTO if suf else 0)}
 

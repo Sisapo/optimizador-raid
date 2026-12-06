@@ -208,6 +208,8 @@ def analizar(interactivo):
                 c = fases_calc.get(m["codigo"])
                 if c:
                     m["prec"] = c["prec_necesaria"]
+                    if c.get("equipo") and m["tipo"] == "EQUIPO":
+                        m["tamano"] = c["equipo"]   # nº de campeones que admite la fase (dato del juego)
                     m["fuente"] = "Datos del juego (RSL Helper): %s, fase %s. RES máx. %d + 25%s" % (
                         c["etiqueta"], c["fase"], c["res_max"], " + 50 (Cabeza del Sufrimiento)" if c["sufrimiento"] else "")
         print("  Datos del juego: mínimos calculados para %d modos; %d reliquias con stats del catálogo" % (

@@ -32,7 +32,7 @@ MODOS = [
     ("HYDRA_BRUTAL", "Hydra Brutal", "EQUIPO", 6, "SI", 330, 0, 0, 1.0, 1.0, 1.0, "HYDRA", FUENTE_HH_HYDRA),
     ("HYDRA_PESADILLA", "Hydra Pesadilla", "EQUIPO", 6, "SI", 410, 0, 0, 1.0, 1.2, 1.0, "HYDRA", FUENTE_HH_HYDRA),
     ("QUIMERA", "Quimera", "EQUIPO", 5, "SI", 300, 0, 0, 1.0, 1.1, 1.0, "QUIMERA",
-     ORIENTATIVO + ". Tamaño de equipo y PREC por confirmar en el juego"),
+     "PREC y tamaño de equipo (5) calculados con los datos del juego; fase de dificultad máxima"),
     ("FW_NORMAL", "Guerras de Facción (Normal)", "FACCION", 5, "SI", 250, 0, 0, 0.8, 1.2, 1.0, "FASES", FUENTE_HH_FW),
     ("FW_DIFICIL", "Guerras de Facción (Difícil)", "FACCION", 5, "SI", 300, 0, 0, 0.8, 1.4, 1.0, "FASES", ORIENTATIVO),
     ("DRAGON", "Guarida del Dragón 25", "EQUIPO", 5, "SI", 250, 0, 0, 1.0, 1.0, 1.0, "DRAGON", ORIENTATIVO),
@@ -214,7 +214,10 @@ GUARDIANES = [
 
 CAMPEONES_ESPECIALES = [
     ("Titus", "ATACANTE", "HP", "", "*",
-     "Indicado por el usuario: pega más con poca vida (escudo). Quitar Guardianes de facción antes de Hydra"),
+     "Indicado por el usuario: pega más con poca vida (escudo). Quitar Guardianes de facción antes de Hydra", ""),
+    ("Vault Keeper Wixwell", "SOPORTE", "", "VEL;PREC", "*",
+     "Propuesta de compañeros: Protection de 9 piezas (+5 % de daño por buff a los aliados) en vez de Reflex",
+     "Protection"),
 ]
 EQUIPOS_FIJOS = []
 
@@ -329,7 +332,7 @@ def crear_configuracion(ruta, ejemplo=False):
         GUARDIANES = [("EJEMPLO BannerLords", "Legendary", 10, 10, 10, 0, 30, 30, "HYDRA_*:HP", "Solo ranuras activas")]
         RELIQUIAS = [("EJEMPLO Galleus Bloodcrest", "*", "Gilded Dragonstone", 9, None, None, None, None, None, None,
                       None, None, None, "Con nombre y nivel basta: las stats salen del catálogo del juego")]
-        CAMPEONES_ESPECIALES = [("EJEMPLO Titus", "ATACANTE", "HP", "", "*", "Pega más con poca vida")]
+        CAMPEONES_ESPECIALES = [("EJEMPLO Titus", "ATACANTE", "HP", "", "*", "Pega más con poca vida", "")]
         EQUIPOS_FIJOS = [("EJEMPLO HYDRA_PESADILLA", "Campeón 1", "Campeón 2", "Campeón 3", "Campeón 4",
                           "Campeón 5", "Campeón 6", "Tu equipo actual en ese modo")]
         BATALLAS_MANUALES = [("EJEMPLO 2026-12-06", "HYDRA_PESADILLA", 4430000000, "Androc", "Wixwell", "Titus",
@@ -478,11 +481,12 @@ def _crear(ruta):
 
     ws = wb.create_sheet("Ajustes_Campeon")
     _cabecera(ws, ["Campeón (nombre del juego)", "Papel (AUTO/ATACANTE/SOPORTE)", "No subir (stats sep. ';')",
-                   "Priorizar (stats sep. ';')", "Modos (código o *)", "Nota"], [26, 16, 18, 18, 18, 80])
+                   "Priorizar (stats sep. ';')", "Modos (código o *)", "Nota",
+                   "Set obligatorio (nombre en inglés, ej. Protection)"], [26, 16, 18, 18, 18, 80, 22])
     for r, x in enumerate(CAMPEONES_ESPECIALES, 2):
         _fila(ws, r, x)
     ws.cell(row=len(CAMPEONES_ESPECIALES) + 3, column=1,
-            value="Stats válidas: HP, ATQ, DEF, VEL, RES, PREC, PCRIT, DCRIT").font = Font(name=F, italic=True)
+            value="Stats válidas: HP, ATQ, DEF, VEL, RES, PREC, PCRIT, DCRIT. Set obligatorio: la app monta el mejor equipo SOLO con ese set (en sets variables, también accesorios) y lo compara con el actual").font = Font(name=F, italic=True)
 
     ws = wb.create_sheet("Equipos_Fijos")
     _cabecera(ws, ["Código modo", "Campeón 1", "Campeón 2", "Campeón 3", "Campeón 4", "Campeón 5", "Campeón 6",
@@ -673,9 +677,10 @@ class Config:
         if "Ajustes_Campeon" in wb.sheetnames:
             for r in filas("Ajustes_Campeon"):
                 lista = lambda x: [t.strip().upper() for t in str(x or "").replace(",", ";").split(";") if t.strip()]
+                r = list(r) + [None] * 7
                 self.especiales.setdefault(normalizar(r[0]), []).append({
                     "papel": str(r[1] or "AUTO").upper(), "no_subir": lista(r[2]), "priorizar": lista(r[3]),
-                    "modos": lista(r[4]) or ["*"]})
+                    "modos": lista(r[4]) or ["*"], "set": str(r[6] or "").strip()})
         self.fijos = {}
         if "Equipos_Fijos" in wb.sheetnames:
             for r in filas("Equipos_Fijos"):
