@@ -17,7 +17,7 @@ Q = 2 ** 32
 MARGEN_PREC = 25
 SUFRIMIENTO = 50
 STAT_ID = {1: "HP", 2: "ATQ", 3: "DEF", 4: "VEL", 5: "RES", 6: "PREC", 7: "PCRIT", 8: "DCRIT"}
-NOMBRE_DIF = {"9": "Normal", "2": "Difícil"}
+NOMBRE_DIF = {"9": "Normal", "1": "Normal", "2": "Difícil"}
 
 
 def buscar_rslsim(carpeta=None):
@@ -149,6 +149,10 @@ class DatosJuego:
                     codigo = cod
         elif area == "Fractions":
             codigo = {"9": "FW_NORMAL", "2": "FW_DIFICIL"}.get(dif)
+        elif area == "CursedCity" and "mainboss" in reg:
+            codigo = {"1": "AMIUS_NORMAL", "2": "AMIUS_DIFICIL"}.get(dif)
+        elif area == "DoomTower":
+            codigo = "DOOM_TOWER"
         fase = self.fases.get(int(fase_id), {})
         jefe = next((e["nombre"] for e in self.enemigos(int(fase_id)) if e["jefe"]), None) if fase else None
         nombre = "%s · %s%s · fase %d" % (area, region.replace("Fraction_", ""), (" · " + nd) if nd else "", n)
@@ -163,9 +167,24 @@ class DatosJuego:
         return max(mejores, key=lambda x: x["prec_necesaria"]) if mejores else None
 
     # ------------------------------------------------------------------ modos
-    def minimos(self):
-        """Devuelve {codigo_modo: resumen} con la fase de referencia de cada modo."""
+    def minimos(self, jugadas=None):
+        """Devuelve {codigo_modo: resumen} con la fase de referencia de cada modo.
+        jugadas: {codigo: [fases jugadas, la más reciente primero]} (de las batallas grabadas)."""
+        jugadas = jugadas or {}
         out = {}
+        # Cursed City: jefe principal (Amius) por dificultad
+        for cod, dif in (("AMIUS_NORMAL", "1"), ("AMIUS_DIFICIL", "2")):
+            regs = self._ids("CursedCity", lambda n: "mainboss" in n.lower(), dif)
+            if regs:
+                out[cod] = self._peor([i for r in regs for i in r[3]], "Jefe principal de Cursed City")
+        # Doom Tower: el último piso grabado; si no hay, el piso más exigente de Difícil
+        if jugadas.get("DOOM_TOWER"):
+            out["DOOM_TOWER"] = self.resumen_fase(int(jugadas["DOOM_TOWER"][0]), "Último piso jugado (%s)"
+                                                  % self.info_fase(jugadas["DOOM_TOWER"][0])["nombre"])
+        else:
+            dt = [i for r in self._ids("DoomTower", None, "2") for i in r[3][:120]]
+            if dt:
+                out["DOOM_TOWER"] = self._peor(dt, "Piso más exigente de Difícil")
         # Hydra: las cabezas rotan cada semana y los datos no dicen cuál está activa, así que se toma la rotación
         # más exigente de cada dificultad (como hace HellHades: 215 / 265 / 330 / 410).
         regiones = self._ids("Hydra")

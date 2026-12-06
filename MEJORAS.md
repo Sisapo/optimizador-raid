@@ -38,7 +38,7 @@ python optimizador.py analizar           # genera el informe en informes/
 5. **Reliquias automáticas**: RSL Helper muestra la reliquia de cada campeón pero no la guarda en archivo. Hoy se escriben nombre y nivel en la hoja `Reliquias`; falta calcular solos los efectos de las piedras.
 6. **Margen de RES**: la PREC necesaria está contrastada (RES + 25), pero la RES necesaria para resistir a los enemigos aún no tiene fórmula contrastada.
 7. **Diferencia residual de stats**: en Galleus, ATQ, VEL y PCRIT coinciden con el juego; HP, DEF y RES quedan a un 3-5 % (en parte la reliquia). Comparar más campeones con su ficha.
-8. **Batallas**: usar los eventos de cada turno para el daño por campeón, y añadir modos nuevos (Cursed City, Doom Tower) con pesos propios.
+8. **Batallas**: usar los eventos de cada turno para el daño por campeón. Cursed City y Doom Tower usan perfiles de pesos genéricos (jefe / fases): afinarlos con guías contrastadas.
 9. **Mercy de Primal, Prism y Remnant**: faltan reglas contrastadas en la hoja `Mercy`.
 10. **Comprobar el envío a RSL Helper**: verificar con más versiones de RSL Helper cómo trata `selectArtifacts` en modo venta.
 11. **Interfaz web local** para elegir modo y bloquear o forzar campeones sin editar el Excel.

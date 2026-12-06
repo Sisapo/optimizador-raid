@@ -40,6 +40,12 @@ MODOS = [
     ("CABALLERO_FUEGO", "Castillo del Caballero de Fuego 25", "EQUIPO", 5, "SI", 250, 0, 0, 1.0, 0.9, 1.0, "FASES", ORIENTATIVO),
     ("GOLEM_HIELO", "Pico del Gólem de Hielo 25", "EQUIPO", 5, "SI", 250, 0, 0, 1.0, 1.1, 1.0, "FASES", ORIENTATIVO),
     ("GEMELOS_HIERRO", "Fortaleza de los Gemelos de Hierro", "EQUIPO", 5, "NO", 250, 0, 0, 1.0, 1.0, 1.0, "FASES", ORIENTATIVO),
+    ("AMIUS_NORMAL", "Cursed City · Amius (Normal)", "EQUIPO", 5, "NO", 375, 0, 0, 1.0, 1.0, 1.0, "CB",
+     "PREC calculada con los datos del juego (RES 350 + 25). Perfil de jefe (como Clan Boss) mientras no haya guía"),
+    ("AMIUS_DIFICIL", "Cursed City · Amius (Difícil)", "EQUIPO", 5, "SI", 475, 0, 0, 1.0, 1.1, 1.0, "CB",
+     "PREC calculada con los datos del juego (RES 450 + 25). Perfil de jefe (como Clan Boss) mientras no haya guía"),
+    ("DOOM_TOWER", "Doom Tower (último piso jugado)", "EQUIPO", 5, "SI", 235, 0, 0, 1.0, 1.1, 1.0, "FASES",
+     "PREC del último piso que hayas grabado en RSL Helper; si no hay, el piso más exigente de Difícil"),
     ("GRIM_FOREST", "Grim Forest (mazo modo Normal)", "MAZO", 10, "SI", 250, 0, 0, 0.8, 1.2, 1.2, "GRIM",
      "Ayumilove / Lootbar: modo Normal con 10 campeones por mazo. HellHades: Block Debuffs es el buff más importante"),
 ]
@@ -84,6 +90,8 @@ REQUISITOS = [
     ("CABALLERO_FUEGO", "BAJA_TM|AUMENTA_CD", 15), ("CABALLERO_FUEGO", "CURACION|ESCUDO|REVIVIR", 15),
     ("GOLEM_HIELO", "CURACION|REVIVIR", 25), ("GEMELOS_HIERRO", "CURACION|REVIVIR|ESCUDO", 20),
     ("GRIM_FOREST", "BLOQ_DEBUFFS", 30), ("GRIM_FOREST", "CURACION|REVIVIR", 20),
+    ("AMIUS_*", "BAJA_DEF", 30), ("AMIUS_*", "DEBILITAR", 10), ("AMIUS_*", "CURACION|REVIVIR|ESCUDO|INMORTAL", 20),
+    ("DOOM_TOWER", "CURACION|REVIVIR|ESCUDO", 20), ("DOOM_TOWER", "BAJA_DEF|DEBILITAR", 10),
 ]
 
 MULTIPLICADORES = [
@@ -536,6 +544,16 @@ class Config:
                 "p_util": float(r[10] if r[10] is not None else 1), "perfil": str(r[11] or "FASES"),
                 "fuente": ("Stages Tool HellHades" if hh and any(v > 0 for v in hh.values()) else "") or (r[12] or ""),
             })
+        # Modos añadidos en versiones nuevas de la app: se usan con sus valores por defecto aunque tu
+        # configuración sea anterior (puedes añadir la fila a la hoja Modos para cambiarlos)
+        ya = {m["codigo"] for m in self.modos}
+        self.modos_nuevos = []
+        for m in MODOS:
+            if m[0] not in ya:
+                self.modos_nuevos.append(m[0])
+                self.modos.append({"codigo": m[0], "nombre": m[1], "tipo": m[2], "tamano": m[3], "activo": m[4] == "SI",
+                                   "prec": m[5], "vel": m[6], "res": m[7], "p_danio": m[8], "p_superv": m[9],
+                                   "p_util": m[10], "perfil": m[11], "fuente": m[12]})
         ws = wb["Pesos"]
         cab = [c.value for c in ws[1]]
         self.pesos = {p: {} for p in cab[2:] if p}
@@ -545,6 +563,10 @@ class Config:
                     self.pesos[p][r[0]] = float(r[i] or 0)
         self.requisitos = [(str(r[0]), [x.strip() for x in str(r[1]).split("|") if x.strip()], float(r[2] or 0))
                            for r in filas("Requisitos")]
+        for p_, t, v in REQUISITOS:
+            if any(p_ == cod or (p_.endswith("*") and cod.startswith(p_[:-1])) for cod in self.modos_nuevos) \
+                    and not any(r[0] == p_ and r[1] == t.split("|") for r in self.requisitos):
+                self.requisitos.append((p_, t.split("|"), float(v)))
         self.multiplicadores = {r[0]: float(r[1] or 1) for r in filas("Multiplicadores")}
         self.gran_salon = {r[0]: [float(x or 0) for x in r[1:11]] for r in filas("GranSalon")}
         self.gs_niveles = {}

@@ -191,25 +191,26 @@ def _cifra(x):
 
 
 def equipos_de_batallas(cuenta, codigo, maximo=3):
-    """Tus equipos de un modo según las batallas grabadas por RSL Helper: los distintos equipos del último día
-    en que jugaste ese modo (hasta 3, p. ej. los tres equipos de Hydra), del más reciente al más antiguo."""
+    """Tus equipos de un modo según las batallas grabadas por RSL Helper: los distintos equipos completos del
+    último día en que jugaste ese modo (hasta 3 en Hydra, 1 en el resto), de más a menos daño. Se ignoran los
+    intentos con menos campeones (reinicios o equipos incompletos) si hay alguno completo."""
     bats = [b for b in cuenta.raw.get("_batallas_rsl") or [] if b.get("codigo") == codigo and b.get("equipo")]
     if not bats:
         return []
     bats.sort(key=lambda b: str(b.get("StartedAt") or ""), reverse=True)
     dia = str(bats[0].get("StartedAt") or "")[:10]
-    out, vistos = [], set()
-    for b in bats:
-        if str(b.get("StartedAt") or "")[:10] != dia:
-            break
-        ids = tuple(h["id"] for h in b["equipo"])
-        if ids in vistos:
+    del_dia = [b for b in bats if str(b.get("StartedAt") or "")[:10] == dia]
+    tam = max(len(b["equipo"]) for b in del_dia)
+    mejores = {}
+    for b in del_dia:
+        if len(b["equipo"]) < tam:
             continue
-        vistos.add(ids)
-        out.append({"ids": list(ids), "fecha": dia, "danio": b.get("TotalDamage")})
-        if len(out) >= (maximo if codigo.startswith("HYDRA") else 1):
-            break
-    return out
+        ids = tuple(sorted(h["id"] for h in b["equipo"]))
+        if ids not in mejores or (b.get("TotalDamage") or 0) > (mejores[ids].get("TotalDamage") or 0):
+            mejores[ids] = b
+    orden = sorted(mejores.values(), key=lambda b: -(b.get("TotalDamage") or 0))
+    n = maximo if codigo.startswith("HYDRA") else 1
+    return [{"ids": [h["id"] for h in b["equipo"]], "fecha": dia, "danio": b.get("TotalDamage")} for b in orden[:n]]
 
 
 def optimizar_formaciones(cuenta, conf, log=print):

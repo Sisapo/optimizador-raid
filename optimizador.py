@@ -164,6 +164,10 @@ def analizar(interactivo):
             dj = datosjuego.DatosJuego(ruta_sim)
         except Exception as ex:
             print("  [AVISO] No se pudieron leer los datos del juego de RSL Helper: %s" % ex)
+    # Batallas grabadas por RSL Helper: fase, modo de la app y equipo usado
+    for b in cuenta.raw.get("_batallas_rsl") or []:
+        info = dj.info_fase(b.get("StageId")) if dj is not None else {"codigo": None, "nombre": "Fase %s" % b.get("StageId")}
+        b["codigo"], b["fase_nombre"] = info["codigo"], info["nombre"]
     if dj is not None:
         # Reliquias de la hoja Reliquias: stats del catálogo del juego según nombre y nivel
         n_rel = 0
@@ -174,7 +178,11 @@ def analizar(interactivo):
                     rel["bonos"].update(b)
                     rel["plano"] = True
                     n_rel += 1
-        fases_calc = dj.minimos()
+        jugadas = {}
+        for b in sorted(cuenta.raw.get("_batallas_rsl") or [], key=lambda x: str(x.get("StartedAt") or ""), reverse=True):
+            if b.get("codigo") and b.get("StageId"):
+                jugadas.setdefault(b["codigo"], []).append(b["StageId"])
+        fases_calc = dj.minimos(jugadas)
         if conf.ajustes.get("minimos_automaticos", "SI").upper() == "SI":
             for m in conf.modos:
                 c = fases_calc.get(m["codigo"])
@@ -186,10 +194,6 @@ def analizar(interactivo):
             len(fases_calc), n_rel))
     else:
         print("  (No se encontró rslSim.dat de RSL Helper: se usan los mínimos de la hoja Fases_HellHades)")
-    # Batallas grabadas por RSL Helper: fase, modo de la app y equipo usado
-    for b in cuenta.raw.get("_batallas_rsl") or []:
-        info = dj.info_fase(b.get("StageId")) if dj is not None else {"codigo": None, "nombre": "Fase %s" % b.get("StageId")}
-        b["codigo"], b["fase_nombre"] = info["codigo"], info["nombre"]
     print("Buscando formaciones:")
     forms = equipos.optimizar_formaciones(cuenta, conf)
     print("Optimizando equipamiento:")
