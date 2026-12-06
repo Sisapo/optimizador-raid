@@ -1,0 +1,163 @@
+# Optimizador RAID — Manual completo
+
+> Guía rápida en [LEEME.md](LEEME.md).
+
+Herramienta de **solo lectura** para RAID: Shadow Legends. Lee tu cuenta desde los archivos de **RSL Helper** y propone formaciones, equipamiento y limpieza de inventario para cada modo de juego. **No juega por ti ni toca el juego**: las batallas, los cambios de equipo y las ventas los haces tú.
+
+## Qué necesitas
+
+| Programa | ¿Obligatorio? | Para qué |
+|---|---|---|
+| **Python 3.10 o superior** ([python.org](https://www.python.org/downloads/), marca *Add Python to PATH*) | Sí | Ejecuta la app |
+| **RSL Helper** | Sí | Fuente de los datos: campeones, artefactos (con ascensión), stats del juego, último uso de cada pieza, fusiones, mercy, registro de batallas y datos del juego (habilidades, sets, fases, reliquias y piedras). También vende lo que apruebes |
+
+Instalación: haz doble clic en **`instalar.bat`** (una sola vez; instala `openpyxl` y `websocket-client`).
+
+> **Raid Toolkit no se usa.** Dejó de actualizarse y ya no funciona con las versiones actuales de RAID. Tampoco sirven para esta app el HellHades Artifact Extractor (sube la cuenta a la web de HellHades, no la deja en tu PC) ni la extracción remota de HellHades (pide el usuario y la contraseña de tu cuenta de RAID; no recomendado).
+
+### De dónde sale cada dato
+
+| Dato | Origen |
+|---|---|
+| Campeones, artefactos, ascensiones, sets (también los variables con accesorios) | RSL Helper (base de datos de la cuenta y `rslSim.dat`) |
+| Gran Salón por afinidad, guardianes, maestrías, bendición, empoderamiento, arena clásica, reliquia | Ya van incluidos en las stats que guarda RSL Helper; la app los aplica con la **calibración** (detecta si RSL Helper guardó el total de la ficha o las stats sin equipo) |
+| Area Bonuses del Gran Salón por zona | Hoja `Bonos_Zona` (la rellenas tú una vez) |
+| Reliquia y nivel de cada campeón | Hoja `Reliquias` (nombre y nivel; las stats salen solas del catálogo del juego) |
+| Tus equipos actuales | Batallas grabadas por RSL Helper (el último día que jugaste cada modo; en Hydra hasta 3 equipos). Si rellenas `Equipos_Fijos`, manda la hoja |
+| Guardianes que retiras antes de un modo | Hoja `Guardianes`, columna «Quitar en modos» |
+| Nivel de las habilidades | Se toma el máximo (RSL Helper no lo guarda) |
+| Historial de daño, stats reales en combate y libros | Batallas grabadas por RSL Helper (activa la grabación de batallas) |
+| Batallas que RSL Helper no grabó | Hoja `Batallas_Manuales` (fecha, modo, daño total y campeones de la pantalla «Team Performance») |
+
+Si RSL Helper no está en su carpeta habitual, indícalo en la hoja `Ajustes` (`rslhelper_carpeta` = carpeta `Config` con la base de datos; `rslhelper_instalacion` = carpeta con `rslSim.dat`).
+
+## Primer uso
+
+1. Abre RSL Helper con tu cuenta cargada y ejecuta **`ejecutar.bat`**. La primera vez crea tu configuración en `cuentas/<tu_cuenta>/configuracion.xlsx` (cada cuenta tiene la suya).
+2. En RSL Helper activa la **grabación de batallas**: así la app ve tus equipos, el daño y las stats reales en combate.
+3. Ejecuta **`configurar_cuenta.bat`**: te guía paso a paso (Area Bonuses, guardianes que retiras, reliquias y tus equipos), te abre el Excel y espera a que copies los valores. Puedes mirar las pantallas en el móvil. En `ejemplos/configuracion_ejemplo.xlsx` tienes una configuración rellena como referencia.
+4. Vuelve a ejecutar `ejecutar.bat`.
+
+La app vuelve a proponer la revisión si tienes legendarios o épicos nuevos (posibles guardianes) o si pasan 30 días.
+
+## Uso normal
+
+1. Abre RSL Helper con la cuenta cargada.
+2. Ejecuta **`ejecutar.bat`**. Al terminar se abre la carpeta `informes`:
+
+| Archivo | Contenido |
+|---|---|
+| `Informe_RAID_<cuenta>_<fecha>.xlsx` | Informe completo (hojas descritas abajo) |
+| `Informe_RAID_<cuenta>_movil.html` | Versión móvil con buscador; funciona sin conexión |
+
+| Archivo .bat | Qué hace |
+|---|---|
+| `instalar.bat` | Instala las dependencias (una vez, o tras actualizar si cambia `requirements.txt`) |
+| `ejecutar.bat` | Lee la cuenta de RSL Helper y genera el informe |
+| `solo_analizar.bat` | Repite el análisis con los últimos datos leídos, sin volver a leer la cuenta |
+| `configurar_cuenta.bat` | Revisión guiada de tu configuración |
+| `vender_aprobados_rslhelper.bat` | Envía a RSL Helper solo lo que hayas aprobado con SI en `limpieza.xlsx` |
+| `actualizar.bat` | Comprueba ahora mismo si hay una versión nueva y la instala si escribes SI |
+| `reportar.bat` | Abre el formulario de GitHub para reportar un fallo o proponer una mejora, con los datos técnicos ya rellenados (nada de tu cuenta) |
+
+**Actualizaciones automáticas**: cada vez que abres un `.bat`, la app mira en GitHub (una vez al día) si hay una versión nueva y se actualiza sola: sustituye solo sus propios archivos, guarda una copia de los anteriores en `datos/copia_actualizacion/` y **nunca toca** `cuentas/`, `datos/` ni `informes/`. Si cambian las dependencias, las instala. Para desactivarlo: `Ajustes > actualizar_automaticamente = NO` (entonces solo con `actualizar.bat`). Sin conexión, sigue con la versión que tengas.
+
+**En el móvil**: ninguna herramienta lee el juego desde el móvil. Ejecuta la app en el PC antes de viajar y pásate el HTML al móvil (Drive, correo…).
+
+## Qué hace
+
+**Analiza cada campeón**
+- **Stats**: base + artefactos (con ascensión) + sets + lo que RSL Helper ya incluye (Gran Salón, guardianes, maestrías, bendición, empoderamiento) + Area Bonus y reliquia de cada modo.
+- **Reliquias**: con nombre y nivel, las stats salen del catálogo del juego (hojas **Catalogo_Reliquias** y **Catalogo_Piedras**).
+- **Etiquetas automáticas** sacadas de los efectos reales de sus habilidades: Reducción de DEF, Debilitar, Bloquear perjuicios, Veneno, Quemadura de HP…
+- **Índice de daño** relativo según multiplicadores, críticos, velocidad y enfriamientos.
+
+**Monta formaciones** para Clan Boss, Hydra (por dificultad), Quimera, Guerras de Facción (un equipo por facción), dungeons, Cursed City (jefe Amius, Normal y Difícil), Doom Tower (el último piso que hayas grabado) y el mazo del Grim Forest (con los jefes cubiertos). Si tu configuración es de una versión anterior, los modos nuevos se añaden solos con sus valores por defecto. Con tus equipos (sacados de tus batallas grabadas o de `Equipos_Fijos`), optimiza su equipamiento, propone qué campeón sustituir y muestra aparte su propia propuesta para comparar. Los nombres pueden ser cortos («Titus») o con pequeñas erratas: la app indica cómo los ha interpretado.
+
+**Calcula la precisión necesaria de cada fase** con los datos del juego: RES máxima de los enemigos + 25, y +50 si está la Cabeza del Sufrimiento. En Hydra toma la rotación de cabezas más exigente de cada dificultad; coincide con los valores publicados por HellHades (215 / 265 / 330 / 410). La hoja **Fases_Calculadas** muestra cada enemigo y los márgenes son editables.
+
+**Optimiza el equipamiento**: elige la combinación de artefactos que cumple los mínimos del modo y maximiza el daño (atacantes) o la velocidad y el aguante (soportes). Solo propone cambios que compensan: a un atacante nunca le propone perder daño, salvo para alcanzar un mínimo que hoy no cumple y como mucho un 10 %. Nunca quita piezas a un compañero del mismo equipo, y a los soportes de tus equipos no les baja la velocidad (para no romper la sincronización).
+
+**Tamaño de equipo y PREC de cada modo** salen de los datos del juego: Hydra 6, Clan Boss 5, Quimera 5, Cursed City 5.
+
+**Dungeons difíciles, Ascensión y granjas**: el número del código del modo es la fase (`FK_DIFICIL_10` = Caballero de Fuego Difícil 10, `SAND_DEVIL_25`, `SHOGUN_25`…); cámbialo en la hoja `Modos` para otra fase. En Difícil la VEL necesaria es la del jefe (para actuar antes que él). Los modos `GRANJA_…` buscan los 1 o 2 campeones que hacen el trabajo solos (Tamaño = nº de campeones) y dejan el resto de huecos para subir de nivel a otros.
+
+**Un reparto de equipo por modo**: cada modo tiene su equipamiento ideal; la hoja `Cambios_Entre_Modos` dice qué ranuras cambiar a cada campeón al pasar de un modo a otro.
+
+**Hojas del informe Excel**
+
+| Hoja | Qué muestra |
+|---|---|
+| Resumen | Puntuación de cada formación, qué le falta (efectos y precisión) y totales |
+| Cambios | Qué ha cambiado desde la ejecución anterior (campeones nuevos o que ya no están, subidas, empoderamiento, bendición, equipo, almacén) |
+| Referencias | Mínimos de cada modo (enlazados a Fases_Calculadas); si cambias uno, las columnas «Cumple» se recalculan |
+| Fases_Calculadas | Enemigos de cada fase con su RES, PREC y VEL, y la precisión necesaria |
+| Campeones | Stats y efectos de todos tus campeones |
+| Formaciones / Equipamiento / Stats_Objetivo | Equipos propuestos, artefactos que mover y stats antes y después |
+| Rendimiento_Real | Resultados reales de cada equipo por fase (batallas, victorias, turnos, daño): mandan sobre la puntuación teórica |
+| Requisitos_Clave | Para cada efecto imprescindible de cada modo, quién de tu cuenta lo tiene y si llega a la VEL y PREC de la fase |
+| Cambios_Entre_Modos | Ranuras que cambiar a cada campeón al pasar de un modo a otro |
+| Sets_Obligatorios | Para cada campeón con set obligatorio: todas sus stats con su equipo actual y con el set, y de quién salen las piezas |
+| Mejoras_Tus_Equipos | Sustituciones para tus equipos de `Equipos_Fijos` |
+| Calibracion | Stats que guarda RSL Helper frente a las calculadas y el ajuste aplicado; en rojo, campeones con dato desactualizado en RSL Helper |
+| Historial_Danio | Cada batalla grabada por RSL Helper: fase, resultado, daño, turnos, equipo usado y variación |
+| Batallas_Stats | Stats reales de cada campeón al empezar el combate (con zona, reliquia y aura), si llega a la PREC de esa fase y qué habilidades no tienen todos los libros de enfriamiento |
+| Artefactos_Revision | Propuesta de VENDER, MEJORAR o GUARDAR para cada artefacto |
+| Mercy | Contadores de mercy de RSL Helper con la probabilidad actual por fragmento |
+| Catalogo_Reliquias / Catalogo_Piedras | Todas las reliquias y piedras del juego con sus stats por nivel |
+| GrimForest, Huecos | Cobertura de jefes y efectos que faltan en la cuenta |
+
+## Limpieza de la cuenta (siempre con tu aprobación)
+
+La app genera `cuentas/<tu_cuenta>/limpieza.xlsx` con lo que considera basura y el motivo:
+- artefactos libres de rango bajo, con principal inútil o con secundarias flojas;
+- artefactos **obsoletos**: libres y sin que nadie los haya llevado en 180 días (dato de RSL Helper; configurable);
+- sets que marques como obsoletos y accesorios de facciones en las que no tienes ningún campeón a nivel 50+;
+- campeones comunes o poco comunes de nivel bajo.
+
+Nunca propone: nada equipado (en cualquier campeón, también los del almacén), artefactos ascendidos, piezas con VELOCIDAD secundaria que aún se pueden subir, lo bloqueado en RSL Helper, campeones de tus equipos ni material de las fusiones que sigue RSL Helper.
+
+> La app no ve el candado ni las banderas que pones **dentro del juego**: revisa los campeones de la lista antes de aprobarlos.
+
+1. Escribe **SI** (vender) o **NO** (conservar) en la columna amarilla. Tus decisiones se guardan entre ejecuciones.
+2. Para vender lo aprobado:
+   - **A mano** en el juego, o
+   - **Con RSL Helper**: ejecuta **`vender_aprobados_rslhelper.bat`**. Envía a RSL Helper **solo** los artefactos con SI que siguen en tu cuenta (canal WebSocket de su Sellfile Creator, puerto 8080). Antes te pide que escribas SI; después **tú confirmas la venta en RSL Helper**.
+3. En la siguiente ejecución, lo vendido aparece como «Hecho».
+
+> La venta automática por reglas de RSL Helper es independiente de esta app: usa su propio archivo de reglas y puede vender piezas que no hayas revisado aquí.
+
+## Configuración
+
+Todo se ajusta en `cuentas/<tu_cuenta>/configuracion.xlsx` (texto azul = editable; las filas grises EJEMPLO no se usan). Cambia un valor, guarda y vuelve a ejecutar.
+
+| Hoja | Para qué |
+|---|---|
+| Modos | Modos activos y tamaño de equipo. La PREC mínima se calcula sola con los datos del juego |
+| Fases_HellHades | Respaldo: solo se usa si no se encuentra `rslSim.dat` o con `minimos_automaticos = NO` |
+| Pesos / Requisitos / Multiplicadores | Importancia de cada efecto por tipo de modo, efectos imprescindibles y su efecto en el daño |
+| Bonos_Zona | Area Bonuses del Gran Salón por zona |
+| GranSalon / GranSalon_Niveles | Bonos por afinidad. Solo se usan si pones `rslhelper_calibrar = NO` |
+| Guardianes | «Quitar en modos» para los guardianes que retiras antes de un modo (el resto ya lo incluye RSL Helper) |
+| Reliquias | Campeón, reliquia y nivel, y el daño a jefes de las piedras. Una fila por modo si mueves piedras |
+| Ajustes_Campeon | Reglas por campeón: papel, stats que no subir o priorizar y **set obligatorio** (ej. Protection de 9 piezas): la app monta el mejor equipo solo con ese set y lo compara con el actual en la hoja Sets_Obligatorios |
+| Equipos_Fijos / Batallas_Manuales | Equipos fijos por modo y batallas que RSL Helper no grabó |
+| Reglas_Artefactos / Reglas_Limpieza / Mercy | Criterios de revisión de inventario, limpieza y mercy |
+| GrimForest / Ajustes | Efectos por jefe del Grim Forest y parámetros generales (carpetas y puerto de RSL Helper, `comprobar_actualizaciones`…) |
+
+## Límites
+
+- Las habilidades se toman a nivel máximo; la hoja Batallas_Stats muestra las que en combate aún enfrían más de lo que tocaría con todos los libros.
+- Los equipos guardados dentro del juego no están en los archivos de RSL Helper: la app ve los equipos de las batallas que graba.
+- Las stats coinciden con la ficha del juego cuando RSL Helper tiene al campeón al día (comprobado con el equipo de Hydra Pesadilla: Titus, Androc, Pheidi, Wixwell y Lamasu exactos). Si cambias el equipo de un campeón, RSL Helper puede tardar en actualizarlo: la hoja Calibracion lo marca en rojo cuando lo detecta. El aura del líder no se aplica.
+- El índice de daño y la puntuación son relativos: sirven para comparar, no simulan el combate. Mecánicas especiales (el escudo de Titus, sets como Slayer o Protection) no entran en la puntuación: los resultados reales (Rendimiento_Real) mandan.
+- «Estable» significa aguante y efectos clave repetidos; la IA del juego en automático no garantiza la victoria.
+- Tras una actualización de RAID, espera a que RSL Helper se actualice y vuelva a leer la cuenta.
+
+## Probar sin RSL Helper
+
+`python pruebas\generar_datos_prueba.py` y después `solo_analizar.bat`. **Sobrescribe la carpeta `datos`**: hazlo solo antes de leer tu cuenta real.
+
+## Colaborar
+
+Reporta fallos y propone mejoras con `reportar.bat` o en [Issues](https://github.com/Sisapo/optimizador-raid/issues/new/choose). Mapa del código, mejoras pendientes y reglas del proyecto en [MEJORAS.md](MEJORAS.md).

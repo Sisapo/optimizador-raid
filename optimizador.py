@@ -5,6 +5,7 @@ Uso:
     python optimizador.py extraer      -> solo lee la cuenta desde RSL Helper
     python optimizador.py analizar     -> solo analiza los últimos datos guardados
     python optimizador.py configurar   -> revisión guiada de tu configuración (zonas, guardianes, reliquias, equipos)
+    python optimizador.py reportar     -> abre el formulario para reportar un fallo o proponer una mejora
     python optimizador.py actualizar   -> comprueba si hay versión nueva de la app y actualiza si lo confirmas
     python optimizador.py actualizar --auto -> igual, sin preguntar (lo usan los .bat al arrancar; 1 vez al día)
     python optimizador.py vender       -> envía a RSL Helper SOLO lo aprobado en limpieza.xlsx (confirmas tú)
@@ -274,6 +275,10 @@ def analizar(interactivo):
 if __name__ == "__main__":
     orden = sys.argv[1] if len(sys.argv) > 1 else "todo"
     interactivo = sys.stdin.isatty() and "--sin-asistente" not in sys.argv
+    if orden == "reportar":
+        from raidopt import reportar
+        reportar.reportar(BASE, DATOS)
+        sys.exit(0)
     if orden == "vender":
         sys.exit(enviar_venta())
     if orden == "actualizar":

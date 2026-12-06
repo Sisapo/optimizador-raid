@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Manual completo
+    url: https://github.com/Sisapo/optimizador-raid/blob/main/MANUAL.md
+    about: Antes de reportar, mira si tu duda está resuelta en el manual.

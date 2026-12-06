@@ -1,0 +1,43 @@
+name: Proponer una mejora
+description: Una idea, un modo nuevo, un dato del juego que la app no tiene en cuenta…
+title: "[Mejora] "
+labels: ["mejora"]
+body:
+  - type: dropdown
+    id: area
+    attributes:
+      label: ¿Sobre qué?
+      options:
+        - Hydra
+        - Clan Boss / Quimera
+        - Dungeons (normal / difícil) y granjas
+        - Guerras de Facción / Doom Tower / Cursed City / Grim Forest
+        - Equipamiento y sets
+        - Limpieza de inventario
+        - Informes (Excel / móvil)
+        - Instalación y uso
+        - Otro
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: ¿Qué propones?
+      description: Explícalo como se lo contarías a un compañero de clan.
+    validations:
+      required: true
+  - type: textarea
+    id: por_que
+    attributes:
+      label: ¿Por qué ayudaría?
+      description: Qué problema resuelve o qué te ahorraría.
+  - type: textarea
+    id: fuente
+    attributes:
+      label: Fuente o ejemplo
+      description: Enlace a una guía (HellHades, DeadwoodJedi…), una captura del juego o tu experiencia con un equipo concreto.
+  - type: textarea
+    id: diagnostico
+    attributes:
+      label: Datos técnicos (opcional)
+      render: text

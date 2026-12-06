@@ -1,6 +1,6 @@
 # Colaborar: mapa del código y mejoras pendientes
 
-Abre una **Issue** con tu idea o un **Pull Request** si ya la tienes programada.
+Abre una **Issue** con `reportar.bat` o desde [Issues → New issue](https://github.com/Sisapo/optimizador-raid/issues/new/choose) (formularios de fallo y de mejora), o un **Pull Request** si ya la tienes programada. Al publicar una versión, sube `__version__` en `raidopt/__init__.py`.
 
 ## Probar sin tocar tu cuenta
 
@@ -24,6 +24,7 @@ python optimizador.py analizar           # genera el informe en informes/
 | `raidopt/historial.py` | Fotos de la cuenta, cambios entre ejecuciones e historial de daño |
 | `raidopt/artefactos.py` | Revisión de inventario y mercy |
 | `raidopt/limpieza.py` | Libro de limpieza con aprobación del usuario |
+| `raidopt/reportar.py` | Formulario de fallos y mejoras (GitHub Issue Forms en `.github/ISSUE_TEMPLATE/`), con diagnóstico sin datos de la cuenta |
 | `raidopt/actualizaciones.py` | Actualización automática desde GitHub: zip de la rama `main` (archivo a archivo, con copia) o `git pull` |
 | `raidopt/config.py` | Creación y lectura de `configuracion.xlsx` |
 | `raidopt/informe.py` | Informe Excel con fórmulas cruzadas e informe HTML para el móvil |

@@ -1,0 +1,49 @@
+name: Reportar un fallo
+description: Algo no funciona o da un resultado claramente erróneo.
+title: "[Fallo] "
+labels: ["fallo"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Gracias por avisar. Lo más rápido es ejecutar **reportar.bat**: rellena este formulario con los datos técnicos.
+        **No pegues** tu usuario, contraseña ni nada de tu cuenta de Plarium.
+  - type: dropdown
+    id: donde
+    attributes:
+      label: ¿Dónde ocurre?
+      options:
+        - Al instalar o actualizar
+        - Al leer la cuenta (RSL Helper)
+        - Informe Excel
+        - Informe del móvil (HTML)
+        - Formaciones / equipos propuestos
+        - Equipamiento propuesto
+        - Limpieza / venta con RSL Helper
+        - Configuración (configuracion.xlsx)
+        - Otro
+    validations:
+      required: true
+  - type: textarea
+    id: que_pasa
+    attributes:
+      label: ¿Qué ha pasado?
+      description: Qué hiciste, qué esperabas y qué salió. Si hay un mensaje de error, cópialo.
+    validations:
+      required: true
+  - type: textarea
+    id: como_repetir
+    attributes:
+      label: Pasos para repetirlo
+      placeholder: "1. Ejecuto ejecutar.bat\n2. …"
+  - type: textarea
+    id: diagnostico
+    attributes:
+      label: Datos técnicos
+      description: Los rellena reportar.bat (versión de la app, Windows, Python, RSL Helper…). No incluyen datos de tu cuenta.
+      render: text
+  - type: textarea
+    id: capturas
+    attributes:
+      label: Capturas
+      description: Arrastra aquí capturas del juego o del informe si ayudan a entenderlo.
