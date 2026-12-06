@@ -170,7 +170,10 @@ def analizar(interactivo):
             dj = datosjuego.DatosJuego(ruta_sim)
         except Exception as ex:
             print("  [AVISO] No se pudieron leer los datos del juego de RSL Helper: %s" % ex)
-    # Batallas grabadas por RSL Helper: fase, modo de la app y equipo usado
+    # Batallas grabadas por RSL Helper (+ las antiguas que guarda la app: RSL Helper solo conserva las 20 últimas)
+    actuales = cuenta.raw.setdefault("_batallas_rsl", [])
+    ya = {b.get("BattleId") for b in actuales}
+    actuales.extend(b for b in historial.batallas_guardadas(carpeta) if b["BattleId"] not in ya and b.get("StageId"))
     for b in cuenta.raw.get("_batallas_rsl") or []:
         info = dj.info_fase(b.get("StageId")) if dj is not None else {"codigo": None, "nombre": "Fase %s" % b.get("StageId")}
         b["codigo"], b["fase_nombre"] = info["codigo"], info["nombre"]

@@ -82,7 +82,13 @@ def leer_registro_batalla(nombre, carpeta_rsl, player):
     if not os.path.exists(ruta):
         return {}
     try:
-        lineas = zlib.decompress(open(ruta, "rb").read()).decode("utf-8", "replace").splitlines()
+        datos = open(ruta, "rb").read()
+        for _ in range(12):   # RSL Helper a veces comprime varias veces el mismo archivo (nombre .z.z.z…)
+            try:
+                datos = zlib.decompress(datos)
+            except zlib.error:
+                break
+        lineas = datos.decode("utf-8", "replace").splitlines()
     except Exception:
         return {}
     con_stats, ultimo = None, None
@@ -115,7 +121,17 @@ def leer_registro_batalla(nombre, carpeta_rsl, player):
                     for x in h.get("skills") or [] if (x.get("t") or 0) < 100000]
             equipo.append({"id": h.get("inv"), "tipo": h.get("typeId"), "nivel": h.get("lvl"),
                            "muerto": bool(h.get("dead")), "stats": stats_por_id.get(h.get("inv")), "habilidades": habs})
-    return {"equipo": equipo, "region": ultimo.get("regionTypeId"), "terminada": bool(ultimo.get("finished"))}
+    return {"equipo": equipo, "region": ultimo.get("regionTypeId"), "terminada": bool(ultimo.get("finished")),
+            "fase_archivo": ultimo.get("stageId")}
+
+
+def _registro_valido(b, carpeta_rsl, player):
+    """Solo se acepta el registro si es de la misma fase que la batalla (RSL Helper a veces reutiliza un archivo
+    de otra batalla con el nombre terminado en .z.z…: en ese caso el equipo no se conoce)."""
+    r = leer_registro_batalla(b.get("FileName"), carpeta_rsl, player)
+    if r and r.get("fase_archivo") not in (None, b.get("StageId")):
+        return {"equipo": [], "aviso": "registro de RSL Helper dañado (archivo de otra batalla)"}
+    return r
 
 
 def construir(carpeta_datos, carpeta_rsl=None, ruta_sim=None):
@@ -237,7 +253,7 @@ def construir(carpeta_datos, carpeta_rsl=None, ruta_sim=None):
                "_batallas_rsl": [dict({k: b.get(k) for k in ("BattleId", "StartedAt", "ContentKind", "StageId",
                                                              "Element", "Difficulty", "BossTurns", "TeamTurns",
                                                              "TotalDamage", "Result", "DurationMs")},
-                                      **leer_registro_batalla(b.get("FileName"), carpeta_rsl, player))
+                                      **_registro_valido(b, carpeta_rsl, player))
                                  for b in batallas]}
     with open(os.path.join(carpeta_datos, "cuenta.json"), "w", encoding="utf-8") as f:
         json.dump(volcado, f, ensure_ascii=False)

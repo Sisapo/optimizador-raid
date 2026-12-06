@@ -39,7 +39,7 @@ MODOS = [
     ("ARANA", "Guarida de la Araña 25", "EQUIPO", 5, "SI", 250, 0, 0, 1.0, 0.8, 1.0, "ARANA", ORIENTATIVO),
     ("CABALLERO_FUEGO", "Castillo del Caballero de Fuego 25", "EQUIPO", 5, "SI", 250, 0, 0, 1.0, 0.9, 1.0, "FASES", ORIENTATIVO),
     ("GOLEM_HIELO", "Pico del Gólem de Hielo 25", "EQUIPO", 5, "SI", 250, 0, 0, 1.0, 1.1, 1.0, "FASES", ORIENTATIVO),
-    ("GEMELOS_HIERRO", "Fortaleza de los Gemelos de Hierro", "EQUIPO", 5, "NO", 250, 0, 0, 1.0, 1.0, 1.0, "FASES", ORIENTATIVO),
+    ("GEMELOS_HIERRO", "Fortaleza de los Gemelos de Hierro", "EQUIPO", 5, "SI", 250, 0, 0, 1.0, 1.0, 1.0, "FASES", ORIENTATIVO),
     ("AMIUS_NORMAL", "Cursed City · Amius (Normal)", "EQUIPO", 5, "NO", 375, 0, 0, 1.0, 1.0, 1.0, "CB",
      "PREC calculada con los datos del juego (RES 350 + 25). Perfil de jefe (como Clan Boss) mientras no haya guía"),
     ("AMIUS_DIFICIL", "Cursed City · Amius (Difícil)", "EQUIPO", 5, "SI", 475, 0, 0, 1.0, 1.1, 1.0, "CB",

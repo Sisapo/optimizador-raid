@@ -101,13 +101,39 @@ def registrar_batalla(carpeta_cuenta, volcado):
         fila = {"fecha": str(b.get("StartedAt") or "").replace("T", " ")[:19], "modo": b.get("fase_nombre")
                 or "Fase %s" % b.get("StageId"), "codigo": b.get("codigo"), "danio": b.get("TotalDamage") or 0,
                 "turnos": b.get("TeamTurns"), "resultado": b.get("Result"),
-                "equipos": ", ".join(nombres.get(h["id"], str(h["tipo"])) for h in b.get("equipo") or []),
-                "id_batalla": b.get("BattleId")}
+                "equipos": ", ".join(nombres.get(h["id"], str(h["tipo"])) for h in b.get("equipo") or [])
+                or b.get("aviso") or "", "id_batalla": b.get("BattleId"),
+                # para reconstruir la batalla cuando RSL Helper ya no la tenga (solo guarda las 20 últimas)
+                "fase": b.get("StageId"), "inicio": b.get("StartedAt"),
+                "ids": [h["id"] for h in b.get("equipo") or []]}
         if b.get("BattleId") in por_id:
-            por_id[b["BattleId"]].update(fila)   # completa datos de versiones anteriores
+            ant = por_id[b["BattleId"]]
+            if not fila["ids"] and ant.get("ids"):   # no perder un equipo que ya se conocía
+                fila["ids"], fila["equipos"] = ant["ids"], ant.get("equipos", "")
+            ant.update(fila)   # completa datos de versiones anteriores
         else:
             hist.append(fila)
     hist.sort(key=lambda h: h.get("fecha") or "")
     with open(ruta, "w", encoding="utf-8") as f:
         json.dump(hist, f, ensure_ascii=False)
     return hist
+
+
+def batallas_guardadas(carpeta_cuenta):
+    """Batallas del historial de la app con el formato de RSL Helper (para las que RSL Helper ya no guarda)."""
+    ruta = os.path.join(carpeta_cuenta, "historial", "danio.json")
+    if not os.path.exists(ruta):
+        return []
+    try:
+        hist = json.load(open(ruta, encoding="utf-8"))
+    except Exception:
+        return []
+    out = []
+    for h in hist:
+        if not h.get("id_batalla") or str(h["id_batalla"]).startswith("manual-"):
+            continue
+        out.append({"BattleId": h["id_batalla"], "StartedAt": h.get("inicio") or h.get("fecha"),
+                    "StageId": h.get("fase"), "TotalDamage": h.get("danio"), "TeamTurns": h.get("turnos"),
+                    "Result": h.get("resultado"), "equipo": [{"id": i, "tipo": None, "stats": None, "habilidades": []}
+                                                             for i in h.get("ids") or []]})
+    return out

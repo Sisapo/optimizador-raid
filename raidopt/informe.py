@@ -392,12 +392,12 @@ def generar_excel(ruta, cuenta, conf, formaciones, equipamiento, extras=None):
     ws.freeze_panes = "C2"
 
     # ---------------- Rendimiento real de tus equipos (batallas grabadas o anotadas)
-    bats = [b for b in (cuenta.raw.get("_batallas_rsl") or []) if b.get("equipo")]
+    bats = [b for b in (cuenta.raw.get("_batallas_rsl") or []) if b.get("StageId") or b.get("equipo")]
     if bats:
         nombres = {h["id"]: h.get("name") for h in cuenta.raw.get("heroes", [])}
         grupos = {}
         for b in bats:
-            clave = (b.get("fase_nombre") or str(b.get("StageId")), tuple(sorted(h["id"] for h in b["equipo"])))
+            clave = (b.get("fase_nombre") or str(b.get("StageId")), tuple(sorted(h["id"] for h in b.get("equipo") or [])))
             grupos.setdefault(clave, []).append(b)
         ws = wb.create_sheet("Rendimiento_Real")
         _cab(ws, 1, ["Fase", "Equipo", "Batallas", "Victorias", "% victorias", "Turnos medios", "Mejor daño",
@@ -407,7 +407,8 @@ def generar_excel(ruta, cuenta, conf, formaciones, equipamiento, extras=None):
             gan = sum(1 for b in lista if str(b.get("Result") or "").lower() in ("win", "victory", "1"))
             turnos = [b.get("TeamTurns") for b in lista if b.get("TeamTurns")]
             danios = [b.get("TotalDamage") or 0 for b in lista]
-            vals = [fase, ", ".join(nombres.get(i, str(i)) for i in ids), len(lista), gan, None,
+            vals = [fase, ", ".join(nombres.get(i, str(i)) for i in ids) or "(equipo no grabado: el registro de RSL "
+                    "Helper falló; anótalo en Batallas_Manuales)", len(lista), gan, None,
                     round(sum(turnos) / len(turnos), 1) if turnos else None, max(danios), sum(danios) / len(danios),
                     max(str(b.get("StartedAt") or "") for b in lista).replace("T", " ")[:19]]
             for col, v in enumerate(vals, 1):
