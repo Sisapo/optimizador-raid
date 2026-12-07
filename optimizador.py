@@ -29,20 +29,41 @@ SALIDA = os.path.join(BASE, "informes")
 
 
 def extraer():
-    """Lee la cuenta desde los archivos de RSL Helper (solo lectura)."""
-    print("Leyendo la cuenta desde RSL Helper…")
-    try:
-        from raidopt import fuente_rsl
-        carpeta, inst = _rutas_rsl_guardadas()
-        n_c, n_a = fuente_rsl.construir(DATOS, carpeta, datosjuego.buscar_rslsim(inst))
-        print("  %d campeones y %d artefactos leídos." % (n_c, n_a))
-        return True
-    except Exception as e:
-        print("\n[AVISO] No se pudo leer RSL Helper: %s" % e)
-        print("Abre RSL Helper con tu cuenta cargada (o indica sus carpetas en Ajustes) y vuelve a ejecutar.")
-        if os.path.exists(os.path.join(DATOS, "cuenta.json")):
-            print("Se usarán los últimos datos guardados.")
-        return False
+    """Lee la cuenta (solo lectura): RSL Helper o, si no lo usas, un archivo de exportación (Gestal, Xtender…)."""
+    aj = _ajustes_guardados()
+    fuente = str(aj.get("fuente_datos") or "AUTO").upper()
+    fallo = None
+    if fuente != "ARCHIVO":
+        print("Leyendo la cuenta desde RSL Helper…")
+        try:
+            from raidopt import fuente_rsl
+            carpeta, inst = _rutas_rsl_guardadas()
+            n_c, n_a = fuente_rsl.construir(DATOS, carpeta, datosjuego.buscar_rslsim(inst))
+            print("  %d campeones y %d artefactos leídos." % (n_c, n_a))
+            return True
+        except Exception as e:
+            fallo = e
+            print("  No se pudo leer RSL Helper: %s" % e)
+    if fuente != "RSLHELPER":
+        from raidopt import fuente_json
+        ruta = fuente_json.buscar_exportacion(BASE, aj)
+        if ruta:
+            print("Leyendo la cuenta desde el archivo de exportación %s…" % os.path.basename(ruta))
+            try:
+                n_c, n_a = fuente_json.construir(DATOS, ruta, datosjuego.buscar_rslsim(aj.get("rslhelper_instalacion") or None))
+                print("  %d campeones y %d artefactos leídos." % (n_c, n_a))
+                return True
+            except Exception as e:
+                fallo = e
+                print("  No se pudo leer el archivo: %s" % e)
+        elif fuente == "ARCHIVO":
+            fallo = "no hay ningún archivo en la carpeta «importar»"
+    print("\n[AVISO] No se pudo leer la cuenta (%s)." % fallo)
+    print("Opciones: abre RSL Helper con tu cuenta cargada, o exporta la cuenta con Gestal Raid Extractor, Xtender o "
+          "RaidExtractor (JSON) y deja el archivo en la carpeta «importar» de la app. Después vuelve a ejecutar.")
+    if os.path.exists(os.path.join(DATOS, "cuenta.json")):
+        print("Se usarán los últimos datos guardados.")
+    return False
 
 
 def _ajustes_guardados():
@@ -154,10 +175,13 @@ def analizar(interactivo):
     cuenta = modelo.cargar(DATOS, conf)
     print("  %d campeones válidos, %d artefactos" % (len(cuenta.campeones), len(cuenta.artefactos)))
     rsl, calibracion = None, []
-    try:
-        rsl = rslhelper.DatosRSL(conf.ajustes.get("rslhelper_carpeta") or None)
-    except Exception as ex:  # RSL Helper es opcional
-        print("  [AVISO] No se pudieron leer los datos de RSL Helper: %s" % ex)
+    if cuenta.raw.get("_fuente") != "RSL Helper":
+        print("  Fuente: %s (sin RSL Helper: no hay calibración, récords ni batallas grabadas)." % cuenta.raw.get("_fuente"))
+    else:
+        try:
+            rsl = rslhelper.DatosRSL(conf.ajustes.get("rslhelper_carpeta") or None)
+        except Exception as ex:  # RSL Helper es opcional
+            print("  [AVISO] No se pudieron leer los datos de RSL Helper: %s" % ex)
     if rsl is not None and rsl.ok:
         print("  RSL Helper: %d campeones, %d artefactos con fecha de uso, %d materiales de fusión reservados" % (
             len(rsl.campeones), len(rsl.ultimo_uso), len(rsl.reservados)))
@@ -236,9 +260,20 @@ def analizar(interactivo):
     else:
         print("  (No se encontró rslSim.dat de RSL Helper: se usan los mínimos de la hoja Fases_HellHades)")
     print("Buscando formaciones:")
-    forms = equipos.optimizar_formaciones(cuenta, conf)
+    # Todo el juego: modos automáticos por familia de fases (progreso y granjas) según tu avance
+    tabla_progreso = []
+    if dj is not None and conf.ajustes.get("modos_automaticos", "SI").upper() == "SI":
+        from raidopt import progreso
+        ocupadas = {c["fase"]: cod for cod, c in fases_calc.items() if c}
+        auto, tabla_progreso = progreso.generar_modos(dj, cuenta.raw.get("_records"), ocupadas)
+        conf.modos.extend(auto)
+        print("  %d modos automáticos (todas las fases del juego según tu progreso)." % len(auto))
+    forms_todas = equipos.optimizar_formaciones(cuenta, conf)
+    forms = [f for f in forms_todas if not f["modo"].get("auto")]
+    forms_auto = [f for f in forms_todas if f["modo"].get("auto")]
     print("Optimizando equipamiento:")
-    eqp = equipamiento.optimizar_equipamiento(cuenta, conf, forms)
+    eqp = equipamiento.optimizar_equipamiento(
+        cuenta, conf, forms + (forms_auto if conf.ajustes.get("optimizar_equipo_auto", "NO").upper() == "SI" else []))
     extras = {
         "cambios": cambios,
         "danio": historial.registrar_batalla(carpeta, cuenta.raw),
@@ -247,6 +282,7 @@ def analizar(interactivo):
         "calibracion": calibracion,
         "rsl": rsl if rsl is not None and rsl.ok else None,
         "datos_juego": dj, "fases_calc": fases_calc,
+        "progreso": {"tabla": tabla_progreso, "formaciones": forms_auto}, "formaciones_modos": forms,
     }
     ruta_limpieza = os.path.join(carpeta, "limpieza.xlsx")
     try:
@@ -281,6 +317,14 @@ if __name__ == "__main__":
         sys.exit(0)
     if orden == "vender":
         sys.exit(enviar_venta())
+    if orden == "base_juego":  # mantenimiento: refresca la copia de datos del juego para quien no tiene RSL Helper
+        from raidopt import fuente_rsl
+        ruta = datosjuego.buscar_rslsim(_rutas_rsl_guardadas()[1], incluir_base=False)
+        if not ruta:
+            print("No se encuentra rslSim.dat (hace falta RSL Helper instalado).")
+            sys.exit(1)
+        print("Guardado: %s" % fuente_rsl.guardar_base_juego(ruta, datosjuego.BASE_JUEGO))
+        sys.exit(0)
     if orden == "actualizar":
         from raidopt import actualizaciones
         actualizaciones.actualizar(BASE, DATOS, _ajustes_guardados(), auto="--auto" in sys.argv)

@@ -5,3 +5,5 @@ __pycache__/
 ~$*.xlsx
 .DS_Store
 cuentas/
+importar/*
+!importar/LEEME.txt

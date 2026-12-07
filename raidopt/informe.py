@@ -273,7 +273,105 @@ def _hojas_extra(wb, cuenta, extras):
                 "(con equipo y reliquia) y otras sin equipo; la app detecta cuál por la velocidad y compara con su cálculo "
                 "equivalente («app»). La diferencia se suma al campeón. En rojo: dato de RSL Helper desactualizado (el "
                 "equipo ha cambiado desde que lo leyó): abre ese campeón con RSL Helper activo para que lo actualice.").font = Font(name=F, italic=True)
+    _hojas_progreso(wb, cuenta, extras)
     return n_inv
+
+
+ESTADO_ES = {"completada": "Completada (repetir la última)", "siguiente": "Siguiente fase", "empezar": "Sin empezar"}
+
+
+def _hojas_progreso(wb, cuenta, extras):
+    """Todo el juego: Progreso (familias de fases), Progreso_Equipos (detalle) y Plan_Cuenta (por campeón)."""
+    prog = extras.get("progreso") or {}
+    tabla = prog.get("tabla") or []
+    if not tabla:
+        return
+    forms = {}
+    for f in prog.get("formaciones") or []:
+        forms.setdefault(f["modo"]["codigo"], f)          # la primera es la mejor puntuada
+    # ---- Detalle: un registro por campeón y modo automático (fuente de los recuentos de Plan_Cuenta)
+    wd = wb.create_sheet("Progreso_Equipos")
+    _cab(wd, 1, ["Código modo", "Tipo", "Orden", "ID", "Campeón", "Nivel", "Estrellas"], [40, 10, 7, 9, 26, 7, 9])
+    rd = 2
+    for cod, f in forms.items():
+        for i, c in enumerate(f["equipo"], 1):
+            for col, v in enumerate([cod, f["modo"]["tipo"], i, c.id, c.nombre, c.nivel, c.estrellas], 1):
+                _celda(wd, rd, col, v)
+            rd += 1
+    wd.freeze_panes = "A2"
+    wd.auto_filter.ref = "A1:G%d" % max(2, rd - 1)
+
+    def equipo_txt(cod):
+        f = forms.get(cod)
+        if not f or not f["equipo"]:
+            return "", None, ""
+        d = f["detalle"]
+        return (", ".join(c.nombre for c in f["equipo"]), d.get("total"), "; ".join(d.get("faltan") or []) or "nada")
+
+    # ---- Progreso por familia de fases
+    ws = wb.create_sheet("Progreso", 2)
+    _cab(ws, 1, ["Familia de fases", "Zona", "Fases hechas", "Total", "% completado", "Fase objetivo", "Estado",
+                 "PREC necesaria", "VEL jefe", "Equipo propuesto", "Puntuación", "Le falta",
+                 "Granja (1 campeón + huecos para subir de nivel)", "Código modo"],
+         [44, 12, 9, 7, 11, 9, 24, 10, 9, 70, 10, 50, 30, 40])
+    modos = {m["codigo"]: m for f in forms.values() for m in [f["modo"]]}
+    orden = {"siguiente": 0, "empezar": 1, "completada": 2}
+    for r, t in enumerate(sorted(tabla, key=lambda t: (t["zona"], orden.get(t["estado"], 3), t["familia"])), 2):
+        eq, punt, falta = equipo_txt(t["codigo"])
+        if not eq and t.get("cubierto"):
+            eq, falta = "Lo cubre tu modo %s: equipo en la hoja Formaciones" % t["cubierto"], ""
+        m = modos.get(t["codigo"]) or {}
+        g = equipo_txt(t["granja"])[0] if t.get("granja") else ""
+        vals = [t["familia"], t["zona"], t["hecha"], t["total"], "=IF(D%d=0,0,C%d/D%d)" % (r, r, r), t["objetivo"],
+                ESTADO_ES.get(t["estado"], t["estado"]), m.get("prec") or "", m.get("vel") or "",
+                eq or "(sin campeones que cumplan: mira «Le falta» o sube de nivel candidatos)", punt, falta, g,
+                t["codigo"]]
+        for col, v in enumerate(vals, 1):
+            _celda(ws, r, col, v, "0%" if col == 5 else ("0.0" if col == 11 else None),
+                   fill=VERDE if (col == 7 and t["estado"] == "completada") else None)
+    n = len(tabla) + 1
+    ws.conditional_formatting.add("E2:E%d" % n, CellIsRule(operator="lessThan", formula=["0.5"], fill=ROJO))
+    ws.freeze_panes = "B2"
+    ws.auto_filter.ref = "A1:N%d" % n
+    ws.cell(row=n + 2, column=1, value="Fases hechas = la más alta con récord en RSL Helper. La fase objetivo es la "
+            "siguiente que te falta (o la última si ya la has completado). PREC y VEL salen de los datos del juego "
+            "(rslSim.dat). En Guerras de Facción solo se proponen campeones de esa facción. Para no generar estos "
+            "modos: Ajustes → modos_automaticos = NO.").font = Font(name=F, italic=True, color="666666")
+
+    # ---- Plan de cuenta: qué campeones sostienen más contenido y qué hacer con ellos
+    wp = wb.create_sheet("Plan_Cuenta", 3)
+    _cab(wp, 1, ["ID", "Campeón", "Rareza", "Facción", "Nivel", "Estrellas", "Formaciones de tus modos",
+                 "Equipos de progreso", "Granjas", "Total apariciones", "Acción sugerida"],
+         [9, 26, 11, 18, 7, 9, 12, 12, 9, 11, 60])
+    ids = []
+    vistos = set()
+    for f in list(extras.get("formaciones_modos") or []) + list(forms.values()):
+        for c in f["equipo"]:
+            if c.id not in vistos:
+                vistos.add(c.id)
+                ids.append(c)
+    apar = {}
+    for f in list(forms.values()) + list(extras.get("formaciones_modos") or []):
+        for c in f["equipo"]:
+            apar[c.id] = apar.get(c.id, 0) + 1
+    ids.sort(key=lambda c: (-apar.get(c.id, 0), c.nombre))
+    for r, c in enumerate(ids, 2):
+        for col, v in enumerate([c.id, c.nombre, c.rareza, c.faccion, c.nivel, c.estrellas], 1):
+            _celda(wp, r, col, v)
+        _celda(wp, r, 7, "=COUNTIF(Formaciones!$D:$D,$A%d)" % r)
+        _celda(wp, r, 8, '=COUNTIFS(Progreso_Equipos!$D:$D,$A%d,Progreso_Equipos!$B:$B,"EQUIPO")' % r)
+        _celda(wp, r, 9, '=COUNTIFS(Progreso_Equipos!$D:$D,$A%d,Progreso_Equipos!$B:$B,"GRANJA")' % r)
+        _celda(wp, r, 10, "=G%d+H%d+I%d" % (r, r, r))
+        _celda(wp, r, 11, '=IF(E%d<60,"Subir a nivel 60 (aparece en "&J%d&" equipos)",IF(F%d<6,'
+                          '"Ascender a 6★ cuando puedas",IF(J%d>=5,"Pieza clave: prioridad de equipo, '
+                          'maestrías y libros","Mantener")))' % (r, r, r, r))
+    m = len(ids) + 1
+    wp.conditional_formatting.add("E2:E%d" % m, CellIsRule(operator="lessThan", formula=["60"], fill=ROJO))
+    wp.freeze_panes = "C2"
+    wp.auto_filter.ref = "A1:K%d" % max(2, m)
+    wp.cell(row=m + 2, column=1, value="Campeones que la app propone en algún equipo (tus modos y todo el juego). Los "
+            "recuentos son fórmulas sobre las hojas Formaciones y Progreso_Equipos: ordena por «Total apariciones» "
+            "para ver en quién invertir primero.").font = Font(name=F, italic=True, color="666666")
 
 
 def generar_excel(ruta, cuenta, conf, formaciones, equipamiento, extras=None):
@@ -428,9 +526,9 @@ def generar_excel(ruta, cuenta, conf, formaciones, equipamiento, extras=None):
                  "PREC (con zona)", "PREC necesaria", "Llega PREC", "Habilidad"], [34, 34, 24, 7, 10, 10, 9, 10, 10, 9, 30])
     r = 2
     for m in conf.modos:
-        if not m["activo"] or m["tipo"] in ("FACCION", "MAZO"):
+        if not m["activo"] or m["tipo"] in ("FACCION", "MAZO") or m.get("auto"):
             continue
-        for tags, _ in conf.requisitos_de(m["codigo"]):
+        for tags, _ in conf.requisitos_de(m["codigo"], m.get("perfil")):
             cands = []
             for c in cuenta.campeones:
                 t = next((x for x in tags if x in c.etiquetas), None)
@@ -770,7 +868,7 @@ def generar_html(ruta, cuenta, conf, formaciones, equipamiento, extras=None):
     partes.append("<details class='blk'><summary>Mínimos de cada modo</summary><div class='c'><table>"
                   "<tr><th>Modo</th><th>PREC</th><th>VEL</th><th>RES</th></tr>")
     for m in conf.modos:
-        if m["activo"]:
+        if m["activo"] and not m.get("auto"):
             partes.append("<tr><td>%s</td><td>%d</td><td>%d</td><td>%d</td></tr>" % (
                 e(m["nombre"]), m["prec"], m["vel"], m["res"]))
     partes.append("</table><p class='s'>Valores de tu configuracion.xlsx. Las stats incluyen Gran Salón, guardianes, maestrías y bendición (RSL Helper), más la zona y la reliquia de cada modo.</p></div></details>")

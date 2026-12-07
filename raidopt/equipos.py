@@ -15,7 +15,7 @@ class Evaluador:
         self.conf = conf
         self.modo = modo
         self.pesos = conf.pesos.get(modo["perfil"], {})
-        self.req = conf.requisitos_de(modo["codigo"])
+        self.req = conf.requisitos_de(modo["codigo"], modo.get("perfil"))
         self.mult = conf.multiplicadores
         jefe = modo["perfil"] in ("CB", "HYDRA", "QUIMERA", "DRAGON")
         def d(c):
@@ -215,12 +215,14 @@ def equipos_de_batallas(cuenta, codigo, maximo=3):
 
 def optimizar_formaciones(cuenta, conf, log=print):
     resultados = []
-    camps = cuenta.campeones
+    todos = cuenta.campeones
     n = conf.ajuste_int("candidatos_por_modo", 16)
     for modo in conf.modos:
+        camps = [c for c in todos if c.faccion == modo["faccion"]] if modo.get("faccion") else todos
         if not modo["activo"]:
             continue
-        log("  · %s" % modo["nombre"])
+        if not modo.get("auto"):
+            log("  · %s" % modo["nombre"])
         if modo["tipo"] == "FACCION":
             facciones = {}
             for c in camps:

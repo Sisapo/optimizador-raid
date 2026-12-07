@@ -20,7 +20,7 @@ STAT_ID = {1: "HP", 2: "ATQ", 3: "DEF", 4: "VEL", 5: "RES", 6: "PREC", 7: "PCRIT
 NOMBRE_DIF = {"9": "Normal", "1": "Normal", "2": "Difícil"}
 
 
-def buscar_rslsim(carpeta=None):
+def buscar_rslsim(carpeta=None, incluir_base=True):
     cands = []
     if carpeta:
         cands.append(os.path.join(carpeta, "rslSim.dat"))
@@ -37,13 +37,28 @@ def buscar_rslsim(carpeta=None):
     for c in cands:
         if os.path.exists(c):
             return c
-    return None
+    return base_incluida() if incluir_base else None
+
+
+BASE_JUEGO = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "recursos",
+                          "datos_juego_base.json.gz")
+
+
+def base_incluida():
+    """Copia reducida de los datos del juego que trae la app, para quien no tiene RSL Helper instalado."""
+    return BASE_JUEGO if os.path.exists(BASE_JUEGO) else None
 
 
 class DatosJuego:
     def __init__(self, ruta):
-        raw = open(ruta, "rb").read().decode("utf-8", "replace").replace("\ufffd", "'")
-        d, _ = json.JSONDecoder().raw_decode(raw)
+        if ruta.endswith(".gz"):
+            import gzip
+            with gzip.open(ruta, "rb") as fh:
+                raw = fh.read()
+        else:
+            with open(ruta, "rb") as fh:
+                raw = fh.read()
+        d, _ = json.JSONDecoder().raw_decode(raw.decode("utf-8", "replace").replace("\ufffd", "'"))
         self.loc = d.get("StaticDataLocalization", {})
         self.heroes = {h["Id"]: h for h in d["HeroData"]["HeroTypes"]}
         self.fases = {s["Id"]: s for s in d["StageData"]["Stages"]}

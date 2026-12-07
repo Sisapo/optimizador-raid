@@ -2,24 +2,37 @@
 
 > Guía rápida en [LEEME.md](LEEME.md).
 
-Herramienta de **solo lectura** para RAID: Shadow Legends. Lee tu cuenta desde los archivos de **RSL Helper** y propone formaciones, equipamiento y limpieza de inventario para cada modo de juego. **No juega por ti ni toca el juego**: las batallas, los cambios de equipo y las ventas los haces tú.
+Herramienta de **solo lectura** para RAID: Shadow Legends. Lee tu cuenta desde los archivos de **RSL Helper** (o desde un archivo de exportación de Gestal, Xtender o RaidExtractor) y propone formaciones, equipamiento y limpieza de inventario para cada modo de juego. **No juega por ti ni toca el juego**: las batallas, los cambios de equipo y las ventas los haces tú.
 
 ## Qué necesitas
 
 | Programa | ¿Obligatorio? | Para qué |
 |---|---|---|
 | **Python 3.10 o superior** ([python.org](https://www.python.org/downloads/), marca *Add Python to PATH*) | Sí | Ejecuta la app |
-| **RSL Helper** | Sí | Fuente de los datos: campeones, artefactos (con ascensión), stats del juego, último uso de cada pieza, fusiones, mercy, registro de batallas y datos del juego (habilidades, sets, fases, reliquias y piedras). También vende lo que apruebes |
+| **RSL Helper** | Recomendado | Fuente de los datos: campeones, artefactos (con ascensión), stats del juego, último uso de cada pieza, fusiones, mercy, registro de batallas y datos del juego (habilidades, sets, fases, reliquias y piedras). También vende lo que apruebes |
+
+| **Gestal Raid Extractor, Xtender o RaidExtractor** | Solo si no usas RSL Helper | Exportación de la cuenta en JSON (campeones y artefactos) en la carpeta `importar` |
 
 Instalación: haz doble clic en **`instalar.bat`** (una sola vez; instala `openpyxl` y `websocket-client`).
 
 > **Raid Toolkit no se usa.** Dejó de actualizarse y ya no funciona con las versiones actuales de RAID. Tampoco sirven para esta app el HellHades Artifact Extractor (sube la cuenta a la web de HellHades, no la deja en tu PC) ni la extracción remota de HellHades (pide el usuario y la contraseña de tu cuenta de RAID; no recomendado).
 
+### Sin RSL Helper: archivo de exportación
+
+Si un compañero no usa RSL Helper, puede exportar su cuenta con otra herramienta y dejar el archivo (`.json`, o un `.zip` que lo contenga) en la carpeta **`importar`** de la app. Se usa el más reciente; también puedes indicar la ruta en `Ajustes → archivo_importacion`.
+
+- Formato admitido: el JSON «de cuenta» de RaidExtractor (`heroes` + `artifacts`), que es el que manejan las herramientas de extracción, con sus variantes habituales de nombres (`champions`, `gear`, `faction`, `stars`, artefactos dentro de cada campeón, porcentajes como `15` o `0.15`…).
+- `Ajustes → fuente_datos`: `AUTO` (RSL Helper y, si no está, el archivo), `RSLHELPER` o `ARCHIVO`.
+- Los datos del juego (habilidades, sets, fases) salen de `rslSim.dat` si RSL Helper está instalado; si no, de la copia reducida que trae la app (`recursos/datos_juego_base.json.gz`).
+- Con un archivo no hay calibración con las stats del juego, récords de fases ni batallas grabadas: el progreso y los equipos reales salen mejor con RSL Helper. Puedes completar tus equipos en `Equipos_Fijos` o `Batallas_Manuales`.
+- La app **solo lee el archivo**. Xtender incluye batalla automática: la app no la usa ni la usará (es una herramienta de análisis, no de juego automático).
+
 ### De dónde sale cada dato
 
 | Dato | Origen |
 |---|---|
-| Campeones, artefactos, ascensiones, sets (también los variables con accesorios) | RSL Helper (base de datos de la cuenta y `rslSim.dat`) |
+| Campeones, artefactos, ascensiones, sets (también los variables con accesorios) | RSL Helper (base de datos de la cuenta y `rslSim.dat`) o archivo de exportación |
+| Progreso en cada parte del juego (fase más alta superada) | Récords de fases que guarda RSL Helper |
 | Gran Salón por afinidad, guardianes, maestrías, bendición, empoderamiento, arena clásica, reliquia | Ya van incluidos en las stats que guarda RSL Helper; la app los aplica con la **calibración** (detecta si RSL Helper guardó el total de la ficha o las stats sin equipo) |
 | Area Bonuses del Gran Salón por zona | Hoja `Bonos_Zona` (la rellenas tú una vez) |
 | Reliquia y nivel de cada campeón | Hoja `Reliquias` (nombre y nivel; las stats salen solas del catálogo del juego) |
@@ -90,6 +103,9 @@ La app vuelve a proponer la revisión si tienes legendarios o épicos nuevos (po
 |---|---|
 | Resumen | Puntuación de cada formación, qué le falta (efectos y precisión) y totales |
 | Cambios | Qué ha cambiado desde la ejecución anterior (campeones nuevos o que ya no están, subidas, empoderamiento, bendición, equipo, almacén) |
+| Progreso | Todo el juego por familias de fases (campaña por dificultad, cada dungeon normal y difícil, cada facción de Guerras de Facción, Doom Tower, Cursed City): fases hechas, % completado (fórmula), siguiente fase, PREC/VEL que pide, equipo propuesto, qué le falta y granja de 1 campeón con huecos para subir de nivel. Si una fase ya la cubre un modo tuyo, remite a él. `Ajustes → modos_automaticos = NO` lo desactiva |
+| Plan_Cuenta | Campeones que aparecen en algún equipo propuesto, ordenados por nº de apariciones (fórmulas sobre Formaciones y Progreso_Equipos) y acción sugerida: subir a 60, ascender a 6★ o pieza clave (prioridad de equipo, maestrías y libros) |
+| Progreso_Equipos | Detalle de cada equipo de la hoja Progreso (un registro por campeón), fuente de los recuentos de Plan_Cuenta |
 | Referencias | Mínimos de cada modo (enlazados a Fases_Calculadas); si cambias uno, las columnas «Cumple» se recalculan |
 | Fases_Calculadas | Enemigos de cada fase con su RES, PREC y VEL, y la precisión necesaria |
 | Campeones | Stats y efectos de todos tus campeones |

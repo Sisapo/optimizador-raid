@@ -180,10 +180,16 @@ AJUSTES = [
     ("ancho_busqueda", 250, "Combinaciones parciales que se conservan en cada paso (más = mejor y más lento)"),
     ("mejora_minima_pct", 5, "Solo se propone cambiar el equipo si mejora al menos este % (evita cambios inútiles)"),
     ("equipos_hydra", 3, "Nº de equipos distintos para Hydra (uno por llave)"),
+    ("fuente_datos", "AUTO", "De dónde se lee la cuenta: AUTO = RSL Helper y, si no está, el archivo de la carpeta "
+     "«importar»; RSLHELPER = solo RSL Helper; ARCHIVO = solo archivo de exportación (Gestal, Xtender, RaidExtractor…)"),
+    ("archivo_importacion", "", "Archivo o carpeta con la exportación de la cuenta (vacío = carpeta «importar» de la app)"),
     ("rslhelper_carpeta", "", "Carpeta Config de RSL Helper (vacío = %APPDATA%\\RslHelper\\Config)"),
     ("rslhelper_instalacion", "", "Carpeta donde está instalado RSL Helper (vacío = buscarla sola). De ahí se lee rslSim.dat"),
     ("minimos_automaticos", "SI", "SI = calcular PREC mínima de cada modo con los datos del juego (la fase más exigente o la más reciente)"),
     ("rslhelper_puerto", 8080, "Puerto WebSocket de RSL Helper (Sellfile Creator)"),
+    ("modos_automaticos", "SI", "SI = además de la hoja Modos, la app crea un modo por cada familia de fases del juego "
+     "(campaña, dungeons normal/difícil, cada facción, Doom Tower, Cursed City) según tu progreso, con su granja"),
+    ("optimizar_equipo_auto", "NO", "SI = también optimiza el equipamiento de los modos automáticos (mucho más lento)"),
     ("optimizar_equipo_fw", "NO", "SI = también optimiza el equipo de cada facción de Guerras de Facción (más lento)"),
     ("comprobar_actualizaciones", "SI", "SI = avisa (una vez al día) si hay una versión nueva de la app en GitHub"),
     ("actualizar_automaticamente", "SI", "SI = al arrancar, la app se actualiza sola desde GitHub (una vez al día; "
@@ -590,6 +596,18 @@ def nombre_en(nombre, claves):
     return any(nombre_coincide(k, nombre) for k in claves)
 
 
+# Requisitos de los modos automáticos, según el perfil de la fase
+REQUISITOS_PERFIL = {
+    "FK_DIFICIL": [("CONGELAR", 40), ("MULTIGOLPE", 20), ("CURACION|REVIVIR|ESCUDO|INMORTAL", 20)],
+    "ARANA_DIFICIL": [("AOE", 30), ("ACTIVAR_DOT|QUEMADURA_HP", 20), ("CURACION|REVIVIR|ESCUDO|INMORTAL", 15)],
+    "ARANA": [("AOE", 30), ("CURACION|REVIVIR|ESCUDO", 10)],
+    "DRAGON": [("BAJA_DEF", 20), ("CURACION|REVIVIR|ESCUDO", 15)],
+    "CB": [("BAJA_DEF", 25), ("CURACION|REVIVIR|ESCUDO|INMORTAL", 20)],
+    "FASES": [("CURACION|REVIVIR|ESCUDO|INMORTAL", 15), ("AOE", 10)],
+    "GRANJA": [("CURACION|ROBO_VIDA|SANGUIJUELA|INMORTAL|ESCUDO", 40), ("AOE", 25)],
+}
+
+
 class Config:
     def __init__(self, ruta):
         if not os.path.exists(ruta):
@@ -801,11 +819,13 @@ class Config:
         except ValueError:
             return defecto
 
-    def requisitos_de(self, codigo):
+    def requisitos_de(self, codigo, perfil=None):
         out = []
         for patron, tags, pen in self.requisitos:
             if patron == codigo or (patron.endswith("*") and codigo.startswith(patron[:-1])):
                 out.append((tags, pen))
+        if not out and codigo.startswith("AUTO") and perfil:   # modos automáticos: requisitos según el perfil
+            out = [(t.split("|"), float(p)) for t, p in REQUISITOS_PERFIL.get(perfil, [])]
         return out
 
     def bono_gran_salon(self, afinidad):

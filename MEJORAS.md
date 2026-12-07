@@ -13,7 +13,9 @@ python optimizador.py analizar           # genera el informe en informes/
 
 | Archivo | Qué hace |
 |---|---|
-| `optimizador.py` | Punto de entrada: `todo`, `extraer`, `analizar`, `configurar`, `vender`, `actualizar` |
+| `optimizador.py` | Punto de entrada: `todo`, `extraer`, `analizar`, `configurar`, `vender`, `actualizar`, `base_juego` (mantenimiento: refresca `recursos/datos_juego_base.json.gz` desde `rslSim.dat`) |
+| `raidopt/fuente_json.py` | Fuente alternativa: archivo de exportación JSON/ZIP (Gestal, Xtender, RaidExtractor) en `importar/` → `datos/cuenta.json` |
+| `raidopt/progreso.py` | Todo el juego: un modo de progreso (siguiente fase) y otro de granja por cada familia de fases (campaña, dungeons, cada facción, Doom Tower, Cursed City) según los récords de RSL Helper |
 | `raidopt/fuente_rsl.py` | Lee la cuenta de RSL Helper (copia de su SQLite + `rslSim.dat`) y genera `datos/cuenta.json` y `datos/estatico.json`: campeones, artefactos con ascensión, habilidades, sets (también variables) y batallas grabadas (`battlelogs/<cuenta>/*.jsonl.z`: equipo, stats en combate, enfriamientos) |
 | `raidopt/rslhelper.py` | Datos extra de RSL Helper (stats sin equipo para calibrar, último uso, bloqueos, mercy del .ini, fusions.json) y envío de la selección aprobada (`selectArtifacts`, puerto 8080) |
 | `raidopt/datosjuego.py` | Datos del juego (`rslSim.dat`): enemigos por fase, PREC necesaria y catálogo de reliquias y piedras |
@@ -43,7 +45,9 @@ python optimizador.py analizar           # genera el informe en informes/
 9. **Mercy de Primal, Prism y Remnant**: faltan reglas contrastadas en la hoja `Mercy`.
 10. **Comprobar el envío a RSL Helper**: verificar con más versiones de RSL Helper cómo trata `selectArtifacts` en modo venta.
 11. **Interfaz web local** para elegir modo y bloquear o forzar campeones sin editar el Excel.
-12. **Pruebas automáticas** (pytest) del cálculo de stats, etiquetas y limpieza.
+12. **Formatos de Gestal y Xtender**: ajustar `fuente_json.py` con archivos reales de exportación de ambas herramientas (enviadlos por `reportar.bat` o Discord, sin datos de inicio de sesión).
+13. **Arena**: añadir un perfil de arena clásica/en directo (orientativo).
+14. **Pruebas automáticas** (pytest) del cálculo de stats, etiquetas y limpieza.
 
 ## Reglas del proyecto
 

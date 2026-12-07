@@ -134,6 +134,95 @@ def _registro_valido(b, carpeta_rsl, player):
     return r
 
 
+def cargar_sim(ruta):
+    """Lee rslSim.dat de RSL Helper o la copia reducida que trae la app (recursos/datos_juego_base.json.gz)."""
+    if ruta.endswith(".gz"):
+        import gzip
+        with gzip.open(ruta, "rb") as fh:
+            raw = fh.read()
+    else:
+        with open(ruta, "rb") as fh:
+            raw = fh.read()
+    d, _ = json.JSONDecoder().raw_decode(raw.decode("utf-8", "replace"))
+    return d
+
+
+def _txt_de(d):
+    loc = d.get("StaticDataLocalization", {})
+    return lambda o: loc.get(o.get("Key"), o.get("DefaultValue", "")) if isinstance(o, dict) else str(o)
+
+
+def stats_base(t, estrellas, nivel):
+    """Stats sin equipo de un tipo de campeón a sus estrellas y nivel (datos del juego)."""
+    forma = (t.get("Forms") or [{}])[0]
+    b = forma.get("BaseStats", {})
+    m = _mult(int(estrellas or 6), int(nivel or 60))
+    return {"health": round(b.get("Health", 0) / Q * m * 15),
+            "attack": round(b.get("Attack", 0) / Q * m), "defense": round(b.get("Defence", 0) / Q * m),
+            "speed": b.get("Speed", 0) / Q, "resistance": b.get("Resistance", 0) / Q,
+            "accuracy": b.get("Accuracy", 0) / Q, "criticalChance": b.get("CriticalChance", 0) / Q,
+            "criticalDamage": b.get("CriticalDamage", 0) / Q}
+
+
+def estatico_desde_sim(d, usados):
+    """Datos estáticos en el formato de la app (tipos de campeón, habilidades usadas y sets)."""
+    txt = _txt_de(d)
+    tipos = {h["Id"]: h for h in d["HeroData"]["HeroTypes"]}
+    habil = {s["Id"]: s for s in d["SkillData"]["SkillTypes"]}
+    hero_types = {}
+    for i, t in tipos.items():
+        forma = (t.get("Forms") or [{}])[0]
+        hero_types[i] = {"typeId": i, "name": {"localizedValue": txt(t.get("Name", {}))},
+                         "faction": FACCION.get(t.get("Fraction"), "Unknown"), "rarity": RAREZA.get(t.get("Rarity"), ""),
+                         "affinity": AFINIDAD.get(forma.get("Element"), ""),
+                         "forms": [{"skillTypeIds": forma.get("SkillTypeIds", [])}]}
+    skill_types = {i: _habilidad(habil[i], txt(habil[i].get("Name", {}))) for i in usados if i in habil}
+    set_kinds = {}
+    for s in d["ArtifactData"].get("SetInfos", []):
+        sid = s.get("ArtifactSetKindId")
+        sb = s.get("StatBonus")
+        bonos = sb if isinstance(sb, list) else ([sb] if sb else [])
+        set_kinds[str(sid)] = {"setKindId": str(sid), "artifactCount": s.get("ArtifactCount", 2),
+                               "name": {"localizedValue": txt(s.get("Name", {})) or (SETS[sid] if sid < len(SETS) else str(sid))},
+                               "statBonuses": [{"kind": STAT.get(x.get("StatKindId")), "absolute": bool(x.get("IsAbsolute")),
+                                                "value": float(x.get("Value", 0)) / Q} for x in bonos if x],
+                               # Sets variables (Stone Skin, Feral…): bonos acumulados según nº de piezas, accesorios incluidos
+                               "variable": [{"piezas": sub.get("ArtifactCount", 0),
+                                             "statBonuses": [{"kind": STAT.get(x.get("StatKindId")),
+                                                              "absolute": bool(x.get("IsAbsolute")),
+                                                              "value": float(x.get("Value", 0)) / Q}
+                                                             for x in sub.get("StatBonuses") or [] if x]}
+                                            for sub in s.get("SubSetInfos") or []]}
+    return {"heroTypes": hero_types, "skillTypes": skill_types, "artifactData": {"setKinds": set_kinds}}
+
+
+def nivel_max_habilidad(d):
+    habil = {s["Id"]: s for s in d["SkillData"]["SkillTypes"]}
+    return lambda i: len(habil.get(i, {}).get("SkillLevelBonuses") or []) + 1
+
+
+def guardar_base_juego(ruta_sim, destino):
+    """Copia reducida de los datos del juego (para quien no tenga RSL Helper): tipos de campeón, habilidades,
+    fases, sets y reliquias, sin textos traducidos. La genera el mantenedor con RSL Helper instalado."""
+    import gzip
+    d = cargar_sim(ruta_sim)
+    sub = {k: d[k] for k in ("HeroData", "SkillData", "StageData", "ArtifactData", "RelicData") if k in d}
+    txt = _txt_de(d)
+    rd = d.get("RelicData", {})
+    for grupo in (d["HeroData"]["HeroTypes"], d["SkillData"]["SkillTypes"], d["ArtifactData"].get("SetInfos", []),
+                  rd.get("RelicTypes", []), rd.get("RelicStoneTypes", [])):
+        for x in grupo:  # textos ya traducidos (inglés) para no depender de la tabla de textos
+            for k in ("Name", "Description"):
+                if isinstance(x.get(k), dict):
+                    x[k] = {"DefaultValue": txt(x[k])}
+    sub["HeroData"] = {"HeroTypes": d["HeroData"]["HeroTypes"]}
+    sub["SkillData"] = {"SkillTypes": d["SkillData"]["SkillTypes"]}
+    os.makedirs(os.path.dirname(destino), exist_ok=True)
+    with gzip.open(destino, "wb", compresslevel=9) as fh:
+        fh.write(json.dumps(sub, separators=(",", ":"), ensure_ascii=False).encode("utf-8"))
+    return destino
+
+
 def construir(carpeta_datos, carpeta_rsl=None, ruta_sim=None):
     """Genera cuenta.json y estatico.json desde RSL Helper. Devuelve (n_campeones, n_artefactos)."""
     from .datosjuego import buscar_rslsim
@@ -148,10 +237,8 @@ def construir(carpeta_datos, carpeta_rsl=None, ruta_sim=None):
     player = os.path.basename(dbs[-1]).split("_RSLHelper.db")[0]
     tmp = os.path.join(tempfile.gettempdir(), "optimizador_rsl_fuente.db")
     shutil.copy2(dbs[-1], tmp)
-    raw = open(ruta_sim, "rb").read().decode("utf-8", "replace")
-    d, _ = json.JSONDecoder().raw_decode(raw)
-    loc = d.get("StaticDataLocalization", {})
-    txt = lambda o: loc.get(o.get("Key"), o.get("DefaultValue", "")) if isinstance(o, dict) else str(o)
+    d = cargar_sim(ruta_sim)
+    txt = _txt_de(d)
     tipos = {h["Id"]: h for h in d["HeroData"]["HeroTypes"]}
     habil = {s["Id"]: s for s in d["SkillData"]["SkillTypes"]}
 
@@ -161,6 +248,11 @@ def construir(carpeta_datos, carpeta_rsl=None, ruta_sim=None):
         champs = [dict(zip(cc, r)) for r in con.execute("select * from Champs")]
         ca = [r[1] for r in con.execute("pragma table_info(Artifacts)")]
         arts = [dict(zip(ca, r)) for r in con.execute("select * from Artifacts")]
+        try:  # fases que has jugado (récord de turnos por fase): sirve para saber hasta dónde llegas en cada modo
+            records = [{"fase": int(r[0]), "turnos": r[2]} for r in con.execute("select ID, Time, Turns from AccRecords")
+                       if r[0]]
+        except sqlite3.Error:
+            records = []
         try:  # registro de batallas de RSL Helper (si lo tienes activado)
             cb = [r[1] for r in con.execute("pragma table_info(BattleLogs)")]
             batallas = [dict(zip(cb, r)) for r in con.execute(
@@ -219,37 +311,14 @@ def construir(carpeta_datos, carpeta_rsl=None, ruta_sim=None):
             "artifacts": por_campeon.get(c["ID"], []), "masteries": [],
         })
 
-    # ---- datos estáticos en el formato de la app
-    hero_types = {}
-    for i, t in tipos.items():
-        forma = (t.get("Forms") or [{}])[0]
-        hero_types[i] = {"typeId": i, "name": {"localizedValue": txt(t.get("Name", {}))},
-                         "faction": FACCION.get(t.get("Fraction"), "Unknown"), "rarity": RAREZA.get(t.get("Rarity"), ""),
-                         "affinity": AFINIDAD.get(forma.get("Element"), ""),
-                         "forms": [{"skillTypeIds": forma.get("SkillTypeIds", [])}]}
     usados = {s for h in heroes for s in [x["typeId"] for x in h["skills"]]}
-    skill_types = {i: _habilidad(habil[i], txt(habil[i].get("Name", {}))) for i in usados if i in habil}
-    set_kinds = {}
-    for s in d["ArtifactData"].get("SetInfos", []):
-        sid = s.get("ArtifactSetKindId")
-        sb = s.get("StatBonus")
-        bonos = sb if isinstance(sb, list) else ([sb] if sb else [])
-        set_kinds[str(sid)] = {"setKindId": str(sid), "artifactCount": s.get("ArtifactCount", 2),
-                               "name": {"localizedValue": txt(s.get("Name", {})) or (SETS[sid] if sid < len(SETS) else str(sid))},
-                               "statBonuses": [{"kind": STAT.get(x.get("StatKindId")), "absolute": bool(x.get("IsAbsolute")),
-                                                "value": float(x.get("Value", 0)) / Q} for x in bonos if x],
-                               # Sets variables (Stone Skin, Feral…): bonos acumulados según nº de piezas, accesorios incluidos
-                               "variable": [{"piezas": sub.get("ArtifactCount", 0),
-                                             "statBonuses": [{"kind": STAT.get(x.get("StatKindId")),
-                                                              "absolute": bool(x.get("IsAbsolute")),
-                                                              "value": float(x.get("Value", 0)) / Q}
-                                                             for x in sub.get("StatBonuses") or [] if x]}
-                                            for sub in s.get("SubSetInfos") or []]}
+    estatico = estatico_desde_sim(d, usados)
 
     os.makedirs(carpeta_datos, exist_ok=True)
     volcado = {"heroes": heroes, "artifacts": artefactos,
                "_extraido": datetime.now().isoformat(timespec="seconds"), "_fuente": "RSL Helper",
                "_cuenta": {"name": player, "id": player},
+               "_records": records,
                "_batallas_rsl": [dict({k: b.get(k) for k in ("BattleId", "StartedAt", "ContentKind", "StageId",
                                                              "Element", "Difficulty", "BossTurns", "TeamTurns",
                                                              "TotalDamage", "Result", "DurationMs")},
@@ -258,6 +327,5 @@ def construir(carpeta_datos, carpeta_rsl=None, ruta_sim=None):
     with open(os.path.join(carpeta_datos, "cuenta.json"), "w", encoding="utf-8") as f:
         json.dump(volcado, f, ensure_ascii=False)
     with open(os.path.join(carpeta_datos, "estatico.json"), "w", encoding="utf-8") as f:
-        json.dump({"heroTypes": hero_types, "skillTypes": skill_types, "artifactData": {"setKinds": set_kinds}},
-                  f, ensure_ascii=False)
+        json.dump(estatico, f, ensure_ascii=False)
     return len(heroes), len(artefactos)

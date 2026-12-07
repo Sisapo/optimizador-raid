@@ -1,0 +1,3 @@
+Deja aquí el archivo de exportación de tu cuenta (JSON o ZIP) si no usas RSL Helper:
+Gestal Raid Extractor, Xtender, RaidExtractor u otra herramienta que exporte el formato «heroes + artifacts».
+La app usa el más reciente. Esta carpeta no se sube a GitHub.
