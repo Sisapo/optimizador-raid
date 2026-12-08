@@ -230,23 +230,29 @@ def _hojas_extra(wb, cuenta, extras):
         ws.freeze_panes = "A5"
         # catálogos
         ws = wb.create_sheet("Catalogo_Reliquias")
-        _cab(ws, 1, ["Reliquia", "Rareza", "Stat 1 (nv 0)", "Stat 2 (nv 9)", "Stat 3 (nv 15)", "Huecos de piedra",
+        _cab(ws, 1, ["Reliquia", "Rareza", "Stat 1 (nv 0)", "Stat 2 (nv 9)", "Stat 3 (nv 15)", "Huecos de piedra (forma)",
                      "Stats a nivel 9", "Stats a nivel 15", "Habilidad"], [26, 8, 11, 11, 11, 10, 24, 30, 100])
         for r, x in enumerate(sorted(dj.catalogo_reliquias(), key=lambda x: x["nombre"]), 2):
             st = x["stats"] + [""] * 3
             n9 = dj.bonos_reliquia(x["nombre"], 9) or {}
             n15 = dj.bonos_reliquia(x["nombre"], 15) or {}
             fmt = lambda b: ", ".join("%s +%d%s" % (k, round(v), "%" if k in ("PCRIT", "DCRIT") else "") for k, v in b.items())
-            for col, v in enumerate([x["nombre"], x["rareza"], st[0], st[1], st[2], x["huecos"], fmt(n9), fmt(n15),
+            for col, v in enumerate([x["nombre"], x["rareza"], st[0], st[1], st[2], x.get("formas_huecos") or x["huecos"], fmt(n9), fmt(n15),
                                      x["descripcion"]], 1):
                 _celda(ws, r, col, v)
         ws.freeze_panes = "B2"
         ws.auto_filter.ref = "A1:I%d" % (len(dj.catalogo_reliquias()) + 1)
         ws = wb.create_sheet("Catalogo_Piedras")
-        _cab(ws, 1, ["Piedra", "Rareza", "Efecto"], [26, 8, 110])
-        for r, x in enumerate(sorted(dj.catalogo_piedras(), key=lambda x: x["nombre"]), 2):
-            for col, v in enumerate([x["nombre"], x["rareza"], x["descripcion"]], 1):
+        _cab(ws, 1, ["Piedra", "Rareza", "Efecto", "Forma"], [26, 8, 110, 12])
+        vistas = set()
+        r = 2
+        for x in sorted(dj.catalogo_piedras(), key=lambda x: (x["nombre"], -int(x["rareza"] or 0))):
+            if x["nombre"] in vistas:  # mismo nombre en varias rarezas: basta una fila para buscar el efecto
+                continue
+            vistas.add(x["nombre"])
+            for col, v in enumerate([x["nombre"], x["rareza"], x["descripcion"], x["forma"]], 1):
                 _celda(ws, r, col, v)
+            r += 1
         ws.freeze_panes = "B2"
 
     # ---- Calibración con stats del juego (RSL Helper)
@@ -275,7 +281,38 @@ def _hojas_extra(wb, cuenta, extras):
                 "equipo ha cambiado desde que lo leyó): abre ese campeón con RSL Helper activo para que lo actualice.").font = Font(name=F, italic=True)
     _hojas_progreso(wb, cuenta, extras)
     _hoja_reliquias_vistas(wb, extras)
+    _hoja_piedras_libres(wb, extras)
     return n_inv
+
+
+def _hoja_piedras_libres(wb, extras):
+    """Inventario de piedras (hoja Piedras de la configuración) con el efecto del catálogo y el total libre por forma."""
+    piedras = [p for p in extras.get("piedras") or [] if p["libres"] or p["engastadas"]]
+    if not piedras:
+        return
+    ws = wb.create_sheet("Piedras_Libres")
+    orden = {"Mythic": 0, "Mítica": 0, "Legendary": 1, "Legendaria": 1, "Epic": 2, "Épica": 2, "Rare": 3, "Rara": 3}
+    piedras.sort(key=lambda p: (p["forma"], orden.get(p["rareza"], 9), -p["libres"], p["nombre"]))
+    _cab(ws, 1, ["Piedra", "Rareza", "Forma", "Libres", "Engastadas", "Efecto (Catalogo_Piedras)"],
+         [28, 11, 12, 8, 11, 110])
+    hay_cat = "Catalogo_Piedras" in wb.sheetnames
+    for r, p in enumerate(piedras, 2):
+        for col, v in enumerate([p["nombre"], p["rareza"], p["forma"], p["libres"], p["engastadas"]], 1):
+            _celda(ws, r, col, v)
+        _celda(ws, r, 6, '=IFERROR(INDEX(Catalogo_Piedras!$C:$C,MATCH($A%d,Catalogo_Piedras!$A:$A,0)),"")' % r
+               if hay_cat else p["nota"])
+    n = len(piedras) + 1
+    ws.freeze_panes = "B2"
+    ws.auto_filter.ref = "A1:F%d" % n
+    r0 = n + 2
+    _cab(ws, r0, ["Forma", "Libres", "Engastadas"], [28, 11, 12])
+    for i, forma in enumerate(["Circular", "Triangular", "Cuadrada", "Diamante", "Pentagonal"], r0 + 1):
+        _celda(ws, i, 1, forma)
+        _celda(ws, i, 2, '=SUMIF($C$2:$C$%d,$A%d,$D$2:$D$%d)' % (n, i, n))
+        _celda(ws, i, 3, '=SUMIF($C$2:$C$%d,$A%d,$E$2:$E$%d)' % (n, i, n))
+    ws.cell(row=r0 + 7, column=1, value="Una piedra solo encaja en un hueco de su misma forma (los huecos de cada "
+            "reliquia están en Catalogo_Reliquias). Inventario copiado del Relic Index de RSL Helper en la hoja Piedras "
+            "de tu configuración.").font = Font(name=F, italic=True, color="666666")
 
 
 def _hoja_reliquias_vistas(wb, extras):

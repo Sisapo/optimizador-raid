@@ -315,7 +315,7 @@ REGLAS_LIMPIEZA = [
     ("dias_obsoleto", 180, "Artefacto libre que nadie ha equipado en estos días (dato de RSL Helper) = obsoleto"),
 ]
 CUENTA_HOJAS = ("GranSalon_Niveles", "Bonos_Zona", "Guardianes", "Reliquias", "Ajustes_Campeon", "Equipos_Fijos",
-                "Batallas_Manuales")
+                "Batallas_Manuales", "Piedras")
 
 
 def _cabecera(ws, titulos, anchos):
@@ -350,6 +350,26 @@ def _hoja_batallas(wb, filas=None):
     return ws
 
 
+PIEDRAS = [  # piedra, rareza, forma, libres, engastadas, nota
+    ("EJEMPLO Boss Slayer", "Mythic", "Circular", 0, 2, "Relic Index de RSL Helper → Stones: cuenta las libres (free) y engastadas"),
+]
+FORMAS_PIEDRA = {1: "Circular", 2: "Triangular", 3: "Cuadrada", 4: "Diamante", 5: "Pentagonal"}
+
+
+def _hoja_piedras(wb, filas=None):
+    ws = wb.create_sheet("Piedras", wb.sheetnames.index("Reliquias") + 1 if "Reliquias" in wb.sheetnames else None)
+    _cabecera(ws, ["Piedra (nombre en inglés del juego)", "Rareza", "Forma", "Libres", "Engastadas", "Nota"],
+              [30, 11, 12, 8, 11, 70])
+    lista = PIEDRAS if filas is None else filas
+    for r, x in enumerate(lista, 2):
+        _fila(ws, r, x)
+    ws.cell(row=len(lista) + 3, column=1,
+            value="Inventario de piedras de reliquia (RSL Helper no lo guarda en archivo: cópialo de su Relic Index → "
+                  "Stones). Una piedra solo encaja en un hueco de su misma forma. El informe (hoja Piedras_Libres) añade "
+                  "el efecto de cada una y el total libre por forma.").font = Font(name=F, italic=True)
+    return ws
+
+
 def asegurar_hojas(ruta):
     """Añade a una configuración antigua las hojas nuevas (vacías). No toca nada más. Devuelve las añadidas."""
     wb = load_workbook(ruta)
@@ -357,6 +377,9 @@ def asegurar_hojas(ruta):
     if "Batallas_Manuales" not in wb.sheetnames:
         _hoja_batallas(wb, [])
         nuevas.append("Batallas_Manuales")
+    if "Piedras" not in wb.sheetnames:
+        _hoja_piedras(wb, [])
+        nuevas.append("Piedras")
     if nuevas:
         wb.save(ruta)
     return nuevas
@@ -543,6 +566,7 @@ def _crear(ruta):
                   "fijar otro equipo (esta hoja manda). Se optimiza ESE equipo y la propuesta de la app sale aparte.").font = Font(name=F, italic=True)
 
     _hoja_batallas(wb)
+    _hoja_piedras(wb)
 
     ws = wb.create_sheet("Mercy")
     _cabecera(ws, ["Fragmento", "Rareza", "Tiradas para activar", "Prob. base %", "Incremento % por tirada",
@@ -747,6 +771,15 @@ class Config:
         if "Equipos_Fijos" in wb.sheetnames:
             for r in filas("Equipos_Fijos"):
                 self.fijos[str(r[0]).strip()] = [str(x).strip() for x in r[1:7] if x not in (None, "")]
+        self.piedras = []
+        if "Piedras" in wb.sheetnames:
+            for r in filas("Piedras"):
+                r = list(r) + [None] * 6
+                if not r[0] or str(r[0]).upper().startswith("EJEMPLO"):
+                    continue
+                n = lambda x: int(float(x)) if x not in (None, "") else 0
+                self.piedras.append({"nombre": str(r[0]).strip(), "rareza": r[1] or "", "forma": r[2] or "",
+                                     "libres": n(r[3]), "engastadas": n(r[4]), "nota": r[5] or ""})
         self.batallas_manuales = []
         if "Batallas_Manuales" in wb.sheetnames:
             for r in filas("Batallas_Manuales"):

@@ -280,7 +280,16 @@ def optimizar_formaciones(cuenta, conf, log=print):
                     tuyos.append(("TU EQUIPO (batalla del %s%s)" % (b["fecha"], ", %s de daño" % _cifra(b["danio"])
                                                                    if b["danio"] else ""), eq, avisos))
             if tuyos:
+                record = 0
                 for etiqueta, eq, avisos in tuyos:
+                    # mejor resultado real (batallas grabadas o anotadas a mano) de ESE equipo en ese modo
+                    ids = {c.id for c in eq}
+                    real = max([b.get("TotalDamage") or 0 for b in cuenta.raw.get("_batallas_rsl") or []
+                                if b.get("codigo") == modo["codigo"] and b.get("equipo")
+                                and {h.get("id") for h in b["equipo"]} == ids] + [0])
+                    record = max(record, real)
+                    if real and "de daño" not in etiqueta:
+                        etiqueta += " · récord real %s de daño" % _cifra(real)
                     r = _resultado(modo, modo["nombre"] + " — " + etiqueta, eq, ev)
                     r["fijo"] = True
                     r["puntuacion_actual"], r["sustituciones"] = sustituciones(ev, eq, camps)
@@ -288,8 +297,13 @@ def optimizar_formaciones(cuenta, conf, log=print):
                     resultados.append(r)
                 prop = mejor_equipo(ev, camps, modo["tamano"], n)
                 if prop:
-                    rp = _resultado(modo, modo["nombre"] + " — propuesta alternativa", prop, ev)
+                    rp = _resultado(modo, modo["nombre"] + (" — propuesta alternativa (teórica, sin probar)" if record
+                                                             else " — propuesta alternativa"), prop, ev)
                     rp["alternativa"] = True
+                    if record:
+                        rp["detalle"]["faltan"].insert(0, "Puntuación teórica de la app: NO es comparable con el "
+                                                          "resultado real de tu equipo (%s de daño). Manda tu equipo; "
+                                                          "esta solo sirve para experimentar." % _cifra(record))
                     resultados.append(rp)
                 continue
             veces = conf.ajuste_int("equipos_hydra", 1) if modo["codigo"].startswith("HYDRA") else 1

@@ -291,11 +291,15 @@ class DatosJuego:
             stats = [STAT_ID.get(s, str(s)) for s in r.get("StatsBonus", [])]
             out.append({"id": r["Id"], "nombre": self.txt(r["Name"]), "rareza": r.get("Rarity"),
                         "stats": stats, "stat_ids": r.get("StatsBonus", []), "huecos": len(r.get("Sockets", [])),
+                        "formas_huecos": ", ".join(__import__("raidopt.config", fromlist=["x"]).FORMAS_PIEDRA.get(k, str(k))
+                                                   for k in r.get("Sockets", [])),
                         "descripcion": _limpio(self.txt(r["Description"]))})
         return out
 
     def catalogo_piedras(self):
-        return [{"id": p["Id"], "nombre": self.txt(p["Name"]), "rareza": p.get("Rarity"),
+        from .config import FORMAS_PIEDRA
+        return [{"id": p["Id"], "nombre": self.txt(p["Name"]).replace("\ufffd", "'"), "rareza": p.get("Rarity"),
+                 "forma": FORMAS_PIEDRA.get(p.get("Shape"), ""),
                  "descripcion": _limpio(self.txt(p["Description"]))} for p in self.piedras]
 
     def nivel_estimado_reliquia(self, reliquia_id):
