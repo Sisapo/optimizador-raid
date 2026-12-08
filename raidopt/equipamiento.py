@@ -303,9 +303,12 @@ def optimizar_equipamiento(cuenta, conf, formaciones, log=print):
             # Hoy no cumple algún mínimo: cambios mínimos sobre su equipo actual, perdiendo el menor daño posible
             # (p. ej. RES de Titus en Quimera). Mejor que rehacer todo el equipo.
             rep = _reparar(c, obj, por_ranura, cuenta)
-            if rep:
-                mejor, mejor_stats = rep
+            beam_ok = mejor_stats is not None and all(mejor_stats[s_] >= m for s_, m in obj.min.items())
+            if rep and not (beam_ok and obj.valor(mejor_stats) > obj.valor(rep[1])):
+                mejor, mejor_stats = rep   # la reparación mínima rinde igual o más que rehacer el equipo
                 rechazar = False
+            elif beam_ok:
+                rechazar = False           # rehacer el equipo cumple los mínimos y rinde más
                 if obj.atacante and c.indice_danio:
                     perd = 1 - c.indice_danio_con(mejor_stats) / c.indice_danio
                     if perd > 0.005:
