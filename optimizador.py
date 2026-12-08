@@ -20,7 +20,7 @@ import time
 BASE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, BASE)
 
-from raidopt.config import Config, crear_configuracion, asegurar_hojas  # noqa: E402
+from raidopt.config import Config, crear_configuracion, asegurar_hojas, normalizar  # noqa: E402
 from raidopt import modelo, equipos, equipamiento, informe, asistente, historial, artefactos, limpieza  # noqa: E402
 from raidopt import rslhelper, datosjuego  # noqa: E402
 
@@ -186,8 +186,22 @@ def analizar(interactivo):
         print("  RSL Helper: %d campeones, %d artefactos con fecha de uso, %d materiales de fusión reservados" % (
             len(rsl.campeones), len(rsl.ultimo_uso), len(rsl.reservados)))
         if conf.ajustes.get("rslhelper_calibrar", "SI").upper() == "SI":
-            calibracion = rslhelper.calibrar(cuenta, rsl)
+            con_rel = {c.id for c in cuenta.campeones if any(r["campeon"] == normalizar(c.nombre) and r.get("nombre")
+                                                                for r in conf.reliquias)}
+            con_rel |= {r["campeon_id"] for r in cuenta.raw.get("_reliquias_rsl") or [] if r.get("reliquia")}
+            calibracion = rslhelper.calibrar(cuenta, rsl, con_reliquia=con_rel)
             print("  Calibración con stats del juego: %d campeones ajustados" % sum(1 for f in calibracion if f["mismo_equipo"]))
+    # Stats copiadas de la ficha del juego (hoja Stats_Juego): mandan sobre RSL Helper
+    for c in cuenta.campeones:
+        sj = conf.stats_juego.get(normalizar(c.nombre))
+        if sj:
+            objetivo = {k: v for k, v in sj.items() if not k.startswith("_")}
+            app = {k: c.stats[k] - (getattr(c, "ajuste", None) or {}).get(k, 0) for k in objetivo}
+            dif = c.fijar_stats(objetivo)
+            calibracion = [f for f in calibracion if f["campeon"].id != c.id] + [{
+                "campeon": c, "juego": objetivo, "app": app, "dif": dif, "mismo_equipo": True,
+                "modo": "ficha del juego (hoja Stats_Juego, %s)" % sj["_fecha"]}]
+            print("  Stats de la ficha del juego aplicadas: %s (%s)" % (c.nombre, sj["_fecha"]))
     dj, fases_calc = None, {}
     ruta_sim = datosjuego.buscar_rslsim(conf.ajustes.get("rslhelper_instalacion") or None)
     if ruta_sim:

@@ -452,6 +452,17 @@ class Campeon:
             self.stats[k] += v
         self.indice_danio = self._indice_danio(self.stats)
 
+    def fijar_stats(self, objetivo):
+        """Stats totales vistas en la ficha del juego (con equipo y reliquia, sin zona): sustituyen a la
+        calibración de RSL Helper. Devuelve el ajuste aplicado."""
+        previo = getattr(self, "ajuste", None) or {}
+        for k, v in previo.items():
+            self.stats[k] -= v
+        dif = {k: objetivo[k] - self.stats[k] for k in objetivo if k in self.stats}
+        self.reliquia_en_stats = True
+        self.aplicar_ajuste(dif)
+        return dif
+
     def con_ajuste(self, stats):
         aj = getattr(self, "ajuste", None)
         if not aj:

@@ -315,7 +315,7 @@ REGLAS_LIMPIEZA = [
     ("dias_obsoleto", 180, "Artefacto libre que nadie ha equipado en estos días (dato de RSL Helper) = obsoleto"),
 ]
 CUENTA_HOJAS = ("GranSalon_Niveles", "Bonos_Zona", "Guardianes", "Reliquias", "Ajustes_Campeon", "Equipos_Fijos",
-                "Batallas_Manuales", "Piedras")
+                "Batallas_Manuales", "Piedras", "Stats_Juego")
 
 
 def _cabecera(ws, titulos, anchos):
@@ -370,6 +370,23 @@ def _hoja_piedras(wb, filas=None):
     return ws
 
 
+def _hoja_stats_juego(wb, filas=None):
+    ws = wb.create_sheet("Stats_Juego", wb.sheetnames.index("Ajustes_Campeon") + 1
+                         if "Ajustes_Campeon" in wb.sheetnames else None)
+    _cabecera(ws, ["Campeón", "HP", "ATQ", "DEF", "VEL", "Prob. crít. %", "Daño crít. %", "RES", "PREC",
+                   "Fecha (AAAA-MM-DD)", "Nota"], [24, 9, 8, 8, 7, 9, 9, 7, 7, 13, 60])
+    lista = filas if filas is not None else [("EJEMPLO Mad Hatter", 82389, 1963, 3028, 324, 33, 119, 338, 380,
+                                              "2026-12-08", "Total Stats de la ficha: base + verde, sin zona")]
+    for r, x in enumerate(lista, 2):
+        _fila(ws, r, x)
+    ws.cell(row=len(lista) + 3, column=1,
+            value="Stats de la ficha del campeón en el juego (Total Stats = número blanco + número verde, SIN bonos de "
+                  "zona). Mandan sobre lo que guarda RSL Helper: úsalo cuando la hoja Calibracion del informe diga "
+                  "«dato de RSL Helper desactualizado». Si le cambias el equipo, actualiza o borra su fila.").font = \
+        Font(name=F, italic=True)
+    return ws
+
+
 def asegurar_hojas(ruta):
     """Añade a una configuración antigua las hojas nuevas (vacías). No toca nada más. Devuelve las añadidas."""
     wb = load_workbook(ruta)
@@ -380,6 +397,9 @@ def asegurar_hojas(ruta):
     if "Piedras" not in wb.sheetnames:
         _hoja_piedras(wb, [])
         nuevas.append("Piedras")
+    if "Stats_Juego" not in wb.sheetnames:
+        _hoja_stats_juego(wb, [])
+        nuevas.append("Stats_Juego")
     if nuevas:
         wb.save(ruta)
     return nuevas
@@ -567,6 +587,7 @@ def _crear(ruta):
 
     _hoja_batallas(wb)
     _hoja_piedras(wb)
+    _hoja_stats_juego(wb)
 
     ws = wb.create_sheet("Mercy")
     _cabecera(ws, ["Fragmento", "Rareza", "Tiradas para activar", "Prob. base %", "Incremento % por tirada",
@@ -780,6 +801,16 @@ class Config:
                 n = lambda x: int(float(x)) if x not in (None, "") else 0
                 self.piedras.append({"nombre": str(r[0]).strip(), "rareza": r[1] or "", "forma": r[2] or "",
                                      "libres": n(r[3]), "engastadas": n(r[4]), "nota": r[5] or ""})
+        self.stats_juego = {}
+        if "Stats_Juego" in wb.sheetnames:
+            for r in filas("Stats_Juego"):
+                r = list(r) + [None] * 11
+                try:
+                    vals = dict(zip(["HP", "ATQ", "DEF", "VEL", "PCRIT", "DCRIT", "RES", "PREC"],
+                                    [float(x) for x in r[1:9]]))
+                except (TypeError, ValueError):
+                    continue
+                self.stats_juego[normalizar(r[0])] = dict(vals, _fecha=str(r[9] or ""), _nombre=str(r[0]))
         self.batallas_manuales = []
         if "Batallas_Manuales" in wb.sheetnames:
             for r in filas("Batallas_Manuales"):

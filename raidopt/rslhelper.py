@@ -119,7 +119,7 @@ def _distancia(a, b, claves=("HP", "ATQ", "DEF", "VEL")):
     return max(abs(a[k] - b[k]) / max(1.0, abs(b[k])) for k in claves)
 
 
-def calibrar(cuenta, rsl, tolerancia=0.12):
+def calibrar(cuenta, rsl, tolerancia=0.12, con_reliquia=()):
     """Ajusta las stats de cada campeón a las que guarda RSL Helper.
 
     RSL Helper no siempre guarda lo mismo: según cuándo leyó al campeón, sus stats son las de la ficha SIN equipo
@@ -151,7 +151,43 @@ def calibrar(cuenta, rsl, tolerancia=0.12):
         dif = {s_: r["stats"][s_] - ref[s_] for s_ in STATS_DB}
         filas.append({"campeon": c, "juego": r["stats"], "app": ref, "dif": dif, "mismo_equipo": True, "modo": modo})
         c.aplicar_ajuste(dif)
+    _estimar_desactualizados(filas, set(con_reliquia))
     return filas
+
+
+def _mediana(v):
+    v = sorted(v)
+    n = len(v)
+    return (v[n // 2] if n % 2 else (v[n // 2 - 1] + v[n // 2]) / 2.0) if n else 0.0
+
+
+def _estimar_desactualizados(filas, con_reliquia=frozenset()):
+    """Campeones con dato de RSL Helper desactualizado: sin ajuste les faltarían Gran Salón, guardianes, arena y
+    maestrías (p. ej. Mad Hatter salía con 210 de PREC y en el juego tiene 380 sin zona). Se estima ese extra con
+    la mediana de los campeones bien calibrados SIN reliquia de la misma afinidad (y facción y rareza si hay
+    al menos 3): HP/ATQ/DEF como % de su base y el resto en puntos. No incluye la reliquia (va aparte)."""
+    pares = [f for f in filas if f["mismo_equipo"] and f["campeon"].id not in con_reliquia]
+    for f in filas:
+        if f["mismo_equipo"]:
+            continue
+        c = f["campeon"]
+        grupo = []
+        for clave in (lambda x: (x.afinidad, x.faccion, x.rareza), lambda x: (x.afinidad, x.rareza),
+                      lambda x: x.afinidad):
+            grupo = [p for p in pares if clave(p["campeon"]) == clave(c)]
+            if len(grupo) >= 3:
+                break
+        if len(grupo) < 3:
+            continue
+        est = {}
+        for s_ in STATS_DB:
+            if s_ in ("HP", "ATQ", "DEF"):
+                est[s_] = c.base[s_] * _mediana([p["dif"][s_] / max(1.0, p["campeon"].base[s_]) for p in grupo])
+            else:
+                est[s_] = _mediana([p["dif"][s_] for p in grupo])
+        c.aplicar_ajuste(est)
+        f["modo"] = "estimado con %d campeones parecidos (dato de RSL Helper desactualizado)" % len(grupo)
+        f["dif"] = est
 
 
 def enviar_seleccion(ids, player_id=None, puerto=8080, timeout=10):
