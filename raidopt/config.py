@@ -33,6 +33,10 @@ MODOS = [
     ("HYDRA_PESADILLA", "Hydra Pesadilla", "EQUIPO", 6, "SI", 410, 0, 0, 1.0, 1.2, 1.0, "HYDRA", FUENTE_HH_HYDRA),
     ("QUIMERA", "Quimera", "EQUIPO", 5, "SI", 300, 0, 0, 1.0, 1.1, 1.0, "QUIMERA",
      "PREC y tamaño de equipo (5) calculados con los datos del juego; fase de dificultad máxima"),
+    ("QUIMERA_PESADILLA", "Quimera Pesadilla", "EQUIPO", 5, "SI", 375, 0, 0, 1.0, 1.1, 1.0, "QUIMERA",
+     "Datos del juego: RES 350 + 25 = PREC 375; VEL del jefe 285 (peor rotación)"),
+    ("QUIMERA_ULTRA", "Quimera Ultra Pesadilla", "EQUIPO", 5, "SI", 425, 0, 0, 1.0, 1.2, 1.0, "QUIMERA",
+     "Datos del juego: RES 400 + 25 = PREC 425; VEL del jefe 305 (peor rotación)"),
     ("FW_NORMAL", "Guerras de Facción (Normal)", "FACCION", 5, "SI", 250, 0, 0, 0.8, 1.2, 1.0, "FASES", FUENTE_HH_FW),
     ("FW_DIFICIL", "Guerras de Facción (Difícil)", "FACCION", 5, "SI", 300, 0, 0, 0.8, 1.4, 1.0, "FASES", ORIENTATIVO),
     ("DRAGON", "Guarida del Dragón 25", "EQUIPO", 5, "SI", 250, 0, 0, 1.0, 1.0, 1.0, "DRAGON", ORIENTATIVO),
@@ -936,6 +940,9 @@ class Config:
         for patron, tags, pen in self.requisitos:
             if patron == codigo or (patron.endswith("*") and codigo.startswith(patron[:-1])):
                 out.append((tags, pen))
+        if not out and "_" in codigo and not codigo.startswith("AUTO"):   # p. ej. QUIMERA_ULTRA → requisitos de QUIMERA
+            base = codigo.split("_")[0]
+            out = [(t, p) for patron, t, p in self.requisitos if patron == base]
         if not out and codigo.startswith("AUTO") and perfil:   # modos automáticos: requisitos según el perfil
             out = [(t.split("|"), float(p)) for t, p in REQUISITOS_PERFIL.get(perfil, [])]
         return out

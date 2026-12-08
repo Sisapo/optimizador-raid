@@ -55,6 +55,15 @@ class Objetivo:
         for s in self.min:
             self.w[s] = self.w.get(s, 0) + 1.0
         self.no_subir = [s for s in self.especial.get("no_subir", []) if s in b]
+        # «RES>=505» en Priorizar: mínimo propio de ese campeón (p. ej. RES de Titus contra el robo de buffs)
+        import re as _re
+        for x in self.especial.get("priorizar", []):
+            m = _re.match(r"^\s*([A-Z]+)\s*>=\s*(\d+)\s*$", str(x).upper())
+            if m and m.group(1) in b:
+                self.min[m.group(1)] = max(self.min.get(m.group(1), 0), int(m.group(2)))
+                self.w[m.group(1)] = self.w.get(m.group(1), 0) + 1.0
+        if "SIN_PREC" in self.especial.get("priorizar", []):   # su papel no depende de acertar debuffs
+            self.min.pop("PREC", None)
         self.priorizar = [s for s in self.especial.get("priorizar", []) if s in b]
         for s in self.no_subir:
             self.w[s] = -abs(self.w.get(s, 0.5)) - 0.5 / max(1.0, b[s]) * 100
@@ -85,6 +94,72 @@ class Objetivo:
             v = stats["VEL"] * 1.0 + stats["HP"] / max(1.0, self.c.base["HP"]) * 30 + \
                 stats["DEF"] / max(1.0, self.c.base["DEF"]) * 30
         return v - pen + extra
+
+
+def _reparar(c, obj, por_ranura, cuenta, pasos=9):
+    """Cambios mínimos sobre el equipo actual para cumplir los mínimos de obj que hoy no se cumplen.
+    En cada paso elige el cambio de una pieza que más reduce lo que falta por cada punto de daño perdido."""
+    falta = {s_: m for s_, m in obj.min.items() if c.stats[s_] < m}
+    if not falta:
+        return None
+    actual = {}
+    for i in c.ids_artefactos:
+        a = cuenta.artefactos.get(i)
+        if a and a.get("kind") in RANURAS:
+            actual[a["kind"]] = a
+    elegidos = dict(actual)
+    st = dict(c.stats)
+    cache = {}
+
+    def vec(a):
+        return cache.get(a["id"]) or cache.setdefault(a["id"], vector_artefacto(a, c.base))
+
+    def valor_danio(x):
+        return c.indice_danio_con(x) if obj.atacante and c.indice_danio else obj.valor(x)
+
+    cero = dict.fromkeys(STATS, 0.0)
+
+    def rompe_set(viejo, a):
+        """Quitar «viejo» rompería un set completo (p. ej. bajar de 4 a 3 piezas de Merciless)."""
+        k = str((viejo or {}).get("setKind") or "")
+        if not k or str(a.get("setKind") or "") == k:
+            return False
+        n = sum(1 for x in elegidos.values() if x and str(x.get("setKind") or "") == k)
+        tam = int((cuenta.info_set(k) or {}).get("artifactCount") or 2)
+        return n % tam == 0 and tam > 1
+
+    for _ in range(pasos):
+        if all(st[s_] >= m for s_, m in falta.items()):
+            break
+        mejor = None
+        d_act = valor_danio(st)
+        for r in RANURAS:
+            viejo = elegidos.get(r)
+            vo = vec(viejo) if viejo else cero
+            for a in por_ranura.get(r, []):
+                if viejo is not None and a["id"] == viejo["id"]:
+                    continue
+                if r not in ACCESORIOS and rompe_set(viejo, a):
+                    continue
+                v = vec(a)
+                s2 = {k: st[k] + v[k] - vo[k] for k in st}
+                gana = sum(min(m, s2[s_]) - min(m, st[s_]) for s_, m in falta.items())
+                if gana <= 0 or any(s2[s_] < m <= st[s_] for s_, m in obj.min.items()):
+                    continue   # no arregla nada o rompe un mínimo que ya cumple
+                pierde = max(0.0, d_act - valor_danio(s2)) / max(1e-9, abs(d_act))
+                clave = (pierde / gana, -gana)
+                if mejor is None or clave < mejor[0]:
+                    mejor = (clave, r, a, s2)
+        if mejor is None:
+            return None
+        _, r, a, s2 = mejor
+        elegidos[r], st = a, s2
+    lista = list(elegidos.values())
+    exacto, _ = stats_con_artefactos(c.base, lista, cuenta, c.afinidad, faccion=c.faccion, rareza=c.rareza)
+    exacto = c.con_ajuste(exacto)
+    if any(exacto[s_] < m for s_, m in falta.items()):
+        return None
+    return lista, exacto
 
 
 def optimizar_equipamiento(cuenta, conf, formaciones, log=print):
@@ -223,6 +298,20 @@ def optimizar_equipamiento(cuenta, conf, formaciones, log=print):
             arregla = any(c.stats[s_] < m <= mejor_stats[s_] for s_, m in obj.min.items())
             if d0 and d1 < d0 and (not arregla or d1 < d0 * 0.9):
                 rechazar = True
+        aviso_rep = ""
+        if any(c.stats[s_] < m for s_, m in obj.min.items()):
+            # Hoy no cumple algún mínimo: cambios mínimos sobre su equipo actual, perdiendo el menor daño posible
+            # (p. ej. RES de Titus en Quimera). Mejor que rehacer todo el equipo.
+            rep = _reparar(c, obj, por_ranura, cuenta)
+            if rep:
+                mejor, mejor_stats = rep
+                rechazar = False
+                if obj.atacante and c.indice_danio:
+                    perd = 1 - c.indice_danio_con(mejor_stats) / c.indice_danio
+                    if perd > 0.005:
+                        aviso_rep = "cumple los mínimos perdiendo un %d %% de daño" % round(perd * 100)
+        elif mejor_stats is not None and any(mejor_stats[s_] < m for s_, m in obj.min.items()):
+            rechazar = True   # la propuesta rompería un mínimo que hoy cumple
         if rechazar:
             mejor = [cuenta.artefactos[i] for i in c.ids_artefactos if i in cuenta.artefactos]
             mejor_stats = c.stats
@@ -245,7 +334,7 @@ def optimizar_equipamiento(cuenta, conf, formaciones, log=print):
         resultados.append({"campeon": c, "modo": modo, "atacante": obj.atacante, "cambia": cambia,
                            "antes": dict(c.stats), "despues": mejor_stats, "minimos": obj.min,
                            "movimientos": movimientos, "set_obligatorio": nombre_set if set_oblig else "",
-                           "aviso_set": aviso_set,
+                           "aviso_set": "; ".join(x for x in (aviso_set, aviso_rep) if x),
                            "danio_antes": c.indice_danio, "danio_despues": c.indice_danio_con(mejor_stats)})
     log("  · %d campeones revisados, %d con mejoras de equipo" % (len(resultados), sum(r["cambia"] for r in resultados)))
     return resultados

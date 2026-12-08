@@ -161,7 +161,7 @@ class DatosJuego:
         elif area == "AllianceBoss":
             codigo = "CB_UNM" if n == total else None
         elif area == "Chimera":
-            codigo = "QUIMERA"
+            codigo = {5: "QUIMERA_PESADILLA", 6: "QUIMERA_ULTRA"}.get(int(fase_id) % 10, "QUIMERA")
         elif area == "Dungeon":
             for cod, clave in (("DRAGON", "dragon"), ("ARANA", "spider"), ("CABALLERO_FUEGO", "fire golem"),
                                ("GOLEM_HIELO", "ice golem"), ("GEMELOS_HIERRO", "doubleascend")):
@@ -249,6 +249,10 @@ class DatosJuego:
             niv = {i: max((e["nivel"] or 0) for e in self.enemigos(i)) if self.enemigos(i) else 0 for i in quim}
             top = max(niv.values())
             out["QUIMERA"] = self._peor([i for i in quim if niv[i] == top], "Dificultad máxima")
+            for n, cod in ((5, "QUIMERA_PESADILLA"), (6, "QUIMERA_ULTRA")):
+                cand = [i for i in quim if i % 10 == n]
+                if cand:
+                    out[cod] = self._peor(cand, "Peor rotación de la dificultad")
         # Clan Boss Ultra Pesadilla = fases con el nivel de jefe más alto (las 4 afinidades)
         cb = [i for _, _, _, ids in self._ids("AllianceBoss") for i in ids]
         if cb:

@@ -73,6 +73,7 @@ class Evaluador:
         if detalle:
             prec = self.modo["prec"]
             cortos = [c.nombre for c in eq if c.necesita_prec and prec
+                      and "SIN_PREC" not in (self.conf.especial(c.nombre, self.modo["codigo"]) or {}).get("priorizar", [])
                       and self.conf.stats_en_zona(c, self.modo["codigo"])["PREC"] < prec]
             if cortos:
                 faltan = faltan + ["PREC < %d con su equipo actual: %s (ver Equipamiento)" % (prec, ", ".join(cortos))]
