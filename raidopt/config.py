@@ -176,6 +176,8 @@ AJUSTES = [
     ("candidatos_por_modo", 16, "Campeones preseleccionados por modo antes de combinar (más = más lento)"),
     ("optimizar_equipamiento", "SI", "SI = proponer cambios de artefactos para alcanzar las stats"),
     ("usar_artefactos_de_otros", "SI", "SI = se pueden mover artefactos que lleva otro campeón no prioritario"),
+    ("equipos_guardados_juego", "SI", "SI = usas los equipos guardados (presets) del juego: una misma pieza puede estar "
+     "en varios campeones de modos distintos; nunca se comparte dentro del mismo equipo"),
     ("candidatos_por_ranura", 10, "Artefactos por ranura que se prueban en la búsqueda"),
     ("ancho_busqueda", 250, "Combinaciones parciales que se conservan en cada paso (más = mejor y más lento)"),
     ("mejora_minima_pct", 5, "Solo se propone cambiar el equipo si mejora al menos este % (evita cambios inútiles)"),

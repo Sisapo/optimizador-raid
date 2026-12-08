@@ -101,6 +101,8 @@ La app vuelve a proponer la revisión si tienes legendarios o épicos nuevos (po
 
 **Un reparto de equipo por modo**: cada modo tiene su equipamiento ideal; la hoja `Cambios_Entre_Modos` dice qué ranuras cambiar a cada campeón al pasar de un modo a otro.
 
+**Equipos guardados del juego (presets).** Cada modo tiene su propio reparto de equipo: una pieza puede ir en campeones distintos en modos distintos (por ejemplo, Pheidi en Hydra Pesadilla y otro campeón en Hydra Brutal), como permiten los equipos guardados del juego. Dentro de un mismo equipo nunca se reparte una pieza dos veces ni se quita equipo a un compañero de ese combate. Con `Ajustes → equipos_guardados_juego = SI` (por defecto) el informe indica «compartida con X»; con NO, «quitar a X».
+
 **Hojas del informe Excel**
 
 | Hoja | Qué muestra |

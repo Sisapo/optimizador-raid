@@ -93,6 +93,7 @@ def optimizar_equipamiento(cuenta, conf, formaciones, log=print):
     from .config import nombre_en
     protegidos = [x.strip() for x in conf.ajustes.get("proteger_equipo_de", "").split(";") if x.strip()]
     usar_otros = conf.ajustes.get("usar_artefactos_de_otros", "SI").upper() == "SI"
+    presets = conf.ajustes.get("equipos_guardados_juego", "SI").upper() == "SI"
     k = conf.ajuste_int("candidatos_por_ranura", 10)
     ancho = conf.ajuste_int("ancho_busqueda", 250)
     mejora_min = conf.ajuste_int("mejora_minima_pct", 5)
@@ -237,7 +238,8 @@ def optimizar_equipamiento(cuenta, conf, formaciones, log=print):
             elif p is None:
                 origen = "libre (inventario)"
             else:
-                origen = "quitar a " + nombre_de.get(p, "otro campeón") + (
+                origen = ("compartida con " if presets else "quitar a ") + nombre_de.get(p, "otro campeón") + (
+                    " (equipo guardado del juego: la pieza vuelve a su dueño al cargar su equipo)" if presets else
                     " (se le reequipa después)" if p in prioritarios else "")
             movimientos.append({"ranura": a.get("kind"), "artefacto": a, "origen": origen})
         resultados.append({"campeon": c, "modo": modo, "atacante": obj.atacante, "cambia": cambia,
