@@ -253,6 +253,7 @@ class DatosJuego:
                 cand = [i for i in quim if i % 10 == n]
                 if cand:
                     out[cod] = self._peor(cand, "Peor rotación de la dificultad")
+                    out[cod + "_LOGROS"] = out[cod]
         # Clan Boss Ultra Pesadilla = fases con el nivel de jefe más alto (las 4 afinidades)
         cb = [i for _, _, _, ids in self._ids("AllianceBoss") for i in ids]
         if cb:

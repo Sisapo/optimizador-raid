@@ -103,7 +103,7 @@ La app vuelve a proponer la revisión si tienes legendarios o épicos nuevos (po
 
 **Mínimos por campeón (hoja Ajustes_Campeon, columna «Priorizar»).** Además de stats a priorizar admite `RES>=505` (mínimo propio de ese campeón en esos modos) y `SIN_PREC` (su papel no depende de acertar debuffs: no se le exige la PREC del modo). Si hoy no cumple un mínimo, la app hace los cambios justos sobre su equipo actual perdiendo el menor daño posible y sin romper sets completos (p. ej. Titus en Quimera: RES 505 sin perder el Merciless).
 
-**Quimera por dificultad.** Modos `QUIMERA_PESADILLA` (PREC 375, VEL del jefe 285) y `QUIMERA_ULTRA` (PREC 425, VEL 305), calculados con los datos del juego (peor rotación).
+**Quimera por dificultad.** Modos `QUIMERA_PESADILLA` (PREC 375, VEL del jefe 285) y `QUIMERA_ULTRA` (PREC 425, VEL 305), calculados con los datos del juego (peor rotación), y sus variantes `_LOGROS` para un equipo de pruebas (más peso a utilidad y supervivencia que a daño).
 
 **Equipos guardados del juego (presets).** Cada modo tiene su propio reparto de equipo: una pieza puede ir en campeones distintos en modos distintos (por ejemplo, Pheidi en Hydra Pesadilla y otro campeón en Hydra Brutal), como permiten los equipos guardados del juego. Dentro de un mismo equipo nunca se reparte una pieza dos veces ni se quita equipo a un compañero de ese combate. Con `Ajustes → equipos_guardados_juego = SI` (por defecto) el informe indica «compartida con X»; con NO, «quitar a X».
 
