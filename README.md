@@ -45,5 +45,6 @@ En `ejemplos/configuracion_ejemplo.xlsx` tienes una rellena como guía.
 
 ## Más información
 
+- [GUIA.md](GUIA.md) ([PDF](docs/Guia_Optimizador_RAID.pdf)): guía para dummies con capturas, para empezar en 5 minutos.
 - [MANUAL.md](MANUAL.md): todo lo que hace la app, hoja por hoja, y cómo ajustarla.
 - [MEJORAS.md](MEJORAS.md): mapa del código y mejoras pendientes, para quien quiera colaborar.
