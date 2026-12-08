@@ -307,7 +307,8 @@ class DatosJuego:
         return self.nivel_max_rango.get(self.rango_base.get(r.get("Rarity")))
 
     def bonos_reliquia(self, nombre, nivel):
-        """Stats que da una reliquia a un nivel (las ranuras de stat se abren en los niveles 0, 9 y 15)."""
+        """Stats que da una reliquia a un nivel. Las ranuras de stat se abren en los niveles 0, 9 y 15 y cada una
+        empieza en su valor inicial al abrirse (nivel 12: 1.ª stat al nivel 12, 2.ª al nivel 3)."""
         from .config import normalizar
         r = next((x for x in self.catalogo_reliquias() if normalizar(x["nombre"]) == normalizar(nombre)), None)
         if not r or nivel is None:
@@ -318,7 +319,8 @@ class DatosJuego:
             if i < len(self.niveles_apertura) and nivel >= self.niveles_apertura[i]:
                 tabla = self.valor_por_nivel.get(sid, [])
                 if tabla:
-                    v = tabla[min(nivel, len(tabla) - 1)]
+                    # cada stat crece desde el nivel en que se abre (contrastado con el Relic Index de RSL Helper)
+                    v = tabla[min(nivel - self.niveles_apertura[i], len(tabla) - 1)]
                     s = STAT_ID.get(sid)
                     if s:
                         out[s] = out.get(s, 0) + (v * 100 if self.porcentaje.get(sid) else v)
