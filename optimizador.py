@@ -320,7 +320,7 @@ def analizar(interactivo):
         "calibracion": calibracion,
         "rsl": rsl if rsl is not None and rsl.ok else None,
         "datos_juego": dj, "fases_calc": fases_calc,
-        "progreso": {"tabla": tabla_progreso, "formaciones": forms_auto}, "formaciones_modos": forms, "reliquias_vistas": reliquias_vistas, "piedras": conf.piedras,
+        "progreso": {"tabla": tabla_progreso, "formaciones": forms_auto}, "formaciones_modos": forms, "reliquias_vistas": reliquias_vistas, "piedras": conf.piedras, "cofres": conf.cofres,
     }
     ruta_limpieza = os.path.join(carpeta, "limpieza.xlsx")
     try:

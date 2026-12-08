@@ -282,7 +282,48 @@ def _hojas_extra(wb, cuenta, extras):
     _hojas_progreso(wb, cuenta, extras)
     _hoja_reliquias_vistas(wb, extras)
     _hoja_piedras_libres(wb, extras)
+    _hoja_cofres(wb, cuenta, extras)
     return n_inv
+
+
+def _hoja_cofres(wb, cuenta, extras):
+    """Mejor daño real de cada equipo frente al daño del último cofre (hoja Cofres de la configuración)."""
+    cofres = extras.get("cofres") or {}
+    if not cofres:
+        return
+    nombres = {c.id: c.nombre for c in cuenta.campeones}
+    mejores = {}
+    for b in cuenta.raw.get("_batallas_rsl") or []:
+        cod = str(b.get("codigo") or "")
+        if cod not in cofres or not b.get("equipo"):
+            continue
+        eq = tuple(sorted(nombres.get(h.get("id"), str(h.get("id"))) for h in b["equipo"]))
+        d = float(b.get("TotalDamage") or 0)
+        k = (cod, eq)
+        if d > mejores.get(k, (0, ""))[0]:
+            mejores[k] = (d, str(b.get("StartedAt") or "")[:10])
+    ws = wb.create_sheet("Cofres")
+    _cab(ws, 1, ["Código modo", "Daño último cofre", "Equipo", "Mejor daño real", "Fecha", "¿Llega?", "Falta"],
+         [22, 16, 80, 16, 12, 9, 16])
+    r = 2
+    for cod in sorted(cofres):
+        filas = sorted(((k[1], v) for k, v in mejores.items() if k[0] == cod), key=lambda x: -x[1][0]) or \
+            [(("(sin batallas grabadas todavía)",), (None, ""))]
+        for eq, (d, fecha) in filas:
+            _celda(ws, r, 1, cod)
+            _celda(ws, r, 2, cofres[cod], "#,##0")
+            _celda(ws, r, 3, ", ".join(eq))
+            _celda(ws, r, 4, d, "#,##0")
+            _celda(ws, r, 5, fecha)
+            _celda(ws, r, 6, '=IF(D%d="","—",IF(D%d>=B%d,"SÍ","NO"))' % (r, r, r))
+            _celda(ws, r, 7, '=IF(D%d="","",MAX(0,B%d-D%d))' % (r, r, r), "#,##0")
+            r += 1
+    ws.conditional_formatting.add("F2:F%d" % max(2, r - 1), CellIsRule(operator="equal", formula=['"NO"'], fill=ROJO))
+    ws.conditional_formatting.add("F2:F%d" % max(2, r - 1), CellIsRule(operator="equal", formula=['"SÍ"'], fill=VERDE))
+    ws.freeze_panes = "A2"
+    ws.cell(row=r + 1, column=1, value="Umbrales de la hoja Cofres de tu configuración. Las batallas de Quimera "
+            "grabadas por RSL Helper (o anotadas en Batallas_Manuales) se agrupan por equipo: así ves si el equipo de "
+            "logros también llega al último cofre.").font = Font(name=F, italic=True, color="666666")
 
 
 def _hoja_piedras_libres(wb, extras):

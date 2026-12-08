@@ -363,6 +363,28 @@ def _hoja_batallas(wb, filas=None):
 PIEDRAS = [  # piedra, rareza, forma, libres, engastadas, nota
     ("EJEMPLO Boss Slayer", "Mythic", "Circular", 0, 2, "Relic Index de RSL Helper → Stones: cuenta las libres (free) y engastadas"),
 ]
+COFRES = [  # código modo, daño mínimo del último cofre, nota
+    ("QUIMERA_ULTRA", 112500000, "Captura del juego (08/12/2026), Ultra Pesadilla: Guardian 24,15-40 M · Master 40-80,4 M · "
+                                 "Grandmaster 80,4-112,5 M · Ultimate más de 112,5 M"),
+    ("QUIMERA_PESADILLA", 84000000, "Captura del juego (08/12/2026), Pesadilla: Knight 18-30 M · Guardian 30-60 M · "
+                                    "Master 60-84 M · Grandmaster más de 84 M"),
+]
+
+
+def _hoja_cofres(wb, filas=None):
+    ws = wb.create_sheet("Cofres")
+    _cabecera(ws, ["Código modo", "Daño mínimo del último cofre", "Nota"], [24, 18, 80])
+    lista = COFRES if filas is None else filas
+    for r, x in enumerate(lista, 2):
+        _fila(ws, r, x)
+        ws.cell(row=r, column=2).number_format = "#,##0"
+    ws.cell(row=len(lista) + 3, column=1,
+            value="Daño que pide el último cofre de cada modo (lo muestra el juego). El informe (hoja Cofres) compara tu "
+                  "mejor daño real de cada equipo con este valor. Los modos _LOGROS usan el umbral de su dificultad.").font = \
+        Font(name=F, italic=True)
+    return ws
+
+
 FORMAS_PIEDRA = {1: "Circular", 2: "Triangular", 3: "Cuadrada", 4: "Diamante", 5: "Pentagonal"}
 
 
@@ -407,6 +429,9 @@ def asegurar_hojas(ruta):
     if "Piedras" not in wb.sheetnames:
         _hoja_piedras(wb, [])
         nuevas.append("Piedras")
+    if "Cofres" not in wb.sheetnames:
+        _hoja_cofres(wb)
+        nuevas.append("Cofres")
     if "Stats_Juego" not in wb.sheetnames:
         _hoja_stats_juego(wb, [])
         nuevas.append("Stats_Juego")
@@ -598,6 +623,7 @@ def _crear(ruta):
     _hoja_batallas(wb)
     _hoja_piedras(wb)
     _hoja_stats_juego(wb)
+    _hoja_cofres(wb)
 
     ws = wb.create_sheet("Mercy")
     _cabecera(ws, ["Fragmento", "Rareza", "Tiradas para activar", "Prob. base %", "Incremento % por tirada",
@@ -811,6 +837,13 @@ class Config:
                 n = lambda x: int(float(x)) if x not in (None, "") else 0
                 self.piedras.append({"nombre": str(r[0]).strip(), "rareza": r[1] or "", "forma": r[2] or "",
                                      "libres": n(r[3]), "engastadas": n(r[4]), "nota": r[5] or ""})
+        self.cofres = {}
+        if "Cofres" in wb.sheetnames:
+            for r in filas("Cofres"):
+                try:
+                    self.cofres[str(r[0]).strip().upper()] = float(r[1])
+                except (TypeError, ValueError):
+                    pass
         self.stats_juego = {}
         if "Stats_Juego" in wb.sheetnames:
             for r in filas("Stats_Juego"):
