@@ -35,7 +35,8 @@ Si un compañero no usa RSL Helper, puede exportar su cuenta con otra herramient
 | Progreso en cada parte del juego (fase más alta superada) | Récords de fases que guarda RSL Helper |
 | Gran Salón por afinidad, guardianes, maestrías, bendición, empoderamiento, arena clásica, reliquia | Ya van incluidos en las stats que guarda RSL Helper; la app los aplica con la **calibración** (detecta si RSL Helper guardó el total de la ficha o las stats sin equipo) |
 | Area Bonuses del Gran Salón por zona | Hoja `Bonos_Zona` (la rellenas tú una vez) |
-| Reliquia y nivel de cada campeón | Hoja `Reliquias` (nombre y nivel; las stats salen solas del catálogo del juego) |
+| Reliquia y piedras de cada campeón | Automático: batallas grabadas por RSL Helper (la reliquia y sus piedras aparecen como habilidades del campeón). La app guarda la última vista de cada campeón en `cuentas/<cuenta>/reliquias_vistas.json`, porque RSL Helper solo conserva 20 batallas. Informe → hoja `Reliquias_Vistas` |
+| Nivel de la reliquia | Hoja `Reliquias`, columna «Nivel» (número o `R4` = rango 4 a nivel máximo), copiado del **Relic Index** de RSL Helper. RSL Helper muestra rango, nivel, portador y piedras pero no los guarda en ningún archivo ni los exporta. Sin nivel se estima el máximo del rango inicial según la rareza (épica 6, legendaria 9, mítica 12) y se avisa. Las stats salen solas del catálogo del juego |
 | Tus equipos actuales | Batallas grabadas por RSL Helper (el último día que jugaste cada modo; en Hydra hasta 3 equipos). Si rellenas `Equipos_Fijos`, manda la hoja |
 | Guardianes que retiras antes de un modo | Hoja `Guardianes`, columna «Quitar en modos» |
 | Nivel de las habilidades | Se toma el máximo (RSL Helper no lo guarda) |

@@ -69,6 +69,8 @@ class DatosJuego:
         self.valor_por_nivel = {int(k): [x["Value"] / Q for x in v] for k, v in rd.get("StatValueByLevel", {}).items()}
         self.porcentaje = {int(k): not v[0].get("IsAbsolute", 1) for k, v in rd.get("StatValueByLevel", {}).items() if v}
         self.niveles_apertura = rd.get("StatBonusOpeningLevels", [0, 9, 15])
+        self.rango_base = {int(k): v for k, v in (rd.get("BasicRelicRankByRarity") or {}).items()}
+        self.nivel_max_rango = {int(k): v for k, v in (rd.get("MaxRelicLevelByRank") or {}).items()}
         self.ruta = ruta
 
     def txt(self, obj):
@@ -295,6 +297,14 @@ class DatosJuego:
     def catalogo_piedras(self):
         return [{"id": p["Id"], "nombre": self.txt(p["Name"]), "rareza": p.get("Rarity"),
                  "descripcion": _limpio(self.txt(p["Description"]))} for p in self.piedras]
+
+    def nivel_estimado_reliquia(self, reliquia_id):
+        """Nivel máximo del rango con el que sale la reliquia según su rareza (épica 6, legendaria 9, mítica 12).
+        Es solo una estimación: si la has subido de rango, su nivel real es mayor."""
+        r = next((x for x in self.reliquias if x["Id"] == reliquia_id), None)
+        if not r:
+            return None
+        return self.nivel_max_rango.get(self.rango_base.get(r.get("Rarity")))
 
     def bonos_reliquia(self, nombre, nivel):
         """Stats que da una reliquia a un nivel (las ranuras de stat se abren en los niveles 0, 9 y 15)."""

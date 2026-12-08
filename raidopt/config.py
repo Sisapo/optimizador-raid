@@ -509,7 +509,9 @@ def _crear(ruta):
     for r, x in enumerate(RELIQUIAS, 2):
         _fila(ws, r, x)
     ws.cell(row=len(RELIQUIAS) + 3, column=1,
-            value="Con RSL Helper instalado basta con nombre + nivel: las stats salen del catálogo del juego (hoja "
+            value="Las reliquias de los campeones que usas en batalla se detectan solas (informe → Reliquias_Vistas); "
+                  "aquí solo hace falta el nivel: escribe el campeón y el nivel (o «R4» = rango 4 a nivel máximo) tal "
+                  "como lo ves en el Relic Index de RSL Helper. Basta con nombre + nivel: las stats salen del catálogo del juego (hoja "
                   "Catalogo_Reliquias del informe). Deja las stats vacías para usar el catálogo o escríbelas para forzarlas. "
                   "El daño a jefes de las piedras se escribe a mano. Una fila por modo si mueves piedras.").font = Font(name=F, italic=True)
 
@@ -770,7 +772,51 @@ class Config:
     def guardian(self, faccion, rareza):
         return self.guardianes.get((normalizar(faccion).replace(" ", ""), str(rareza or "").lower()))
 
+    def aplicar_reliquias_detectadas(self, cuenta, nivel_estimado=None):
+        """Reliquias vistas en las batallas grabadas: completan la hoja Reliquias. Si el campeón no tiene fila se
+        añade (todos los modos, sin nivel); si su fila no tiene nombre se rellena. Devuelve la tabla para el informe."""
+        tabla = []
+        for d in cuenta.raw.get("_reliquias_rsl") or []:
+            c = next((x for x in cuenta.campeones if x.id == d["campeon_id"]), None)
+            if c is None:
+                continue
+            filas = [x for x in self.reliquias if x["campeon"] == normalizar(c.nombre)]
+            for x in filas:
+                if not x["nombre"] and d["reliquia"]:
+                    x["nombre"], x["auto"] = d["reliquia"], True
+            if not filas and d["reliquia"]:
+                filas = [{"campeon": normalizar(c.nombre), "modos": ["*"], "nombre": d["reliquia"], "nivel": None,
+                          "bonos": {"JEFES": 0.0}, "manual": False, "plano": True, "auto": True}]
+                self.reliquias.append(filas[0])
+            f = filas[0] if filas else None
+            if f is not None and f.get("auto") and f.get("nivel") in (None, "") and nivel_estimado and d.get("reliquia_id"):
+                f["nivel"] = nivel_estimado(d["reliquia_id"])
+                f["estimado"] = f["nivel"] is not None
+            if not d["reliquia"]:
+                estado = "Sin reliquia en su última batalla"
+            elif f is None or f.get("auto") and f.get("nivel") in (None, ""):
+                estado = "Falta el nivel: escríbelo en la hoja Reliquias (Relic Index de RSL Helper)"
+            elif f.get("estimado"):
+                estado = ("Falta el nivel: se usa %s (máximo de su rango inicial). Si la subiste de rango, escribe el "
+                          "nivel real en la hoja Reliquias (Relic Index de RSL Helper)" % f["nivel"])
+            elif normalizar(f["nombre"]) != normalizar(d["reliquia"]):
+                estado = "Distinta a la de tu hoja Reliquias (%s): revisa cuál lleva ahora" % f["nombre"]
+            elif f.get("nivel") in (None, ""):
+                estado = "Falta el nivel: escríbelo en la hoja Reliquias (Relic Index de RSL Helper)"
+            else:
+                estado = "OK"
+            tabla.append(dict(d, nombre=c.nombre, nivel=(f or {}).get("nivel"), estado=estado))
+        return tabla
+
     def reliquia(self, nombre, codigo):
+        """Reliquia del campeón en un modo (con caché: se consulta millones de veces al optimizar)."""
+        cache = self.__dict__.setdefault("_cache_rel", {})
+        clave = (nombre, codigo, len(self.reliquias))
+        if clave not in cache:
+            cache[clave] = self._reliquia(nombre, codigo)
+        return cache[clave]
+
+    def _reliquia(self, nombre, codigo):
         exactas = [x for x in self.reliquias if x["campeon"] == normalizar(nombre)]
         for x in exactas or [x for x in self.reliquias if nombre_coincide(x["campeon"], nombre)]:
             if "*" in x["modos"] or codigo.upper() in x["modos"]:

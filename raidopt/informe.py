@@ -274,7 +274,35 @@ def _hojas_extra(wb, cuenta, extras):
                 "equivalente («app»). La diferencia se suma al campeón. En rojo: dato de RSL Helper desactualizado (el "
                 "equipo ha cambiado desde que lo leyó): abre ese campeón con RSL Helper activo para que lo actualice.").font = Font(name=F, italic=True)
     _hojas_progreso(wb, cuenta, extras)
+    _hoja_reliquias_vistas(wb, extras)
     return n_inv
+
+
+def _hoja_reliquias_vistas(wb, extras):
+    """Reliquia y piedras de cada campeón según sus batallas grabadas, y si falta su nivel en la hoja Reliquias."""
+    filas = extras.get("reliquias_vistas") or []
+    if not filas:
+        return
+    ws = wb.create_sheet("Reliquias_Vistas")
+    _cab(ws, 1, ["Campeón", "ID", "Reliquia (última batalla)", "Rareza", "Piedras", "Última batalla",
+                 "Nivel (hoja Reliquias)", "Estado"], [26, 9, 28, 11, 50, 16, 12, 70])
+    filas = sorted(filas, key=lambda r: (r["estado"] == "OK", not r["reliquia"], r["nombre"]))
+    for i, r in enumerate(filas, 2):
+        f = r["fecha"]
+        fecha = "%s/%s/%s %s:%s" % (f[6:8], f[4:6], f[0:4], f[9:11], f[11:13]) if len(f) >= 13 else f
+        vals = [r["nombre"], r["campeon_id"], r["reliquia"] or "(ninguna)", r["rareza"], ", ".join(r["piedras"]),
+                fecha, r["nivel"] if r["nivel"] not in (None, "") else "", r["estado"]]
+        for col, v in enumerate(vals, 1):
+            _celda(ws, i, col, v, fill=VERDE if (col == 8 and r["estado"] == "OK") else
+                   (ROJO if col == 8 and r["estado"].startswith(("Falta", "Distinta")) else None))
+    n = len(filas) + 1
+    ws.freeze_panes = "B2"
+    ws.auto_filter.ref = "A1:H%d" % n
+    ws.cell(row=n + 2, column=1, value="Origen: registros de batalla de RSL Helper (la reliquia y sus piedras se graban "
+            "como habilidades del campeón). El rango y el nivel no se graban en ningún archivo: cópialos del Relic Index "
+            "de RSL Helper (o de la ficha del campeón) en la hoja Reliquias de tu configuración, columna «Nivel». "
+            "Con el nivel, la app calcula sola las stats de la reliquia con los datos del juego.").font = \
+        Font(name=F, italic=True, color="666666")
 
 
 ESTADO_ES = {"completada": "Completada (repetir la última)", "siguiente": "Siguiente fase", "empezar": "Sin empezar"}

@@ -216,10 +216,34 @@ def analizar(interactivo):
             "TotalDamage": bm["danio"], "Result": "manual", "codigo": bm["codigo"],
             "fase_nombre": "%s (anotada a mano)" % nombres_modo.get(bm["codigo"], bm["codigo"]),
             "equipo": [{"id": i, "tipo": None, "stats": None, "habilidades": []} for i in ids]})
+    # RSL Helper solo guarda las 20 últimas batallas: la app acumula la última reliquia vista de cada campeón
+    ruta_rv = os.path.join(carpeta, "reliquias_vistas.json")
+    try:
+        guardadas = {str(r["campeon_id"]): r for r in json.load(open(ruta_rv, encoding="utf-8"))}
+    except Exception:
+        guardadas = {}
+    for r in cuenta.raw.get("_reliquias_rsl") or []:
+        if str(r.get("fecha", "")) >= str(guardadas.get(str(r["campeon_id"]), {}).get("fecha", "")):
+            guardadas[str(r["campeon_id"])] = r
+    if guardadas:
+        try:
+            with open(ruta_rv, "w", encoding="utf-8") as fh:
+                json.dump(list(guardadas.values()), fh, ensure_ascii=False)
+        except OSError:
+            pass
+    cuenta.raw["_reliquias_rsl"] = list(guardadas.values())
+    reliquias_vistas = conf.aplicar_reliquias_detectadas(
+        cuenta, dj.nivel_estimado_reliquia if dj is not None else None)
+    if reliquias_vistas:
+        print("  Reliquias vistas en batallas grabadas: %d campeones (%d con nivel estimado o pendiente: hoja Reliquias)" % (
+            sum(1 for r in reliquias_vistas if r["reliquia"]), sum(1 for r in reliquias_vistas if "Falta" in r["estado"])))
     if dj is not None:
         # Reliquias de la hoja Reliquias: stats del catálogo del juego según nombre y nivel
         n_rel = 0
         for rel in conf.reliquias:
+            niv = str(rel.get("nivel") or "").strip().upper()
+            if niv.startswith("R") and niv[1:].isdigit():  # «R4» = rango 4 al nivel máximo (12)
+                rel["nivel"] = dj.nivel_max_rango.get(int(niv[1:]))
             if not rel.get("manual") and rel.get("nivel") not in (None, ""):
                 b = dj.bonos_reliquia(rel["nombre"], rel["nivel"])
                 if b:
@@ -282,7 +306,7 @@ def analizar(interactivo):
         "calibracion": calibracion,
         "rsl": rsl if rsl is not None and rsl.ok else None,
         "datos_juego": dj, "fases_calc": fases_calc,
-        "progreso": {"tabla": tabla_progreso, "formaciones": forms_auto}, "formaciones_modos": forms,
+        "progreso": {"tabla": tabla_progreso, "formaciones": forms_auto}, "formaciones_modos": forms, "reliquias_vistas": reliquias_vistas,
     }
     ruta_limpieza = os.path.join(carpeta, "limpieza.xlsx")
     try:

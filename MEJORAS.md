@@ -38,7 +38,7 @@ python optimizador.py analizar           # genera el informe en informes/
 2. **Nivel de habilidades**: RSL Helper no lo guarda; se asume el máximo. Buscar si lo expone en algún archivo o por su WebSocket.
 3. **Simulador de turnos**: un simulador por velocidad y medidor de turno daría cifras de daño más realistas y permitiría ajustar velocidades exactas.
 4. **Mecánicas de Hydra por cabeza**: modelar cada cabeza y su contramedida en vez de pesos genéricos.
-5. **Reliquias automáticas**: RSL Helper muestra la reliquia de cada campeón pero no la guarda en archivo. Hoy se escriben nombre y nivel en la hoja `Reliquias`; falta calcular solos los efectos de las piedras.
+5. **Reliquias**: tipo y piedras se leen de las batallas grabadas; el rango y el nivel solo están en memoria en el Relic Index de RSL Helper (sin archivo, sin CSV y sin consulta por WebSocket: su API solo tiene `selectArtifacts` y `uploadSellfile`). Pedir al autor de RSL Helper una exportación CSV del Relic Index, como la de Account Overview. Falta calcular los efectos de las piedras.
 6. **Margen de RES**: la PREC necesaria está contrastada (RES + 25), pero la RES necesaria para resistir a los enemigos aún no tiene fórmula contrastada.
 7. **Diferencia residual de stats**: en Galleus, ATQ, VEL y PCRIT coinciden con el juego; HP, DEF y RES quedan a un 3-5 % (en parte la reliquia). Comparar más campeones con su ficha.
 8. **Batallas**: usar los eventos de cada turno para el daño por campeón. Cursed City y Doom Tower usan perfiles de pesos genéricos (jefe / fases): afinarlos con guías contrastadas.

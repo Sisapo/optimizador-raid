@@ -125,6 +125,49 @@ def leer_registro_batalla(nombre, carpeta_rsl, player):
             "fase_archivo": ultimo.get("stageId")}
 
 
+def reliquias_de_batallas(carpeta_rsl, player, d):
+    """Reliquia y piedras que llevaba cada campeón en sus batallas grabadas (battlelogs/<cuenta>/*.jsonl.z).
+
+    RSL Helper guarda la reliquia en el registro como una habilidad más del campeón: los ids 3.000.000+ son
+    habilidades de reliquia y los 4.000.000+ de piedras (RelicData de rslSim.dat). El nivel y el rango NO se
+    graban: se toman de la hoja Reliquias. Devuelve {id_campeón: {...}} con la batalla más reciente de cada uno."""
+    import glob
+    import zlib
+    txt0 = _txt_de(d)
+    txt = lambda o: txt0(o).replace("\ufffd", "'")
+    rd = d.get("RelicData", {})
+    rel = {s: r for r in rd.get("RelicTypes", []) for s in r.get("SkillIds") or []}
+    pie = {s: p for p in rd.get("RelicStoneTypes", []) for s in p.get("SkillIds") or []}
+    carpeta = os.path.join(os.path.dirname(os.path.abspath(carpeta_rsl)), "battlelogs", player)
+    out = {}
+    for ruta in sorted(glob.glob(os.path.join(carpeta, "*.jsonl*"))):
+        fecha = os.path.basename(ruta)[:15]  # AAAAMMDD_HHMMSS del nombre del archivo
+        try:
+            datos = open(ruta, "rb").read()
+            for _ in range(12):
+                try:
+                    datos = zlib.decompress(datos)
+                except zlib.error:
+                    break
+            primera = next((json.loads(x) for x in datos.decode("utf-8", "replace").splitlines()
+                            if '"battleLiveState"' in x), None)
+        except Exception:
+            continue
+        for t in (primera or {}).get("teams") or []:
+            if not t.get("isPlayer"):
+                continue
+            for h in t.get("heroes") or []:
+                habs = [x.get("t") for x in h.get("skills") or []]
+                r = next((rel[x] for x in habs if x in rel), None)
+                if h.get("inv") is None:
+                    continue
+                piedras = [txt(pie[x].get("Name", {})) for x in habs if x in pie]
+                out[h["inv"]] = {"campeon_id": h["inv"], "fecha": fecha, "reliquia_id": r["Id"] if r else None,
+                                 "reliquia": txt(r.get("Name", {})) if r else "",
+                                 "rareza": RAREZA.get(r.get("Rarity"), "") if r else "", "piedras": piedras}
+    return out
+
+
 def _registro_valido(b, carpeta_rsl, player):
     """Solo se acepta el registro si es de la misma fase que la batalla (RSL Helper a veces reutiliza un archivo
     de otra batalla con el nombre terminado en .z.z…: en ese caso el equipo no se conoce)."""
@@ -207,7 +250,8 @@ def guardar_base_juego(ruta_sim, destino):
     import gzip
     d = cargar_sim(ruta_sim)
     sub = {k: d[k] for k in ("HeroData", "SkillData", "StageData", "ArtifactData", "RelicData") if k in d}
-    txt = _txt_de(d)
+    txt0 = _txt_de(d)
+    txt = lambda o: txt0(o).replace("\ufffd", "'")
     rd = d.get("RelicData", {})
     for grupo in (d["HeroData"]["HeroTypes"], d["SkillData"]["SkillTypes"], d["ArtifactData"].get("SetInfos", []),
                   rd.get("RelicTypes", []), rd.get("RelicStoneTypes", [])):
@@ -319,6 +363,7 @@ def construir(carpeta_datos, carpeta_rsl=None, ruta_sim=None):
                "_extraido": datetime.now().isoformat(timespec="seconds"), "_fuente": "RSL Helper",
                "_cuenta": {"name": player, "id": player},
                "_records": records,
+               "_reliquias_rsl": list(reliquias_de_batallas(carpeta_rsl, player, d).values()),
                "_batallas_rsl": [dict({k: b.get(k) for k in ("BattleId", "StartedAt", "ContentKind", "StageId",
                                                              "Element", "Difficulty", "BossTurns", "TeamTurns",
                                                              "TotalDamage", "Result", "DurationMs")},
