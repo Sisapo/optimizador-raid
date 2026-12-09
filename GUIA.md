@@ -8,7 +8,7 @@
 
 El Optimizador RAID lee tu cuenta de RAID: Shadow Legends y te dice qué equipo llevar en cada modo, qué piezas ponerle a cada campeón y qué puedes vender. Lo hace en unos 2 minutos y te deja un Excel y una página para el móvil.
 
-- **Equipos por modo:** Hydra, Clan Boss, Quimera, dungeons, Guerras de Facción, Doom Tower, campaña y granjas para subir campeones.
+- **Equipos por modo:** Hydra, Clan Boss, Quimera, Abyss Devourer (una pareja por cada afinidad de escudo), dungeons, Guerras de Facción, Doom Tower, campaña y granjas para subir campeones.
 - **Equipamiento:** qué pieza poner a quién y de dónde sale (inventario o qué campeón la lleva).
 - **Progreso de la cuenta:** en qué fase vas de cada parte del juego y en qué campeones invertir primero.
 - **Limpieza:** qué artefactos sobran, y solo se venden los que tú marques.
@@ -67,6 +67,7 @@ Abre el Excel y empieza por la hoja **Resumen**: ahí está cada modo con su equ
 | Reliquias\_Vistas | Qué reliquia y piedras lleva cada campeón | Comprobar que el nivel está bien puesto |
 | Piedras\_Libres | Las piedras que te sobran, por forma | Rellenar huecos vacíos de reliquias |
 | Cofres | Si tu daño real llega al último cofre | Ver si un equipo se queda corto |
+| Duplicados\_Desatar | Legendarios repetidos y cuál quedarte | Desatar copias para el Talent Tree |
 
 **Cómo leer la columna «Origen» de Equipamiento:**
 
@@ -112,7 +113,10 @@ La app funciona sin tocar nada, pero acierta más si le cuentas lo que no puede 
 | Piedras | Tus piedras libres y engastadas | 8 Unflinching libres |
 | Ajustes\_Campeon | Papel, stats a priorizar o mínimos por modo | Titus: RES>=505 en Quimera Ultra |
 | Cofres | Daño del último cofre de cada modo | Quimera Ultra: 112,5 M |
+| Talentos | Bonos del Talent Tree por facción y modo | Banner Lords · todos los modos · HP 15 |
 | Bonos\_Zona | Bonos del Gran Salón por zona | Hydra: PREC +40 |
+
+**Abyss Devourer:** cada campeón solo vale una vez por rotación. Escribe los que ya hayas usado en la hoja Ajustes, fila `abismo_usados` (separados por «;»), y vacíala cuando empiece la rotación nueva.
 
 Para rellenar los bonos la primera vez, usa **`configurar_cuenta.bat`**: te va diciendo qué pantalla del juego abrir y qué copiar.
 

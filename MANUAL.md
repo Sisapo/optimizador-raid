@@ -105,6 +105,12 @@ La app vuelve a proponer la revisión si tienes legendarios o épicos nuevos (po
 
 **Quimera por dificultad.** Modos `QUIMERA_PESADILLA` (PREC 375, VEL del jefe 285) y `QUIMERA_ULTRA` (PREC 425, VEL 305), calculados con los datos del juego (peor rotación), y sus variantes `_LOGROS` para un equipo de pruebas (más peso a utilidad y supervivencia que a daño).
 
+**Abyss Devourer (actualización 12.00).** Modo `ABISMO`: jefe cooperativo de 3 jugadores en el que cada uno lleva 2 campeones. El escudo del jefe tiene una afinidad al azar (Fuerza, Magia, Espíritu o Vacío) y quien no coincide hace un 50 % menos de daño, se cura al revés y no activa reliquias. Por eso la app propone, para cada afinidad, varias parejas distintas de esa misma afinidad (`Ajustes → equipos_abismo`, 3 por defecto; la rotación de 28 días son 12 batallas). Solo la cabeza recibe daño y el AoE golpea solo al objetivo original, así que se premia el daño a un objetivo, Baja DEF, Debilitar y los multigolpe (cada golpe a un ojo suma al contador de habilidades de batalla). Cada campeón vale una vez por rotación: escribe los que ya hayas usado en `Ajustes → abismo_usados` y vacía la celda al empezar la rotación nueva. La PREC (250) es orientativa: Plarium aún no ha publicado las stats del jefe.
+
+**Talent Tree (actualización 12.00).** Hoja `Talentos` de tu configuración: una fila por Pin activado (facción o alianza, modos, stat y valor). Los Faction Pins (modos `*`) suben las stats en todos los modos; los Core y Power Pins solo en su modo (`CB_*`, `HYDRA_*`, `DRAGON`…). La stat `DANIO` es % de daño. Si el campeón tiene fila en Stats_Juego, los de todos los modos ya van en la ficha y no se suman otra vez.
+
+**Duplicados para desatar.** La hoja `Duplicados_Desatar` del informe lista los legendarios con 2 o más copias (almacén incluido), recomienda cuál quedarte (la más trabajada) y avisa si una copia está empoderada (desempodérala antes con la moneda mensual) o lleva equipo. La app no desata nada.
+
 **Equipos guardados del juego (presets).** Cada modo tiene su propio reparto de equipo: una pieza puede ir en campeones distintos en modos distintos (por ejemplo, Pheidi en Hydra Pesadilla y otro campeón en Hydra Brutal), como permiten los equipos guardados del juego. Dentro de un mismo equipo nunca se reparte una pieza dos veces ni se quita equipo a un compañero de ese combate. Con `Ajustes → equipos_guardados_juego = SI` (por defecto) el informe indica «compartida con X»; con NO, «quitar a X».
 
 **Hojas del informe Excel**
@@ -165,6 +171,7 @@ Todo se ajusta en `cuentas/<tu_cuenta>/configuracion.xlsx` (texto azul = editabl
 | Bonos_Zona | Area Bonuses del Gran Salón por zona |
 | GranSalon / GranSalon_Niveles | Bonos por afinidad. Solo se usan si pones `rslhelper_calibrar = NO` |
 | Guardianes | «Quitar en modos» para los guardianes que retiras antes de un modo (el resto ya lo incluye RSL Helper) |
+| Talentos | Bonos del Talent Tree por facción o alianza y modo (Faction Pins = `*`) |
 | Reliquias | Campeón, reliquia y nivel, y el daño a jefes de las piedras. Una fila por modo si mueves piedras |
 | Ajustes_Campeon | Reglas por campeón: papel, stats que no subir o priorizar y **set obligatorio** (ej. Protection de 9 piezas): la app monta el mejor equipo solo con ese set y lo compara con el actual en la hoja Sets_Obligatorios |
 | Equipos_Fijos / Batallas_Manuales | Equipos fijos por modo y batallas que RSL Helper no grabó |

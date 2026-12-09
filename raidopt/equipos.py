@@ -17,10 +17,11 @@ class Evaluador:
         self.pesos = conf.pesos.get(modo["perfil"], {})
         self.req = conf.requisitos_de(modo["codigo"], modo.get("perfil"))
         self.mult = conf.multiplicadores
-        jefe = modo["perfil"] in ("CB", "HYDRA", "QUIMERA", "DRAGON")
+        jefe = modo["perfil"] in ("CB", "HYDRA", "QUIMERA", "DRAGON", "ABISMO")
         def d(c):
             rel = conf.reliquia(c.nombre, modo["codigo"])
             extra = 1 + (rel["bonos"]["JEFES"] / 100.0 if rel and jefe else 0)
+            extra *= 1 + conf.talento(c.faccion, modo["codigo"]).get("DANIO", 0) / 100.0   # Talent Tree
             return c.indice_danio * extra
         maxd = max([d(c) for c in campeones] + [1.0])
         self.danio_norm = {c.id: d(c) / maxd for c in campeones}
@@ -234,6 +235,8 @@ def optimizar_formaciones(cuenta, conf, log=print):
                 ev = Evaluador(conf, modo, miembros)
                 eq = mejor_equipo(ev, miembros, modo["tamano"], min(n, 12))
                 resultados.append(_resultado(modo, "%s — %s" % (modo["nombre"], fac), eq, ev, fac))
+        elif modo["tipo"] == "AFINIDAD":
+            resultados.extend(_parejas_por_afinidad(conf, modo, camps, n))
         elif modo["tipo"] == "MAZO":
             ev = Evaluador(conf, modo, camps)
             mazo = mazo_greedy(ev, camps, modo["tamano"])
@@ -323,6 +326,41 @@ def optimizar_formaciones(cuenta, conf, log=print):
                         k + 1, max(0, 5 - modo["tamano"]))
                 resultados.append(_resultado(modo, nombre, eq, ev))
     return resultados
+
+
+AFINIDADES = (("force", "Fuerza"), ("magic", "Magia"), ("spirit", "Espíritu"), ("void", "Vacío"))
+
+
+def _parejas_por_afinidad(conf, modo, camps, n):
+    """Abyss Devourer: el escudo del jefe es de una afinidad al azar y quien no coincide hace un 50 % menos de daño y
+    pierde reliquias. Por cada afinidad, varias parejas distintas (cada campeón solo vale una vez por rotación)."""
+    from .config import nombre_en
+    usados = [x.strip() for x in str(conf.ajustes.get("abismo_usados") or "").split(";") if x.strip()]
+    libres = [c for c in camps if not nombre_en(c.nombre, usados)]
+    veces = max(1, conf.ajuste_int("equipos_abismo", 3))
+    out = []
+    for af, nombre_af in AFINIDADES:
+        pool = [c for c in libres if c.afinidad == af]
+        if len(pool) < modo["tamano"]:
+            continue
+        ev = Evaluador(conf, modo, pool)
+        ya = set()
+        for k in range(veces):
+            eq = mejor_equipo(ev, [c for c in pool if c.id not in ya], modo["tamano"], min(n, 14))
+            if not eq or len(eq) < modo["tamano"]:
+                break
+            ya.update(c.id for c in eq)
+            r = _resultado(modo, "%s — escudo de %s — pareja %d" % (modo["nombre"], nombre_af, k + 1), eq, ev)
+            r["afinidad"] = nombre_af
+            if k == 0:
+                r["detalle"]["faltan"].append(
+                    "Usa la pareja de la afinidad del escudo que salga. Cada campeón vale una vez por rotación: "
+                    "apúntalo en Ajustes → abismo_usados")
+            out.append(r)
+    if usados:
+        for r in out[:1]:
+            r["detalle"]["faltan"].append("Excluidos por usados en esta rotación: %d campeones" % (len(camps) - len(libres)))
+    return out
 
 
 def _resultado(modo, nombre, eq, ev, faccion=None):

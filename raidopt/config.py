@@ -73,6 +73,11 @@ MODOS = [
      "Tu forma de farmear: Arix (Slayer 6 piezas) + 4 para subir de nivel"),
     ("GRANJA_SAND_DEVIL_10", "Granja · Diablo de Arena con 2 campeones", "GRANJA", 2, "SI", 300, 0, 0, 1.0, 1.2, 0.6, "GRANJA",
      "Tu forma de farmear: Gnut + Godseeker Aniri + 3 para subir de nivel. Pon en el código la fase que haces"),
+    # Abyss Devourer (actualización 12.00, 09/12/2026): cooperativo de 3 jugadores, 2 campeones cada uno. El escudo
+    # de afinidad del jefe castiga a quien no coincide (-50 % daño, sin reliquias); cada campeón se usa una vez por
+    # rotación de 28 días (4 semanas x 3 batallas). La app propone parejas de una misma afinidad para cada escudo
+    ("ABISMO", "Abyss Devourer (tus 2 campeones)", "AFINIDAD", 2, "SI", 250, 0, 0, 1.4, 0.6, 1.0, "ABISMO",
+     "Plarium, Update Highlights 12.00 (08/12/2026). PREC orientativa: Plarium no ha publicado las stats del jefe"),
     ("GRIM_FOREST", "Grim Forest (mazo modo Normal)", "MAZO", 10, "SI", 250, 0, 0, 0.8, 1.2, 1.2, "GRIM",
      "Ayumilove / Lootbar: modo Normal con 10 campeones por mazo. HellHades: Block Debuffs es el buff más importante"),
 ]
@@ -109,6 +114,12 @@ PERFILES = {
                "QUEMADURA_HP": 4, "ACTIVAR_DOT": 4, "MULTIGOLPE": 3},
     "ARANA": {"AOE": 10, "CONTROL": 6, "REDUC_CURA": 8, "BAJA_TM": 5, "BAJA_DEF": 7, "DEBILITAR": 5,
               "CURACION": 5, "SUBE_ATQ": 5, "SUBE_TM": 5, "QUEMADURA_HP": 5, "VENENO": 4, "LIMPIAR": 4},
+    # Abyss Devourer: solo la cabeza recibe daño, el AoE solo golpea al objetivo original y cada golpe a un ojo
+    # suma al contador de habilidades de batalla (más golpes = más habilidades). 30 turnos como máximo
+    "ABISMO": {"BAJA_DEF": 10, "DEBILITAR": 9, "ATAQUE_ALIADO": 8, "SUBE_ATQ": 7, "SUBE_CRIT": 6, "SUBE_TM": 6,
+               "MULTIGOLPE": 6, "VENENO": 6, "QUEMADURA_HP": 5, "REDUCE_CD": 5, "ACTIVAR_DOT": 4,
+               "EXTIENDE_BUFFS": 4, "EXTIENDE_DEBUFFS": 4, "DANIO_FIJO": 3, "CURACION": 4, "ESCUDO": 3,
+               "INMORTAL": 3, "LIMPIAR": 3},
     "GRIM": {"BLOQ_DEBUFFS": 10, "LIMPIAR": 7, "QUEMADURA_HP": 8, "REDUC_CURA": 6, "CURACION": 7, "REVIVIR": 7,
              "BAJA_DEF": 8, "DEBILITAR": 7, "ESCUDO": 5, "PROTEGER_ALIADO": 5, "INMORTAL": 5, "SUBE_DEF": 5,
              "SUBE_ATQ": 5, "BLOQ_BUFFS": 5, "QUITA_BUFFS": 5, "SUBE_TM": 5, "BAJA_TM": 4, "AOE": 4,
@@ -136,6 +147,7 @@ REQUISITOS = [
     ("GRANJA_*", "CURACION|ROBO_VIDA|SANGUIJUELA|INMORTAL|ESCUDO", 40), ("GRANJA_*", "AOE", 25),
     ("AMIUS_*", "BAJA_DEF", 30), ("AMIUS_*", "DEBILITAR", 10), ("AMIUS_*", "CURACION|REVIVIR|ESCUDO|INMORTAL", 20),
     ("DOOM_TOWER", "CURACION|REVIVIR|ESCUDO", 20), ("DOOM_TOWER", "BAJA_DEF|DEBILITAR", 10),
+    ("ABISMO", "BAJA_DEF|DEBILITAR", 20),
 ]
 
 MULTIPLICADORES = [
@@ -206,6 +218,10 @@ AJUSTES = [
      "nunca toca cuentas/, datos/ ni informes/). NO = solo con actualizar.bat"),
     ("rslhelper_calibrar", "SI", "SI = usar las stats del juego que guarda RSL Helper para calibrar (maestrías, bendiciones…)"),
     ("minimo_vel_soporte", 0, "Velocidad mínima deseada para soportes (0 = sin mínimo)"),
+    ("equipos_abismo", 3, "Abyss Devourer: parejas distintas por afinidad de escudo (12 batallas por rotación de 28 "
+     "días; el escudo sale al azar, así que 3 por afinidad cubren la media)"),
+    ("abismo_usados", "", "Abyss Devourer: campeones ya usados en esta rotación, separados por ';'. No se proponen hasta "
+     "el reinicio (cada campeón solo sirve una vez por rotación). Vacía la celda al empezar la rotación nueva"),
 ]
 
 
@@ -325,7 +341,7 @@ REGLAS_LIMPIEZA = [
     ("dias_obsoleto", 180, "Artefacto libre que nadie ha equipado en estos días (dato de RSL Helper) = obsoleto"),
 ]
 CUENTA_HOJAS = ("GranSalon_Niveles", "Bonos_Zona", "Guardianes", "Reliquias", "Ajustes_Campeon", "Equipos_Fijos",
-                "Batallas_Manuales", "Piedras", "Stats_Juego")
+                "Batallas_Manuales", "Piedras", "Stats_Juego", "Talentos")
 
 
 def _cabecera(ws, titulos, anchos):
@@ -385,6 +401,44 @@ def _hoja_cofres(wb, filas=None):
     return ws
 
 
+# Talent Tree (actualización 12.00): 4 alianzas con 4 facciones cada una. Códigos internos de facción del juego
+ALIANZAS = {
+    "Telerian League": ["BannerLords", "HighElves", "SacredOrder", "Barbarians"],
+    "Gaellen Pact": ["OgrynTribes", "LizardMen", "Skinwalkers", "Orcs"],
+    "The Corrupted": ["Demonspawn", "UndeadHordes", "DarkElves", "KnightsRevenant"],
+    "Nyresan Union": ["Dwarves", "Samurai", "NyresanElves", "Argonites"],
+}
+NOMBRE_FACCION = {"Samurai": "Shadowkin", "NyresanElves": "Sylvan Watchers"}
+STATS_TALENTO = ("HP", "ATQ", "DEF", "VEL", "PCRIT", "DCRIT", "RES", "PREC", "DANIO")
+TALENTOS = [  # facción o alianza, modos (código, prefijo* o *), stat, valor, nota
+    ("EJEMPLO BannerLords", "*", "HP", 15, "Faction Pin «Tough Old Souls»: +15 % HP en todos los modos (HellHades, 03/12/2026)"),
+    ("EJEMPLO BannerLords", "CB_*", "DANIO", 10, "Core Pin «Demon Hunters»: +10 % de daño al Demon Lord"),
+]
+
+
+def _hoja_talentos(wb, filas=None):
+    ws = wb.create_sheet("Talentos", wb.sheetnames.index("Guardianes") + 1 if "Guardianes" in wb.sheetnames else None)
+    _cabecera(ws, ["Facción (código) o alianza", "Modos (código, prefijo* o * = todos)", "Stat", "Valor", "Nota"],
+              [26, 26, 9, 8, 80])
+    lista = TALENTOS if filas is None else filas
+    for r, x in enumerate(lista, 2):
+        _fila(ws, r, x)
+    r = len(lista) + 3
+    ws.cell(row=r, column=1, value="Talent Tree del Gran Salón (actualización 12.00). Una fila por Pin activado que dé "
+            "un bono que quieras que cuente: Faction Pin = modos «*»; Core/Power Pin = el modo concreto (CB_*, HYDRA_*, "
+            "QUIMERA_*, DRAGON, FW_*, DOOM_TOWER…). Stat: HP, ATQ, DEF (en %), VEL, RES, PREC (puntos), PCRIT, DCRIT (%) o "
+            "DANIO (% de daño). Las filas que empiezan por EJEMPLO no cuentan.").font = Font(name=F, italic=True)
+    ws.cell(row=r + 1, column=1, value="Si el campeón tiene fila en Stats_Juego, los bonos de modos «*» ya van en la "
+            "ficha del juego y no se suman otra vez.").font = Font(name=F, italic=True)
+    ws.cell(row=r + 3, column=1, value="Alianza").font = Font(name=F, bold=True)
+    ws.cell(row=r + 3, column=2, value="Facciones (código interno → nombre)").font = Font(name=F, bold=True)
+    for i, (al, facs) in enumerate(ALIANZAS.items(), r + 4):
+        ws.cell(row=i, column=1, value=al).font = Font(name=F)
+        ws.cell(row=i, column=2, value=", ".join(f + (" (%s)" % NOMBRE_FACCION[f] if f in NOMBRE_FACCION else "")
+                                                  for f in facs)).font = Font(name=F)
+    return ws
+
+
 FORMAS_PIEDRA = {1: "Circular", 2: "Triangular", 3: "Cuadrada", 4: "Diamante", 5: "Pentagonal"}
 
 
@@ -435,6 +489,18 @@ def asegurar_hojas(ruta):
     if "Stats_Juego" not in wb.sheetnames:
         _hoja_stats_juego(wb, [])
         nuevas.append("Stats_Juego")
+    if "Talentos" not in wb.sheetnames:
+        _hoja_talentos(wb)
+        nuevas.append("Talentos")
+    if "Ajustes" in wb.sheetnames:   # ajustes nuevos: se añaden al final con su valor por defecto
+        ws = wb["Ajustes"]
+        ya = {str(r[0]).strip() for r in ws.iter_rows(min_row=2, values_only=True) if r and r[0]}
+        faltan = [a for a in AJUSTES if a[0] not in ya]
+        if faltan:
+            ultima = max([c.row for c in ws["A"] if c.value not in (None, "")] + [1])
+            for i, a in enumerate(faltan, ultima + 1):
+                _fila(ws, i, a, editable_desde=2)
+            nuevas.append("Ajustes (%s)" % ", ".join(a[0] for a in faltan))
     if nuevas:
         wb.save(ruta)
     return nuevas
@@ -837,6 +903,23 @@ class Config:
                 n = lambda x: int(float(x)) if x not in (None, "") else 0
                 self.piedras.append({"nombre": str(r[0]).strip(), "rareza": r[1] or "", "forma": r[2] or "",
                                      "libres": n(r[3]), "engastadas": n(r[4]), "nota": r[5] or ""})
+        self.talentos = []   # (facciones normalizadas, patrón de modo, stat, valor)
+        if "Talentos" in wb.sheetnames:
+            alianzas = {normalizar(a): [normalizar(f) for f in fs] for a, fs in ALIANZAS.items()}
+            nombres = {normalizar(v).replace(" ", ""): normalizar(k) for k, v in NOMBRE_FACCION.items()}
+            for r in filas("Talentos"):
+                r = list(r) + [None] * 5
+                stat = str(r[2] or "").strip().upper()
+                try:
+                    valor = float(r[3])
+                except (TypeError, ValueError):
+                    continue
+                if stat not in STATS_TALENTO or not valor:
+                    continue
+                clave = normalizar(r[0])
+                facs = alianzas.get(clave) or [nombres.get(clave.replace(" ", ""), clave.replace(" ", ""))]
+                for patron in [x.strip().upper() for x in str(r[1]).replace(",", ";").split(";") if x.strip()]:
+                    self.talentos.append(([f.replace(" ", "") for f in facs], patron, stat, valor))
         self.cofres = {}
         if "Cofres" in wb.sheetnames:
             for r in filas("Cofres"):
@@ -874,6 +957,22 @@ class Config:
         for patron, stat, v in self.zonas:
             if patron == codigo or (patron.endswith("*") and codigo.startswith(patron[:-1])):
                 out[stat] = out.get(stat, 0) + v
+        return out
+
+    def talento(self, faccion, codigo, solo_modo=False):
+        """Bonos del Talent Tree (hoja Talentos) de una facción en un modo. solo_modo=True deja fuera los de «*»."""
+        out = {}
+        f = normalizar(faccion).replace(" ", "")
+        cod = str(codigo or "").upper()
+        for facs, patron, stat, v in getattr(self, "talentos", []):
+            if f not in facs:
+                continue
+            if patron == "*":
+                if solo_modo:
+                    continue
+            elif not (patron == cod or (patron.endswith("*") and cod.startswith(patron[:-1]))):
+                continue
+            out[stat] = out.get(stat, 0) + v
         return out
 
     def guardian(self, faccion, rareza):
@@ -944,6 +1043,10 @@ class Config:
                     planos[k] = planos.get(k, 0) + v  # las reliquias dan HP/ATQ/DEF planos
                 else:
                     bonos[k] = bonos.get(k, 0) + v
+        # Talent Tree: los de todos los modos ya vienen en la ficha del juego (Stats_Juego); los de un modo, nunca
+        for k, v in self.talento(c.faccion, codigo, solo_modo=getattr(c, "reliquia_en_stats", False)).items():
+            if k != "DANIO":
+                bonos[k] = bonos.get(k, 0) + v
         g = self.guardian(c.faccion, c.rareza)
         if g:  # guardianes que el usuario retira en este modo
             for patron, stat in g["excepciones"]:

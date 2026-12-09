@@ -167,7 +167,7 @@ def analizar(interactivo):
     cambios = historial.comparar(anterior, actual)
     try:
         for n in asegurar_hojas(ruta_conf):
-            print("  Añadida a tu configuración la hoja nueva «%s»." % n)
+            print("  Añadido a tu configuración: «%s»." % n)
     except PermissionError:
         print("  [AVISO] Cierra configuracion.xlsx para que la app pueda añadirle las hojas nuevas.")
     conf = Config(ruta_conf)

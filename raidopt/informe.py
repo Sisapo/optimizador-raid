@@ -283,7 +283,63 @@ def _hojas_extra(wb, cuenta, extras):
     _hoja_reliquias_vistas(wb, extras)
     _hoja_piedras_libres(wb, extras)
     _hoja_cofres(wb, cuenta, extras)
+    _hoja_duplicados(wb, cuenta)
     return n_inv
+
+
+def _hoja_duplicados(wb, cuenta):
+    """Legendarios repetidos (actualización 12.00): se pueden desatar (Untether) a cambio de Scorched Visages para el
+    Talent Tree. Se recomienda quedarse la copia más trabajada y desempoderar antes las demás."""
+    import re
+    copias = {}
+    for h in cuenta.raw.get("heroes") or []:
+        t = cuenta.tipos_heroe.get(int(h.get("typeId", 0) or 0), {})
+        rareza = str(h.get("rarity") or t.get("rarity") or "")
+        if rareza.lower() != "legendary":
+            continue
+        nombre = h.get("name") or texto(t.get("name")) or ""
+        if not nombre:
+            continue
+        estrellas = int(re.sub(r"\D", "", str(h.get("grade") or "")) or 0)
+        copias.setdefault(nombre, []).append({
+            "id": h.get("id"), "nivel": int(h.get("level") or 0), "estrellas": estrellas,
+            "emp": int(h.get("empowerLevel") or 0), "piezas": len(h.get("artifacts") or []),
+            "almacen": bool(h.get("inStorage"))})
+    filas = []
+    for nombre, cs in sorted(copias.items()):
+        if len(cs) < 2:
+            continue
+        cs.sort(key=lambda x: (x["emp"], x["estrellas"], x["nivel"], x["piezas"], not x["almacen"]), reverse=True)
+        for i, x in enumerate(cs):
+            if i == 0:
+                consejo = "Quedártela (la más trabajada)"
+            elif x["emp"]:
+                consejo = "Candidata a desatar: desempodérala antes (moneda mensual) o solo cuentan las Visages de una copia"
+            elif x["piezas"]:
+                consejo = "Candidata a desatar: quítale antes el equipo"
+            else:
+                consejo = "Candidata a desatar"
+            filas.append((nombre, x, consejo))
+    if not filas:
+        return
+    ws = wb.create_sheet("Duplicados_Desatar")
+    _cab(ws, 1, ["Campeón", "Copias", "Nivel", "Estrellas", "Empoderamiento", "Piezas equipadas", "Almacén",
+                 "Consejo"], [28, 8, 7, 9, 13, 10, 9, 80])
+    n = len(filas) + 1
+    for r, (nombre, x, consejo) in enumerate(filas, 2):
+        _celda(ws, r, 1, nombre)
+        _celda(ws, r, 2, "=COUNTIF($A$2:$A$%d,A%d)" % (n, r))
+        _celda(ws, r, 3, x["nivel"])
+        _celda(ws, r, 4, x["estrellas"])
+        _celda(ws, r, 5, x["emp"])
+        _celda(ws, r, 6, x["piezas"])
+        _celda(ws, r, 7, "SÍ" if x["almacen"] else "")
+        _celda(ws, r, 8, consejo, fill=VERDE if consejo.startswith("Quedártela") else None)
+    ws.freeze_panes = "A2"
+    ws.cell(row=n + 2, column=1, value="Actualización 12.00: Gran Salón → Talent Tree → Untether Champion. Solo "
+            "legendarios con 2 o más copias (almacén incluido); nunca se puede desatar la última. Desatar da Scorched "
+            "Visages para los Faction Pins. Desempoderar (Guardian Ring → Empower Champions) gasta la moneda mensual. "
+            "La app no desata nada: decides tú en el juego.").font = Font(name=F, italic=True, color="666666")
 
 
 def _hoja_cofres(wb, cuenta, extras):
