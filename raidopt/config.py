@@ -25,6 +25,10 @@ FUENTE_HH_FW = "HellHades, 'Why swapping your best gear...' : ~250 ACC para FW f
 ORIENTATIVO = "Orientativo: verificar con el Stages Tool de HellHades y ajustar"
 
 # Código, nombre, tipo, tamaño, activo, PREC, VEL, RES, peso daño, peso superv., peso utilidad, perfil, fuente
+FUENTE_ABISMO = ("Jefe por dificultad (gamefoliox.com, 10/12/2026): Fácil VIDA 1,29 M VEL 120 RES 130 PREC 100 · "
+                 "Normal 3,65 M VEL 200 RES 230 PREC 200 · Difícil 9,12 M VEL 280 RES 330 PREC 300 · "
+                 "Brutal 18,07 M VEL 340 RES 430 PREC 400")
+MODOS_OBSOLETOS = {"ABISMO"}   # sustituido por ABISMO_<dificultad> el 10/12/2026
 MODOS = [
     ("CB_UNM", "Clan Boss Ultra Pesadilla", "EQUIPO", 5, "SI", 250, 0, 0, 1.0, 1.0, 1.0, "CB", ORIENTATIVO),
     ("HYDRA_NORMAL", "Hydra Normal", "EQUIPO", 6, "NO", 215, 0, 0, 1.0, 0.8, 1.0, "HYDRA", FUENTE_HH_HYDRA),
@@ -73,11 +77,13 @@ MODOS = [
      "Tu forma de farmear: Arix (Slayer 6 piezas) + 4 para subir de nivel"),
     ("GRANJA_SAND_DEVIL_10", "Granja · Diablo de Arena con 2 campeones", "GRANJA", 2, "SI", 300, 0, 0, 1.0, 1.2, 0.6, "GRANJA",
      "Tu forma de farmear: Gnut + Godseeker Aniri + 3 para subir de nivel. Pon en el código la fase que haces"),
-    # Abyss Devourer (actualización 12.00, 09/12/2026): cooperativo de 3 jugadores, 2 campeones cada uno. El escudo
-    # de afinidad del jefe castiga a quien no coincide (-50 % daño, sin reliquias); cada campeón se usa una vez por
-    # rotación de 28 días (4 semanas x 3 batallas). La app propone parejas de una misma afinidad para cada escudo
-    ("ABISMO", "Abyss Devourer (tus 2 campeones)", "AFINIDAD", 2, "SI", 250, 0, 0, 1.4, 0.6, 1.0, "ABISMO",
-     "Plarium, Update Highlights 12.00 (08/12/2026). PREC orientativa: Plarium no ha publicado las stats del jefe"),
+    # Abyss Devourer (actualización 12.00): cooperativo en tiempo real, 3 jugadores x 2 campeones, 30 turnos del jefe.
+    # PREC mínima = RES del jefe en cada dificultad (gamefoliox.com, datos del juego, 10/12/2026). Por defecto, activas
+    # Difícil y Brutal. El escudo de afinidad cambia al azar: la app propone parejas de afinidades distintas
+    ("ABISMO_FACIL", "Abyss Devourer Fácil", "PAREJAS", 2, "NO", 130, 0, 0, 1.4, 0.7, 1.0, "ABISMO", FUENTE_ABISMO),
+    ("ABISMO_NORMAL", "Abyss Devourer Normal", "PAREJAS", 2, "NO", 230, 0, 0, 1.4, 0.7, 1.0, "ABISMO", FUENTE_ABISMO),
+    ("ABISMO_DIFICIL", "Abyss Devourer Difícil", "PAREJAS", 2, "SI", 330, 0, 0, 1.4, 0.8, 1.0, "ABISMO", FUENTE_ABISMO),
+    ("ABISMO_BRUTAL", "Abyss Devourer Brutal", "PAREJAS", 2, "SI", 430, 0, 0, 1.4, 0.9, 1.0, "ABISMO", FUENTE_ABISMO),
     ("GRIM_FOREST", "Grim Forest (mazo modo Normal)", "MAZO", 10, "SI", 250, 0, 0, 0.8, 1.2, 1.2, "GRIM",
      "Ayumilove / Lootbar: modo Normal con 10 campeones por mazo. HellHades: Block Debuffs es el buff más importante"),
 ]
@@ -114,12 +120,16 @@ PERFILES = {
                "QUEMADURA_HP": 4, "ACTIVAR_DOT": 4, "MULTIGOLPE": 3},
     "ARANA": {"AOE": 10, "CONTROL": 6, "REDUC_CURA": 8, "BAJA_TM": 5, "BAJA_DEF": 7, "DEBILITAR": 5,
               "CURACION": 5, "SUBE_ATQ": 5, "SUBE_TM": 5, "QUEMADURA_HP": 5, "VENENO": 4, "LIMPIAR": 4},
-    # Abyss Devourer: solo la cabeza recibe daño, el AoE solo golpea al objetivo original y cada golpe a un ojo
-    # suma al contador de habilidades de batalla (más golpes = más habilidades). 30 turnos como máximo
-    "ABISMO": {"BAJA_DEF": 10, "DEBILITAR": 9, "ATAQUE_ALIADO": 8, "SUBE_ATQ": 7, "SUBE_CRIT": 6, "SUBE_TM": 6,
-               "MULTIGOLPE": 6, "VENENO": 6, "QUEMADURA_HP": 5, "REDUCE_CD": 5, "ACTIVAR_DOT": 4,
-               "EXTIENDE_BUFFS": 4, "EXTIENDE_DEBUFFS": 4, "DANIO_FIJO": 3, "CURACION": 4, "ESCUDO": 3,
-               "INMORTAL": 3, "LIMPIAR": 3},
+    # Abyss Devourer (HellHades y gamefoliox, 10/12/2026): bajo el escudo ignora Inmortal, Bloquear daño, Escudo y Piel
+    # de piedra; el daño por VIDA máxima enemiga no le afecta con escudo y sin él tiene tope del 5 %; Quemadura tope 1 %;
+    # inmune a bajar VEL y TM. Cada 3 turnos pone Obscure (no puedes hacer daño ni perjuicios), DEF -60 % y Master Seal
+    # (lo contrarrestan Limpiar y Keen Sight). Roba TM: VEL, subir TM y reducir enfriamientos ayudan. El AoE solo carga
+    # el ojo del objetivo inicial: cuentan los golpes a un objetivo (MULTIGOLPE)
+    "ABISMO": {"BAJA_DEF": 10, "DEBILITAR": 9, "ATAQUE_ALIADO": 8, "MULTIGOLPE": 8, "SUBE_ATQ": 7, "SUBE_CRIT": 6,
+               "SUBE_TM": 7, "REDUCE_CD": 7, "LIMPIAR": 7, "SUBE_VEL": 5, "BLOQ_DEBUFFS": 6,
+               "CURACION": 5, "SUBE_DEF": 5, "REDUC_DANIO": 5, "VENENO": 4, "ACTIVAR_DOT": 3, "EXTIENDE_BUFFS": 4,
+               "EXTIENDE_DEBUFFS": 4, "DANIO_FIJO": 3, "QUEMADURA_HP": 1, "INMORTAL": 0, "BLOQ_DANIO": 0, "ESCUDO": 0,
+               "AOE": 0, "DANIO_VIDA_ENEMIGA": -6},
     "GRIM": {"BLOQ_DEBUFFS": 10, "LIMPIAR": 7, "QUEMADURA_HP": 8, "REDUC_CURA": 6, "CURACION": 7, "REVIVIR": 7,
              "BAJA_DEF": 8, "DEBILITAR": 7, "ESCUDO": 5, "PROTEGER_ALIADO": 5, "INMORTAL": 5, "SUBE_DEF": 5,
              "SUBE_ATQ": 5, "BLOQ_BUFFS": 5, "QUITA_BUFFS": 5, "SUBE_TM": 5, "BAJA_TM": 4, "AOE": 4,
@@ -147,7 +157,7 @@ REQUISITOS = [
     ("GRANJA_*", "CURACION|ROBO_VIDA|SANGUIJUELA|INMORTAL|ESCUDO", 40), ("GRANJA_*", "AOE", 25),
     ("AMIUS_*", "BAJA_DEF", 30), ("AMIUS_*", "DEBILITAR", 10), ("AMIUS_*", "CURACION|REVIVIR|ESCUDO|INMORTAL", 20),
     ("DOOM_TOWER", "CURACION|REVIVIR|ESCUDO", 20), ("DOOM_TOWER", "BAJA_DEF|DEBILITAR", 10),
-    ("ABISMO", "BAJA_DEF|DEBILITAR", 20),
+    ("ABISMO", "BAJA_DEF|DEBILITAR", 20), ("ABISMO", "LIMPIAR|BLOQ_DEBUFFS", 10),
 ]
 
 MULTIPLICADORES = [
@@ -218,10 +228,10 @@ AJUSTES = [
      "nunca toca cuentas/, datos/ ni informes/). NO = solo con actualizar.bat"),
     ("rslhelper_calibrar", "SI", "SI = usar las stats del juego que guarda RSL Helper para calibrar (maestrías, bendiciones…)"),
     ("minimo_vel_soporte", 0, "Velocidad mínima deseada para soportes (0 = sin mínimo)"),
-    ("equipos_abismo", 3, "Abyss Devourer: parejas distintas por afinidad de escudo (12 batallas por rotación de 28 "
-     "días; el escudo sale al azar, así que 3 por afinidad cubren la media)"),
+    ("equipos_abismo", 3, "Abyss Devourer: parejas distintas por dificultad (3 batallas por semana; 12 por rotación "
+     "de 28 días)"),
     ("abismo_usados", "", "Abyss Devourer: campeones ya usados en esta rotación, separados por ';'. No se proponen hasta "
-     "el reinicio (cada campeón solo sirve una vez por rotación). Vacía la celda al empezar la rotación nueva"),
+     "el reinicio. Vacía la celda al empezar la rotación nueva"),
 ]
 
 
@@ -380,6 +390,12 @@ PIEDRAS = [  # piedra, rareza, forma, libres, engastadas, nota
     ("EJEMPLO Boss Slayer", "Mythic", "Circular", 0, 2, "Relic Index de RSL Helper → Stones: cuenta las libres (free) y engastadas"),
 ]
 COFRES = [  # código modo, daño mínimo del último cofre, nota
+    ("ABISMO_BRUTAL", 16500000, "Daño del equipo de 3 jugadores. Divine 2,7-6,2 M · Celestial 6,2-11,3 M · "
+                                "Transcendent 11,3-16,5 M · Prestige más de 16,5 M (gamefoliox.com, 10/12/2026)"),
+    ("ABISMO_DIFICIL", 8300000, "Daño del equipo de 3 jugadores. Grandmaster 1,3-3,2 M · Ultimate 3,2-5,5 M · "
+                                "Mythical 5,5-8,3 M · Divine más de 8,3 M"),
+    ("ABISMO_NORMAL", 3300000, "Knight 0,55-1,3 M · Guardian 1,3-2,4 M · Master 2,4-3,3 M · Grandmaster más de 3,3 M"),
+    ("ABISMO_FACIL", 1200000, "Novice 0,2-0,5 M · Adept 0,5-0,9 M · Warrior 0,9-1,2 M · Knight más de 1,2 M"),
     ("QUIMERA_ULTRA", 112500000, "Captura del juego (08/12/2026), Ultra Pesadilla: Guardian 24,15-40 M · Master 40-80,4 M · "
                                  "Grandmaster 80,4-112,5 M · Ultimate más de 112,5 M"),
     ("QUIMERA_PESADILLA", 84000000, "Captura del juego (08/12/2026), Pesadilla: Knight 18-30 M · Guardian 30-60 M · "
@@ -486,6 +502,15 @@ def asegurar_hojas(ruta):
     if "Cofres" not in wb.sheetnames:
         _hoja_cofres(wb)
         nuevas.append("Cofres")
+    else:   # umbrales de modos nuevos: se añaden arriba (los que ya tienes no se tocan)
+        ws = wb["Cofres"]
+        ya = {str(r[0]).strip() for r in ws.iter_rows(min_row=2, values_only=True) if r and r[0]}
+        faltan = [c for c in COFRES if c[0] not in ya]
+        if faltan:
+            ws.insert_rows(2, len(faltan))
+            for i, c in enumerate(faltan, 2):
+                _fila(ws, i, c)
+            nuevas.append("Cofres (%s)" % ", ".join(c[0] for c in faltan))
     if "Stats_Juego" not in wb.sheetnames:
         _hoja_stats_juego(wb, [])
         nuevas.append("Stats_Juego")
@@ -781,6 +806,8 @@ class Config:
         for r in filas("Modos"):
             r = list(r) + [None] * 16
             cod = str(r[0]).strip()
+            if cod in MODOS_OBSOLETOS:
+                continue
             hh = fases.get(cod, {})
             def minimo(k, i_ori):
                 return hh[k] if hh.get(k, 0) > 0 else float(r[i_ori] or 0)

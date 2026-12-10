@@ -102,7 +102,7 @@ DESCRIPCION_ETIQUETA = {
     "EXTIENDE_DEBUFFS": "Extender perjuicios", "QUITA_BUFFS": "Quitar/robar mejoras", "ATAQUE_ALIADO": "Ataque aliado",
     "TURNO_EXTRA": "Turno extra", "DESTRUYE_HP": "Destruir HP máx.", "DETONAR": "Detonar", "AUMENTA_CD": "Aumentar enfriamientos",
     "ACORTA_BUFFS": "Acortar mejoras", "ACORTA_DEBUFFS": "Acortar perjuicios", "ACTIVAR_DOT": "Activar venenos/quemaduras",
-    "DEVUELVE_DEBUFFS": "Devolver perjuicios", "INVOCA": "Invocación", "AOE": "Ataque en área", "DANIO_FIJO": "Daño fijo",
+    "DEVUELVE_DEBUFFS": "Devolver perjuicios", "INVOCA": "Invocación", "AOE": "Ataque en área", "DANIO_VIDA_ENEMIGA": "Daño por VIDA del enemigo", "DANIO_FIJO": "Daño fijo",
 }
 
 
@@ -389,6 +389,8 @@ class Campeon:
                     val = evaluar_multiplicador(mult, var) * max(1, int(ef.get("count") or 1))
                     danio_hab += val
                     aoe_hab = aoe_hab or a_todos
+                    if re.search(r"\b(TRG_HP|TRG_B_HP|TRG_DSTR_HP)\b", mult):
+                        self._etiquetar("DANIO_VIDA_ENEMIGA", a_todos, cd, nombre_h, False)
                     if (ef.get("damageParams") or {}).get("isFixed"):
                         self._etiquetar("DANIO_FIJO", a_todos, cd, nombre_h, False)
                     continue

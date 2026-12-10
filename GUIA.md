@@ -8,7 +8,7 @@
 
 El Optimizador RAID lee tu cuenta de RAID: Shadow Legends y te dice qué equipo llevar en cada modo, qué piezas ponerle a cada campeón y qué puedes vender. Lo hace en unos 2 minutos y te deja un Excel y una página para el móvil.
 
-- **Equipos por modo:** Hydra, Clan Boss, Quimera, Abyss Devourer (una pareja por cada afinidad de escudo), dungeons, Guerras de Facción, Doom Tower, campaña y granjas para subir campeones.
+- **Equipos por modo:** Hydra, Clan Boss, Quimera, Abyss Devourer (parejas por dificultad, de afinidades distintas), dungeons, Guerras de Facción, Doom Tower, campaña y granjas para subir campeones.
 - **Equipamiento:** qué pieza poner a quién y de dónde sale (inventario o qué campeón la lleva).
 - **Progreso de la cuenta:** en qué fase vas de cada parte del juego y en qué campeones invertir primero.
 - **Limpieza:** qué artefactos sobran, y solo se venden los que tú marques.
@@ -116,7 +116,7 @@ La app funciona sin tocar nada, pero acierta más si le cuentas lo que no puede 
 | Talentos | Bonos del Talent Tree por facción y modo | Banner Lords · todos los modos · HP 15 |
 | Bonos\_Zona | Bonos del Gran Salón por zona | Hydra: PREC +40 |
 
-**Abyss Devourer:** cada campeón solo vale una vez por rotación. Escribe los que ya hayas usado en la hoja Ajustes, fila `abismo_usados` (separados por «;»), y vacíala cuando empiece la rotación nueva.
+**Abyss Devourer:** hay un modo por dificultad (Fácil, Normal, Difícil y Brutal; por defecto salen Difícil y Brutal) y en cada uno propone parejas de afinidades distintas, porque el escudo del jefe cambia al azar. Cada campeón solo vale una vez por rotación. Escribe los que ya hayas usado en la hoja Ajustes, fila `abismo_usados` (separados por «;»), y vacíala cuando empiece la rotación nueva.
 
 Para rellenar los bonos la primera vez, usa **`configurar_cuenta.bat`**: te va diciendo qué pantalla del juego abrir y qué copiar.
 

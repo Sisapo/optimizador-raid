@@ -105,7 +105,23 @@ La app vuelve a proponer la revisión si tienes legendarios o épicos nuevos (po
 
 **Quimera por dificultad.** Modos `QUIMERA_PESADILLA` (PREC 375, VEL del jefe 285) y `QUIMERA_ULTRA` (PREC 425, VEL 305), calculados con los datos del juego (peor rotación), y sus variantes `_LOGROS` para un equipo de pruebas (más peso a utilidad y supervivencia que a daño).
 
-**Abyss Devourer (actualización 12.00).** Modo `ABISMO`: jefe cooperativo de 3 jugadores en el que cada uno lleva 2 campeones. El escudo del jefe tiene una afinidad al azar (Fuerza, Magia, Espíritu o Vacío) y quien no coincide hace un 50 % menos de daño, se cura al revés y no activa reliquias. Por eso la app propone, para cada afinidad, varias parejas distintas de esa misma afinidad (`Ajustes → equipos_abismo`, 3 por defecto; la rotación de 28 días son 12 batallas). Solo la cabeza recibe daño y el AoE golpea solo al objetivo original, así que se premia el daño a un objetivo, Baja DEF, Debilitar y los multigolpe (cada golpe a un ojo suma al contador de habilidades de batalla). Cada campeón vale una vez por rotación: escribe los que ya hayas usado en `Ajustes → abismo_usados` y vacía la celda al empezar la rotación nueva. La PREC (250) es orientativa: Plarium aún no ha publicado las stats del jefe.
+**Abyss Devourer (actualización 12.00).** Jefe cooperativo en tiempo real: 3 jugadores con 2 campeones cada uno y 30 turnos del jefe. Hay un modo por dificultad, con la PREC mínima igual a la RES del jefe (activos por defecto Difícil y Brutal):
+
+| Modo | VIDA del jefe | VEL | RES (= PREC mínima) | PREC del jefe | Último cofre (daño de los 3) |
+|---|---|---|---|---|---|
+| `ABISMO_FACIL` | 1,29 M | 120 | 130 | 100 | Knight, más de 1,2 M |
+| `ABISMO_NORMAL` | 3,65 M | 200 | 230 | 200 | Grandmaster, más de 3,3 M |
+| `ABISMO_DIFICIL` | 9,12 M | 280 | 330 | 300 | Divine, más de 8,3 M |
+| `ABISMO_BRUTAL` | 18,07 M | 340 | 430 | 400 | Prestige, más de 16,5 M |
+
+Lo que tiene en cuenta la app:
+
+- **Escudo de afinidad.** Vale el 20 % de la VIDA del jefe, sale de una afinidad al azar y se renueva cada 5 turnos. Quien no coincide hace la mitad de daño, recibe daño al curarse, no activa reliquias ni gemas y sus perjuicios se vuelven mejoras del jefe. Por eso la app propone **parejas de dos afinidades distintas**: así uno de los dos coincide la mitad de las veces, como recomienda HellHades.
+- **Lo que no sirve.** Con escudo, el jefe ignora Inmortal, Bloquear daño, Escudo y Piel de piedra y no recibe daño por VIDA del enemigo; sin escudo, ese daño tiene un tope del 5 %. La Quemadura tiene tope del 1 % y el jefe es inmune a bajar VEL y TM. La app no puntúa esos efectos y resta a quien depende del daño por VIDA del enemigo.
+- **Lo que sirve.** Baja DEF y Debilitar (imprescindibles), Limpiar o Bloquear perjuicios contra su Obscure (cada 3 turnos: no puedes hacer daño ni perjuicios) con DEF -60 % y Master Seal, subir TM, VEL y reducir enfriamientos (roba TM), y golpear varias veces a un objetivo: los golpes a los ojos cargan las habilidades de batalla y el AoE solo carga el ojo del objetivo inicial.
+- **Bloqueo por rotación.** Cada campeón vale una vez por rotación de 28 días (4 semanas de 3 batallas). La app propone `Ajustes → equipos_abismo` parejas sin repetir (3 por defecto). Escribe los usados en `Ajustes → abismo_usados` y vacía la celda al empezar la rotación nueva. Cada dificultad se calcula por separado: si juegas las dos, no repitas campeones entre ellas.
+
+Fuentes: Plarium, Update Highlights 12.00; HellHades, «Abyss Devourer Boss Skills & Mechanics Revealed»; gamefoliox.com, stats del jefe y cofres (10/12/2026).
 
 **Talent Tree (actualización 12.00).** Hoja `Talentos` de tu configuración: una fila por Pin activado (facción o alianza, modos, stat y valor). Los Faction Pins (modos `*`) suben las stats en todos los modos; los Core y Power Pins solo en su modo (`CB_*`, `HYDRA_*`, `DRAGON`…). La stat `DANIO` es % de daño. Si el campeón tiene fila en Stats_Juego, los de todos los modos ya van en la ficha y no se suman otra vez.
 

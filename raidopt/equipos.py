@@ -235,7 +235,7 @@ def optimizar_formaciones(cuenta, conf, log=print):
                 ev = Evaluador(conf, modo, miembros)
                 eq = mejor_equipo(ev, miembros, modo["tamano"], min(n, 12))
                 resultados.append(_resultado(modo, "%s — %s" % (modo["nombre"], fac), eq, ev, fac))
-        elif modo["tipo"] == "AFINIDAD":
+        elif modo["tipo"] in ("PAREJAS", "AFINIDAD"):
             resultados.extend(_parejas_por_afinidad(conf, modo, camps, n))
         elif modo["tipo"] == "MAZO":
             ev = Evaluador(conf, modo, camps)
@@ -328,38 +328,45 @@ def optimizar_formaciones(cuenta, conf, log=print):
     return resultados
 
 
-AFINIDADES = (("force", "Fuerza"), ("magic", "Magia"), ("spirit", "Espíritu"), ("void", "Vacío"))
+AFINIDADES = {"force": "Fuerza", "magic": "Magia", "spirit": "Espíritu", "void": "Vacío"}
 
 
 def _parejas_por_afinidad(conf, modo, camps, n):
-    """Abyss Devourer: el escudo del jefe es de una afinidad al azar y quien no coincide hace un 50 % menos de daño y
-    pierde reliquias. Por cada afinidad, varias parejas distintas (cada campeón solo vale una vez por rotación)."""
+    """Abyss Devourer. El escudo (20 % de la VIDA del jefe, se renueva cada 5 turnos) sale de una afinidad al azar y
+    quien no coincide hace la mitad de daño, sus perjuicios se vuelven mejoras del jefe y no activa reliquias. Con 2
+    campeones, dos afinidades distintas dan un 50 % de que uno coincida (HellHades recomienda mezclar). Varias parejas
+    sin repetir campeón: cada uno vale una vez por rotación (Ajustes → abismo_usados)."""
     from .config import nombre_en
     usados = [x.strip() for x in str(conf.ajustes.get("abismo_usados") or "").split(";") if x.strip()]
     libres = [c for c in camps if not nombre_en(c.nombre, usados)]
     veces = max(1, conf.ajuste_int("equipos_abismo", 3))
-    out = []
-    for af, nombre_af in AFINIDADES:
-        pool = [c for c in libres if c.afinidad == af]
-        if len(pool) < modo["tamano"]:
-            continue
-        ev = Evaluador(conf, modo, pool)
-        ya = set()
-        for k in range(veces):
-            eq = mejor_equipo(ev, [c for c in pool if c.id not in ya], modo["tamano"], min(n, 14))
-            if not eq or len(eq) < modo["tamano"]:
-                break
-            ya.update(c.id for c in eq)
-            r = _resultado(modo, "%s — escudo de %s — pareja %d" % (modo["nombre"], nombre_af, k + 1), eq, ev)
-            r["afinidad"] = nombre_af
-            if k == 0:
-                r["detalle"]["faltan"].append(
-                    "Usa la pareja de la afinidad del escudo que salga. Cada campeón vale una vez por rotación: "
-                    "apúntalo en Ajustes → abismo_usados")
-            out.append(r)
-    if usados:
-        for r in out[:1]:
-            r["detalle"]["faltan"].append("Excluidos por usados en esta rotación: %d campeones" % (len(camps) - len(libres)))
+    if len(libres) < 2:
+        return []
+    ev = Evaluador(conf, modo, libres)
+    ya, out = set(), []
+    for k in range(veces):
+        pool = [c for c in libres if c.id not in ya]
+        cand = _preseleccion(ev, pool, max(30, min(n, 60)))
+        mejor, mejor_p = None, -1e9
+        for a_, b_ in combinations(cand, 2):
+            if a_.afinidad == b_.afinidad:
+                continue
+            p = ev.equipo((a_, b_))
+            if p > mejor_p:
+                mejor, mejor_p = [a_, b_], p
+        if not mejor:
+            break
+        ya.update(c.id for c in mejor)
+        afs = " + ".join(AFINIDADES.get(c.afinidad, c.afinidad) for c in mejor)
+        r = _resultado(modo, "%s — pareja %d (%s)" % (modo["nombre"], k + 1, afs), mejor, ev)
+        if k == 0:
+            r["detalle"]["faltan"].append(
+                "Afinidades distintas: uno de los dos coincide con el escudo la mitad de las veces. Mira el escudo antes "
+                "de curar o meter perjuicios con el que no coincide (se vuelven mejoras del jefe). Cada campeón vale una "
+                "vez por rotación: apúntalo en Ajustes → abismo_usados")
+            if usados:
+                r["detalle"]["faltan"].append("Excluidos por usados en esta rotación: %d" % (len(camps) - len(libres)))
+        out.append(r)
     return out
 
 
