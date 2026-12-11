@@ -116,7 +116,7 @@ La app funciona sin tocar nada, pero acierta más si le cuentas lo que no puede 
 | Talentos | Bonos del Talent Tree por facción y modo | Banner Lords · todos los modos · HP 15 |
 | Bonos\_Zona | Bonos del Gran Salón por zona | Hydra: PREC +40 |
 
-**Abyss Devourer:** hay un modo por dificultad (Fácil, Normal, Difícil y Brutal; por defecto salen Difícil y Brutal) y en cada uno propone parejas de afinidades distintas, porque el escudo del jefe cambia al azar. Cada campeón solo vale una vez por rotación. Escribe los que ya hayas usado en la hoja Ajustes, fila `abismo_usados` (separados por «;»), y vacíala cuando empiece la rotación nueva.
+**Abyss Devourer:** hay un modo por dificultad (Fácil, Normal, Difícil y Brutal; por defecto salen Difícil y Brutal) y en cada uno propone parejas de afinidades distintas, porque el escudo del jefe cambia al azar. Empieza por Brutal y no repite campeones entre dificultades: cada campeón solo vale una vez por rotación (12 batallas, 24 campeones). Escribe los que ya hayas usado en la hoja Ajustes, fila `abismo_usados` (separados por «;»), y vacíala cuando empiece la rotación nueva.
 
 Para rellenar los bonos la primera vez, usa **`configurar_cuenta.bat`**: te va diciendo qué pantalla del juego abrir y qué copiar.
 

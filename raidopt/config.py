@@ -25,9 +25,10 @@ FUENTE_HH_FW = "HellHades, 'Why swapping your best gear...' : ~250 ACC para FW f
 ORIENTATIVO = "Orientativo: verificar con el Stages Tool de HellHades y ajustar"
 
 # Código, nombre, tipo, tamaño, activo, PREC, VEL, RES, peso daño, peso superv., peso utilidad, perfil, fuente
-FUENTE_ABISMO = ("Jefe por dificultad (gamefoliox.com, 10/12/2026): Fácil VIDA 1,29 M VEL 120 RES 130 PREC 100 · "
-                 "Normal 3,65 M VEL 200 RES 230 PREC 200 · Difícil 9,12 M VEL 280 RES 330 PREC 300 · "
-                 "Brutal 18,07 M VEL 340 RES 430 PREC 400")
+FUENTE_ABISMO = ("Jefe por dificultad (archivos del juego 12.00, raidcodex.com y gamefoliox.com, 10/12/2026): "
+                 "Fácil nv 110 VIDA 1,29 M VEL 120 RES 130 PREC 100 · Normal nv 180 3,65 M VEL 200 RES 230 PREC 200 · "
+                 "Difícil nv 250 9,12 M VEL 280 RES 330 PREC 300 CRIT 16,5 %/75 % · Brutal nv 280 18,07 M VEL 340 "
+                 "RES 430 PREC 400 CRIT 18,8 %/100 %")
 MODOS_OBSOLETOS = {"ABISMO"}   # sustituido por ABISMO_<dificultad> el 10/12/2026
 MODOS = [
     ("CB_UNM", "Clan Boss Ultra Pesadilla", "EQUIPO", 5, "SI", 250, 0, 0, 1.0, 1.0, 1.0, "CB", ORIENTATIVO),
@@ -80,10 +81,11 @@ MODOS = [
     # Abyss Devourer (actualización 12.00): cooperativo en tiempo real, 3 jugadores x 2 campeones, 30 turnos del jefe.
     # PREC mínima = RES del jefe en cada dificultad (gamefoliox.com, datos del juego, 10/12/2026). Por defecto, activas
     # Difícil y Brutal. El escudo de afinidad cambia al azar: la app propone parejas de afinidades distintas
-    ("ABISMO_FACIL", "Abyss Devourer Fácil", "PAREJAS", 2, "NO", 130, 0, 0, 1.4, 0.7, 1.0, "ABISMO", FUENTE_ABISMO),
-    ("ABISMO_NORMAL", "Abyss Devourer Normal", "PAREJAS", 2, "NO", 230, 0, 0, 1.4, 0.7, 1.0, "ABISMO", FUENTE_ABISMO),
-    ("ABISMO_DIFICIL", "Abyss Devourer Difícil", "PAREJAS", 2, "SI", 330, 0, 0, 1.4, 0.8, 1.0, "ABISMO", FUENTE_ABISMO),
+    # De más difícil a más fácil: los mejores campeones van a la dificultad alta y no se repiten en las demás
     ("ABISMO_BRUTAL", "Abyss Devourer Brutal", "PAREJAS", 2, "SI", 430, 0, 0, 1.4, 0.9, 1.0, "ABISMO", FUENTE_ABISMO),
+    ("ABISMO_DIFICIL", "Abyss Devourer Difícil", "PAREJAS", 2, "SI", 330, 0, 0, 1.4, 0.8, 1.0, "ABISMO", FUENTE_ABISMO),
+    ("ABISMO_NORMAL", "Abyss Devourer Normal", "PAREJAS", 2, "NO", 230, 0, 0, 1.4, 0.7, 1.0, "ABISMO", FUENTE_ABISMO),
+    ("ABISMO_FACIL", "Abyss Devourer Fácil", "PAREJAS", 2, "NO", 130, 0, 0, 1.4, 0.7, 1.0, "ABISMO", FUENTE_ABISMO),
     ("GRIM_FOREST", "Grim Forest (mazo modo Normal)", "MAZO", 10, "SI", 250, 0, 0, 0.8, 1.2, 1.2, "GRIM",
      "Ayumilove / Lootbar: modo Normal con 10 campeones por mazo. HellHades: Block Debuffs es el buff más importante"),
 ]
@@ -120,16 +122,17 @@ PERFILES = {
                "QUEMADURA_HP": 4, "ACTIVAR_DOT": 4, "MULTIGOLPE": 3},
     "ARANA": {"AOE": 10, "CONTROL": 6, "REDUC_CURA": 8, "BAJA_TM": 5, "BAJA_DEF": 7, "DEBILITAR": 5,
               "CURACION": 5, "SUBE_ATQ": 5, "SUBE_TM": 5, "QUEMADURA_HP": 5, "VENENO": 4, "LIMPIAR": 4},
-    # Abyss Devourer (HellHades y gamefoliox, 10/12/2026): bajo el escudo ignora Inmortal, Bloquear daño, Escudo y Piel
-    # de piedra; el daño por VIDA máxima enemiga no le afecta con escudo y sin él tiene tope del 5 %; Quemadura tope 1 %;
-    # inmune a bajar VEL y TM. Cada 3 turnos pone Obscure (no puedes hacer daño ni perjuicios), DEF -60 % y Master Seal
-    # (lo contrarrestan Limpiar y Keen Sight). Roba TM: VEL, subir TM y reducir enfriamientos ayudan. El AoE solo carga
-    # el ojo del objetivo inicial: cuentan los golpes a un objetivo (MULTIGOLPE)
-    "ABISMO": {"BAJA_DEF": 10, "DEBILITAR": 9, "ATAQUE_ALIADO": 8, "MULTIGOLPE": 8, "SUBE_ATQ": 7, "SUBE_CRIT": 6,
-               "SUBE_TM": 7, "REDUCE_CD": 7, "LIMPIAR": 7, "SUBE_VEL": 5, "BLOQ_DEBUFFS": 6,
-               "CURACION": 5, "SUBE_DEF": 5, "REDUC_DANIO": 5, "VENENO": 4, "ACTIVAR_DOT": 3, "EXTIENDE_BUFFS": 4,
-               "EXTIENDE_DEBUFFS": 4, "DANIO_FIJO": 3, "QUEMADURA_HP": 1, "INMORTAL": 0, "BLOQ_DANIO": 0, "ESCUDO": 0,
-               "AOE": 0, "DANIO_VIDA_ENEMIGA": -6},
+    # Abyss Devourer (archivos del juego 12.00 y HellHades, «Early Mistakes To Avoid», 10/12/2026). Bajo su escudo
+    # ignora Inmortal, Bloquear daño, Escudo y Piel de piedra y no recibe daño por VIDA enemiga (sin escudo, tope 5 %);
+    # Quemadura tope 1 %; Veneno -90 %; inmune a bajar VEL y TM. Cada 3 turnos: Obscure (ni daño ni perjuicios),
+    # DEF -60 % y Master Seal → Limpiar y Bloquear perjuicios. Roba TM → subir TM, reducir enfriamientos, VEL y RES.
+    # Gana CRIT cada turno con escudo → Bajar CRIT, Reducción de daño, Revivir. Curar con el escudo de otra afinidad
+    # hace daño (Curación baja). El AoE solo carga el ojo del objetivo inicial → MULTIGOLPE
+    "ABISMO": {"BAJA_DEF": 10, "DEBILITAR": 9, "ATAQUE_ALIADO": 9, "MULTIGOLPE": 8, "REDUCE_CD": 8, "SUBE_ATQ": 7,
+               "SUBE_TM": 7, "LIMPIAR": 7, "BLOQ_DEBUFFS": 7, "REVIVIR": 6, "SUBE_CRIT": 6, "REDUC_DANIO": 6,
+               "BAJA_CRIT": 5, "SUBE_RES": 5, "SUBE_VEL": 5, "SUBE_DEF": 4, "EXTIENDE_BUFFS": 4,
+               "EXTIENDE_DEBUFFS": 3, "DANIO_FIJO": 3, "ESCUDO": 3, "CURACION": 3, "ACTIVAR_DOT": 2,
+               "QUEMADURA_HP": 1, "VENENO": 0, "INMORTAL": 0, "BLOQ_DANIO": 0, "AOE": 0, "DANIO_VIDA_ENEMIGA": -6},
     "GRIM": {"BLOQ_DEBUFFS": 10, "LIMPIAR": 7, "QUEMADURA_HP": 8, "REDUC_CURA": 6, "CURACION": 7, "REVIVIR": 7,
              "BAJA_DEF": 8, "DEBILITAR": 7, "ESCUDO": 5, "PROTEGER_ALIADO": 5, "INMORTAL": 5, "SUBE_DEF": 5,
              "SUBE_ATQ": 5, "BLOQ_BUFFS": 5, "QUITA_BUFFS": 5, "SUBE_TM": 5, "BAJA_TM": 4, "AOE": 4,
@@ -228,8 +231,8 @@ AJUSTES = [
      "nunca toca cuentas/, datos/ ni informes/). NO = solo con actualizar.bat"),
     ("rslhelper_calibrar", "SI", "SI = usar las stats del juego que guarda RSL Helper para calibrar (maestrías, bendiciones…)"),
     ("minimo_vel_soporte", 0, "Velocidad mínima deseada para soportes (0 = sin mínimo)"),
-    ("equipos_abismo", 3, "Abyss Devourer: parejas distintas por dificultad (3 batallas por semana; 12 por rotación "
-     "de 28 días)"),
+    ("equipos_abismo", 3, "Abyss Devourer: parejas por dificultad activa (3 llaves por semana, reinicio el martes; "
+     "12 batallas y 24 campeones por rotación de 28 días). Las dificultades no comparten campeones"),
     ("abismo_usados", "", "Abyss Devourer: campeones ya usados en esta rotación, separados por ';'. No se proponen hasta "
      "el reinicio. Vacía la celda al empezar la rotación nueva"),
 ]

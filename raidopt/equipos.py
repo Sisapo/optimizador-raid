@@ -217,6 +217,7 @@ def equipos_de_batallas(cuenta, codigo, maximo=3):
 
 def optimizar_formaciones(cuenta, conf, log=print):
     resultados = []
+    conf._abismo_propuestos = set()   # Abyss Devourer: campeones ya propuestos en otra dificultad
     todos = cuenta.campeones
     n = conf.ajuste_int("candidatos_por_modo", 16)
     for modo in conf.modos:
@@ -338,7 +339,9 @@ def _parejas_por_afinidad(conf, modo, camps, n):
     sin repetir campeón: cada uno vale una vez por rotación (Ajustes → abismo_usados)."""
     from .config import nombre_en
     usados = [x.strip() for x in str(conf.ajustes.get("abismo_usados") or "").split(";") if x.strip()]
-    libres = [c for c in camps if not nombre_en(c.nombre, usados)]
+    # bloqueo por rotación: lo que ya propuso una dificultad más alta no se repite en las siguientes
+    ocupados = conf.__dict__.setdefault("_abismo_propuestos", set())
+    libres = [c for c in camps if not nombre_en(c.nombre, usados) and c.id not in ocupados]
     veces = max(1, conf.ajuste_int("equipos_abismo", 3))
     if len(libres) < 2:
         return []
@@ -357,15 +360,16 @@ def _parejas_por_afinidad(conf, modo, camps, n):
         if not mejor:
             break
         ya.update(c.id for c in mejor)
+        ocupados.update(c.id for c in mejor)
         afs = " + ".join(AFINIDADES.get(c.afinidad, c.afinidad) for c in mejor)
         r = _resultado(modo, "%s — pareja %d (%s)" % (modo["nombre"], k + 1, afs), mejor, ev)
         if k == 0:
             r["detalle"]["faltan"].append(
                 "Afinidades distintas: uno de los dos coincide con el escudo la mitad de las veces. Mira el escudo antes "
                 "de curar o meter perjuicios con el que no coincide (se vuelven mejoras del jefe). Cada campeón vale una "
-                "vez por rotación: apúntalo en Ajustes → abismo_usados")
+                "vez por rotación: apúntalo en Ajustes → abismo_usados. No gastes los mejores en Fácil (HellHades)")
             if usados:
-                r["detalle"]["faltan"].append("Excluidos por usados en esta rotación: %d" % (len(camps) - len(libres)))
+                r["detalle"]["faltan"].append("Excluidos por usados en esta rotación (abismo_usados): %d" % len(usados))
         out.append(r)
     return out
 
