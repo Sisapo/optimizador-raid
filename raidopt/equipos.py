@@ -52,7 +52,21 @@ class Evaluador:
             s += w * (1.3 if d["todos"] else 1.0) / 10.0
         return (s + 3.0 * self.modo["p_danio"] * self.danio_norm.get(c.id, 0)) * self.factor_stats(c)
 
+    def _pre(self, c):
+        """Datos fijos de un campeón para puntuar equipos rápido: aportes de las etiquetas con peso (en su orden),
+        todas sus etiquetas y su daño ya multiplicado por el factor de stats."""
+        cache = self.__dict__.setdefault("_cache_pre", {})
+        p = cache.get(c.id)
+        if p is None:
+            f = self.factor_stats(c)
+            aportes = tuple((et, (1.3 if d["todos"] else 1.0) * f) for et, d in c.etiquetas.items()
+                            if self.pesos.get(et, 0))
+            p = cache[c.id] = (aportes, frozenset(c.etiquetas), self.danio_norm.get(c.id, 0) * f)
+        return p
+
     def equipo(self, eq, detalle=False):
+        if not detalle:
+            return self._equipo_rapido(eq)
         fuentes = {}
         for c in eq:
             f = self.factor_stats(c)
@@ -90,6 +104,45 @@ class Evaluador:
             return {"total": total, "danio": danio, "multiplicador": m, "superv": superv, "util": util,
                     "penal": pen, "faltan": faltan, "efectos": sorted(fuentes)}
         return total
+
+
+def _equipo_rapido_impl(self, eq):
+    # Mismo cálculo que equipo(detalle=False), en el mismo orden de operaciones (resultado idéntico al bit)
+    mejor, cuenta, todas, pres = {}, {}, set(), []
+    for c in eq:
+        p = self._pre(c)
+        pres.append(p)
+        todas |= p[1]
+        for et, v in p[0]:
+            if et in mejor:
+                cuenta[et] += 1
+                if v > mejor[et]:
+                    mejor[et] = v
+            else:
+                mejor[et] = v
+                cuenta[et] = 1
+    util = superv = 0.0
+    pesos = self.pesos
+    for et, mx in mejor.items():
+        v = mx * (1.25 if cuenta[et] > 1 else 1.0) * pesos[et] / 10.0
+        if et in SUPERVIVENCIA:
+            superv += v
+        else:
+            util += v
+    m = 1.0
+    for et, k in self.mult.items():
+        if et in todas and pesos.get(et, 0) > 0:
+            m *= k
+    danio = sum(p[2] for p in pres) * m
+    pen = 0.0
+    for tags, pp in self.req:
+        if not any(t in todas for t in tags):
+            pen += pp / 10.0
+    return (3.0 * self.modo["p_danio"] * danio + self.modo["p_superv"] * superv
+            + self.modo["p_util"] * util - pen)
+
+
+Evaluador._equipo_rapido = _equipo_rapido_impl
 
 
 def _preseleccion(ev, pool, n):

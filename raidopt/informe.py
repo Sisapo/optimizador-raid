@@ -1,4 +1,5 @@
 """Generación del informe: Excel con referencias cruzadas + HTML para el móvil."""
+from copy import copy
 import html
 from datetime import datetime
 
@@ -30,14 +31,25 @@ def _cab(ws, fila, titulos, anchos=None):
             ws.column_dimensions[get_column_letter(i)].width = anchos[i - 1]
 
 
+_ESTILOS = {}   # (libro, formato, negrita, color, relleno) -> estilo ya registrado en ese libro
+
+
 def _celda(ws, r, col, v, fmt=None, bold=False, color=None, fill=None):
+    # openpyxl busca y registra el estilo en cada asignación (lo más lento del informe); el mismo estilo se
+    # registra una vez por libro y luego se copia, con un resultado idéntico
     c = ws.cell(row=r, column=col, value=v)
+    clave = (id(ws.parent), fmt, bold, color, id(fill))
+    guardado = _ESTILOS.get(clave)
+    if guardado is not None and guardado[1] is ws.parent and guardado[2] is fill:
+        c._style = copy(guardado[0])
+        return c
     c.font = Font(name=F, bold=bold, color=color)
     c.border = BORDE
     if fmt:
         c.number_format = fmt
     if fill:
         c.fill = fill
+    _ESTILOS[clave] = (copy(c._style), ws.parent, fill)
     return c
 
 

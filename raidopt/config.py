@@ -6,6 +6,7 @@ Grim Forest) está en ese libro. Para cambiar el comportamiento solo hay que
 modificar una celda allí: el programa la vuelve a leer en cada ejecución y el
 informe Excel enlaza sus comprobaciones a la hoja «Referencias».
 """
+import functools
 import os
 from openpyxl import Workbook, load_workbook
 from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
@@ -752,11 +753,17 @@ def _crear(ruta):
 
 
 def normalizar(t):
+    return _normalizar(str(t or ""))
+
+
+@functools.lru_cache(maxsize=65536)
+def _normalizar(t):
     import unicodedata
-    t = unicodedata.normalize("NFD", str(t or "")).encode("ascii", "ignore").decode()
+    t = unicodedata.normalize("NFD", t).encode("ascii", "ignore").decode()
     return " ".join(t.lower().replace("-", " ").split())
 
 
+@functools.lru_cache(maxsize=262144)
 def nombre_coincide(clave, nombre):
     """¿El nombre escrito en la configuración («Titus») corresponde al campeón («Titus Blackplume»)?
     Vale el nombre completo o una o varias palabras completas del nombre."""

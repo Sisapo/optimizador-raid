@@ -133,18 +133,29 @@ def _reparar(c, obj, por_ranura, cuenta, pasos=9):
             break
         mejor = None
         d_act = valor_danio(st)
+        falta_l = list(falta.items())
         for r in RANURAS:
             viejo = elegidos.get(r)
             vo = vec(viejo) if viejo else cero
+            # rompe_set solo depende del set de la pieza que sale: se calcula una vez por ranura y paso
+            k_set, rompe = "", False
+            if r not in ACCESORIOS and viejo is not None:
+                k_set = str(viejo.get("setKind") or "")
+                if k_set:
+                    rompe = rompe_set(viejo, {"setKind": None})
+            id_viejo = viejo["id"] if viejo is not None else None
             for a in por_ranura.get(r, []):
-                if viejo is not None and a["id"] == viejo["id"]:
+                if a["id"] == id_viejo:
                     continue
-                if r not in ACCESORIOS and rompe_set(viejo, a):
+                if rompe and str(a.get("setKind") or "") != k_set:
                     continue
                 v = vec(a)
+                # primero solo lo que falta (barato); el resto de stats si de verdad arregla algo
+                gana = sum(min(m, st[s_] + v[s_] - vo[s_]) - min(m, st[s_]) for s_, m in falta_l)
+                if gana <= 0:
+                    continue
                 s2 = {k: st[k] + v[k] - vo[k] for k in st}
-                gana = sum(min(m, s2[s_]) - min(m, st[s_]) for s_, m in falta.items())
-                if gana <= 0 or any(s2[s_] < m <= st[s_] for s_, m in obj.min.items()):
+                if any(s2[s_] < m <= st[s_] for s_, m in obj.min.items()):
                     continue   # no arregla nada o rompe un mínimo que ya cumple
                 pierde = max(0.0, d_act - valor_danio(s2)) / max(1e-9, abs(d_act))
                 clave = (pierde / gana, -gana)
@@ -202,9 +213,17 @@ def optimizar_equipamiento(cuenta, conf, formaciones, log=print):
     prioritarios = {c.id for c, _, _ in orden}
 
     resultados = []
+    vectores = {}   # campeón -> {artefacto: vector}: el vector solo depende de la pieza y de las stats base
     for c, modo, atac in orden:
         if nombre_en(c.nombre, protegidos):
             continue
+        vec_c = vectores.setdefault(c.id, {})
+
+        def vec(a, vec_c=vec_c, base=c.base):
+            v = vec_c.get(a["id"])
+            if v is None:
+                v = vec_c[a["id"]] = vector_artefacto(a, base)
+            return v
         bloqueados = por_modo.setdefault(modo["codigo"], set(fijos))
         obj = Objetivo(c, modo, atac, conf.especial(c.nombre, modo["codigo"]))
         zona = conf.bono_zona(modo["codigo"])
@@ -251,7 +270,7 @@ def optimizar_equipamiento(cuenta, conf, formaciones, log=print):
                             nombre_set, RANURA_ES.get(r, r))
         candidatos = {}
         for r, lista in por_ranura.items():
-            punt = sorted(((obj.puntuar_vector(vector_artefacto(a, c.base)), a) for a in lista),
+            punt = sorted(((obj.puntuar_vector(vec(a)), a) for a in lista),
                           key=lambda x: -x[0])
             sel = [a for _, a in punt[:k]]
             # incluir los mejores de sets de velocidad/precisión y el que ya lleva
@@ -263,24 +282,25 @@ def optimizar_equipamiento(cuenta, conf, formaciones, log=print):
         # beam search (cada artefacto que hay que mover "cuesta" un poco, para no proponer cambios inútiles)
         propios = set(c.ids_artefactos)
         coste = abs(obj.valor(c.stats)) * mejora_min / 100.0 / 3.0 + 0.5
-        haz = [([], dict.fromkeys(STATS, 0.0))]
-        vec_cache = {}
+        # (elegidos, suma de stats, piezas que hay que mover); la puntuación de cada rama se calcula una sola vez
+        haz = [([], dict.fromkeys(STATS, 0.0), 0)]
+        base = c.base
         for r in RANURAS:
             nuevo = []
-            for elegidos, suma in haz:
+            for elegidos, suma, mov in haz:
                 for a in candidatos[r]:
                     if a is None:
-                        nuevo.append((elegidos, suma))
+                        nuevo.append((elegidos, suma, mov))
                         continue
-                    v = vec_cache.get(a["id"]) or vec_cache.setdefault(a["id"], vector_artefacto(a, c.base))
+                    v = vec(a)
                     s2 = {s: suma[s] + v[s] for s in suma}
-                    nuevo.append((elegidos + [a], s2))
-            nuevo.sort(key=lambda x: -(obj.valor({s: c.base[s] + x[1][s] for s in STATS})
-                                       - coste * sum(1 for a in x[0] if a["id"] not in propios)))
-            haz = nuevo[:ancho]
+                    nuevo.append((elegidos + [a], s2, mov + (a["id"] not in propios)))
+            claves = [-(obj.valor({s: base[s] + x[1][s] for s in STATS}) - coste * x[2]) for x in nuevo]
+            orden_n = sorted(range(len(nuevo)), key=claves.__getitem__)
+            haz = [nuevo[i] for i in orden_n[:ancho]]
         # evaluación final exacta con sets y Gran Salón
         mejor, mejor_v, mejor_stats = None, -1e18, None
-        for elegidos, _ in haz[:max(30, ancho // 4)]:
+        for elegidos, _, _ in haz[:max(30, ancho // 4)]:
             st, _ = stats_con_artefactos(c.base, elegidos, cuenta, c.afinidad, faccion=c.faccion,
                                          rareza=c.rareza)
             st = c.con_ajuste(st)
