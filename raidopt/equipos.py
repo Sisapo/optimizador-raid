@@ -27,6 +27,15 @@ class Evaluador:
         self.danio_norm = {c.id: d(c) / maxd for c in campeones}
 
     def factor_stats(self, c):
+        # Caché por campeón: las stats no cambian mientras se buscan equipos de un modo (antes se recalculaban
+        # millones de veces y eran el 60 % del tiempo de ejecución)
+        cache = self.__dict__.setdefault("_cache_factor", {})
+        f = cache.get(c.id)
+        if f is None:
+            f = cache[c.id] = self._factor_stats(c)
+        return f
+
+    def _factor_stats(self, c):
         f = 1.0
         st = self.conf.stats_en_zona(c, self.modo["codigo"])
         if c.necesita_prec and self.modo["prec"] and st["PREC"] < self.modo["prec"]:
