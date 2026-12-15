@@ -78,6 +78,25 @@ def construir(cuenta, conf, formaciones, ancho=500, por_ranura=25):
                 continue
             libres[a["kind"]].append((a, vector_artefacto(a, base)))
 
+        # set obligatorio (p. ej. Protection de 9 piezas): solo piezas de ese set en cada ranura que lo admita
+        aviso_set, set_oblig = "", None
+        if fila.get("set"):
+            from .modelo import texto
+            from .config import normalizar
+            set_oblig = next((k for k, v in cuenta.sets.items()
+                              if normalizar(texto(v.get("name"))) == normalizar(fila["set"])), None)
+            if set_oblig is None:
+                aviso_set = "Set «%s» no reconocido" % fila["set"]
+            else:
+                variable = bool(cuenta.info_set(set_oblig).get("variable"))
+                for r in libres:
+                    if r in ACCESORIOS and not variable:
+                        continue
+                    del_set = [x for x in libres[r] if str(x[0].get("setKind")) == str(set_oblig)]
+                    if del_set:
+                        libres[r] = del_set
+                    else:
+                        aviso_set += ("; " if aviso_set else "") + "no tienes pieza de %s libre para %s" % (fila["set"], r)
         mejor = None   # (artefactos, stats)
         # Lagrange: cada mínimo vale lam puntos por unidad; se prueban varios precios y se queda la mejor que cumple
         precios = [0, 1, 2, 4, 7, 12, 20]
@@ -130,5 +149,7 @@ def construir(cuenta, conf, formaciones, ancho=500, por_ranura=25):
         cumple = bool(mejor) and falta(mejor[1]) <= 0
         planes.append({"fila": fila, "campeon": c, "piezas": mejor[0] if mejor else [], "stats": mejor[1] if mejor else {},
                        "antes": dict(c.stats), "actuales": actuales, "cumple": cumple, "minimos": minimos,
-                       "modo": modo, "referencias": referencias, "zona": {k: v for k, v in zona.items() if round(v)}})
+                       "modo": modo, "referencias": referencias, "aviso_set": aviso_set,
+                       "piezas_set": sum(1 for a in (mejor[0] if mejor else []) if set_oblig is not None
+                                         and str(a.get("setKind")) == str(set_oblig)), "zona": {k: v for k, v in zona.items() if round(v)}})
     return planes

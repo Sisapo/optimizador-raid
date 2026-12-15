@@ -424,14 +424,15 @@ def _hoja_cofres(wb, filas=None):
 CONSTRUIR = [  # campeón, stats a maximizar (por orden), mínimos, modos o campeones cuyas piezas no se tocan, nota
     ("Pelops the Victor", "HP; RES", "VEL>Androc; PREC>=410", "HYDRA_PESADILLA",
      "Más rápido que Androc, máxima VIDA (su Escudo de magma es el 30 % de su VIDA), PREC de Hydra Pesadilla y después RES. "
-     "No toca las piezas de tu equipo de Hydra Pesadilla"),
+     "No toca las piezas de tu equipo de Hydra Pesadilla", "Protection"),
 ]
 
 
 def _hoja_construir(wb, filas=None):
     ws = wb.create_sheet("Construir")
     _cabecera(ws, ["Campeón", "Maximizar (stats por orden)", "Mínimos en la zona del modo (VEL>=250; PREC>=410; VEL>Androc)",
-                   "No tocar piezas de (modos o campeones)", "Nota"], [24, 22, 26, 34, 70])
+                   "No tocar piezas de (modos o campeones)", "Nota",
+                   "Set obligatorio (nombre en inglés, ej. Protection = las 9 piezas de ese set)"], [24, 22, 26, 34, 70, 24])
     lista = CONSTRUIR if filas is None else filas
     for r, x in enumerate(lista, 2):
         _fila(ws, r, x)
@@ -545,6 +546,11 @@ def asegurar_hojas(ruta):
     if "Construir" not in wb.sheetnames:
         _hoja_construir(wb)
         nuevas.append("Construir")
+    elif not wb["Construir"].cell(row=1, column=6).value:
+        c6 = wb["Construir"].cell(row=1, column=6, value="Set obligatorio (nombre en inglés, ej. Protection = las 9 piezas de ese set)")
+        c6.font, c6.fill = NEGRITA, CAB
+        wb["Construir"].column_dimensions["F"].width = 24
+        nuevas.append("Construir (columna Set obligatorio)")
     if "Ajustes" in wb.sheetnames:   # ajustes nuevos: se añaden al final con su valor por defecto
         ws = wb["Ajustes"]
         ya = {str(r[0]).strip() for r in ws.iter_rows(min_row=2, values_only=True) if r and r[0]}
@@ -1003,11 +1009,12 @@ class Config:
         if "Construir" in wb.sheetnames:
             lista = lambda x: [t.strip() for t in str(x or "").replace(",", ";").split(";") if t.strip()]
             for r in filas("Construir"):
-                r = list(r) + [None] * 5
+                r = list(r) + [None] * 6
                 if not r[0] or str(r[0]).upper().startswith(("EJEMPLO", "PLAN PIEZA")):
                     continue
                 self.construir.append({"campeon": str(r[0]).strip(), "objetivo": [x.upper() for x in lista(r[1])],
-                                       "minimos": r[2] or "", "no_tocar": lista(r[3]), "nota": r[4] or ""})
+                                       "minimos": r[2] or "", "no_tocar": lista(r[3]), "nota": r[4] or "",
+                                       "set": str(r[5] or "").strip()})
         self.batallas_manuales = []
         if "Batallas_Manuales" in wb.sheetnames:
             for r in filas("Batallas_Manuales"):

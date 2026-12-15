@@ -357,8 +357,9 @@ def _hoja_construir(wb, cuenta, extras):
         _celda(ws, r, 1, "%s — maximizar %s%s" % (c.nombre, ", ".join(f["objetivo"]) or "HP",
                                                    (" · " + "; ".join("%s>=%d" % x for x in p["minimos"].items()))
                                                    if p["minimos"] else ""), bold=True)
-        _celda(ws, r, 2, ("Cumple los mínimos" if p["cumple"] else "NO llega a los mínimos con tus piezas"),
-               fill=VERDE if p["cumple"] else ROJO)
+        ok = p["cumple"] and not p.get("aviso_set")
+        _celda(ws, r, 2, ("Cumple los mínimos" if p["cumple"] else "NO llega a los mínimos con tus piezas")
+               + (" · set incompleto" if p.get("aviso_set") else ""), fill=VERDE if ok else ROJO)
         txt = []
         if p.get("modo"):
             txt.append("Mínimos medidos en %s (con bonos de zona)" % p["modo"])
@@ -366,6 +367,9 @@ def _hoja_construir(wb, cuenta, extras):
             txt.append("; ".join(p["referencias"]))
         if f.get("no_tocar"):
             txt.append("Sin tocar las piezas de: " + ", ".join(f["no_tocar"]))
+        if f.get("set"):
+            txt.append("Set %s: %d piezas%s" % (f["set"], p.get("piezas_set", 0),
+                                                ("; " + p["aviso_set"]) if p.get("aviso_set") else ""))
         _celda(ws, r, 4, " · ".join(txt))
         r += 1
         _celda(ws, r, 1, "Stats")
