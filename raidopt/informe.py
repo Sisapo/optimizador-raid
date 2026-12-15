@@ -359,11 +359,20 @@ def _hoja_construir(wb, cuenta, extras):
                                                    if p["minimos"] else ""), bold=True)
         _celda(ws, r, 2, ("Cumple los mínimos" if p["cumple"] else "NO llega a los mínimos con tus piezas"),
                fill=VERDE if p["cumple"] else ROJO)
+        txt = []
+        if p.get("modo"):
+            txt.append("Mínimos medidos en %s (con bonos de zona)" % p["modo"])
+        if p.get("referencias"):
+            txt.append("; ".join(p["referencias"]))
         if f.get("no_tocar"):
-            _celda(ws, r, 4, "Sin tocar las piezas de: " + ", ".join(f["no_tocar"]))
+            txt.append("Sin tocar las piezas de: " + ", ".join(f["no_tocar"]))
+        _celda(ws, r, 4, " · ".join(txt))
         r += 1
         _celda(ws, r, 1, "Stats")
-        _celda(ws, r, 2, "ahora → con el plan")
+        _celda(ws, r, 2, "ahora → con el plan" + (" (sin zona)" if p.get("zona") else ""))
+        if p.get("zona"):
+            _celda(ws, r, 6, "En %s se suman: %s (los mínimos se miden con ellos)" % (
+                p["modo"], ", ".join("%s %+d" % (k, round(v)) for k, v in p["zona"].items())))
         _celda(ws, r, 4, " · ".join("%s %s → %s" % (s, "{:,.0f}".format(p["antes"].get(s, 0)).replace(",", "."),
                                                     "{:,.0f}".format(p["stats"].get(s, 0)).replace(",", "."))
                                     for s in ("HP", "ATQ", "DEF", "VEL", "RES", "PREC", "PCRIT", "DCRIT")))

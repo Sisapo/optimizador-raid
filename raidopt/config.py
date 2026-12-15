@@ -422,14 +422,15 @@ def _hoja_cofres(wb, filas=None):
 
 
 CONSTRUIR = [  # campeón, stats a maximizar (por orden), mínimos, modos o campeones cuyas piezas no se tocan, nota
-    ("Pelops the Victor", "HP; DEF", "VEL>=250", "HYDRA_PESADILLA",
-     "Su Escudo de magma es el 30 % de su VIDA: más VIDA = más escudo. No toca las piezas de tu equipo de Hydra Pesadilla"),
+    ("Pelops the Victor", "HP; RES", "VEL>Androc; PREC>=410", "HYDRA_PESADILLA",
+     "Más rápido que Androc, máxima VIDA (su Escudo de magma es el 30 % de su VIDA), PREC de Hydra Pesadilla y después RES. "
+     "No toca las piezas de tu equipo de Hydra Pesadilla"),
 ]
 
 
 def _hoja_construir(wb, filas=None):
     ws = wb.create_sheet("Construir")
-    _cabecera(ws, ["Campeón", "Maximizar (stats por orden)", "Mínimos (VEL>=250; PREC>=200)",
+    _cabecera(ws, ["Campeón", "Maximizar (stats por orden)", "Mínimos en la zona del modo (VEL>=250; PREC>=410; VEL>Androc)",
                    "No tocar piezas de (modos o campeones)", "Nota"], [24, 22, 26, 34, 70])
     lista = CONSTRUIR if filas is None else filas
     for r, x in enumerate(lista, 2):

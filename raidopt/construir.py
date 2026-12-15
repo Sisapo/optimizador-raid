@@ -31,7 +31,7 @@ def construir(cuenta, conf, formaciones, ancho=500, por_ranura=25):
             planes.append({"fila": fila, "error": "No está en la cuenta (o está en el almacén / por debajo del nivel mínimo)"})
             continue
         # piezas que no se tocan: las de los campeones de esos modos (equipo propuesto o fijado) o con esos nombres
-        intocables = set()
+        intocables, referencias = set(), []
         for cod in no_tocar:
             for f in formaciones:
                 if f["modo"]["codigo"].upper() == cod.upper() and (f.get("fijo") or not any(
@@ -39,49 +39,96 @@ def construir(cuenta, conf, formaciones, ancho=500, por_ranura=25):
                     intocables.update(x.id for x in f["equipo"])
             intocables.update(x.id for x in cuenta.campeones if nombre_en(x.nombre, [cod]))
         intocables.discard(c.id)
+        # mínimos medidos en la zona del modo (bonos de zona del Gran Salón, reliquia del modo, talentos): como el juego
+        codigos = {m["codigo"].upper() for m in conf.modos}
+        modo = next((x.upper() for x in no_tocar if x.upper() in codigos), None)
+        zona = {s: 0.0 for s in STATS}
+        if modo:
+            z = conf.stats_en_zona(c, modo)
+            zona = {s: z[s] - c.stats[s] for s in STATS}
+        # mínimos relativos a otro campeón («VEL>Androc»): su stat en la misma zona + 1
+        for x in str(fila["minimos"] or "").replace(",", ";").split(";"):
+            m = re.match(r"^\s*([A-Za-z]+)\s*>\s*([^=0-9].*?)\s*$", x)
+            if m and m.group(1).upper() in STATS:
+                otro = next((y for y in cuenta.campeones if nombre_en(y.nombre, [m.group(2)])), None)
+                if otro:
+                    so = conf.stats_en_zona(otro, modo) if modo else otro.stats
+                    minimos[m.group(1).upper()] = max(minimos.get(m.group(1).upper(), 0), int(so[m.group(1).upper()]) + 1)
+                    referencias.append("%s > %s (%d en %s)" % (m.group(1).upper(), otro.nombre,
+                                                              round(so[m.group(1).upper()]), modo or "su ficha"))
         pesos = {s: 1.0 / (i + 1) for i, s in enumerate([x for x in objetivo if x in STATS])} or {"HP": 1.0}
         base = c.base
 
-        def valor(st):
-            v = sum(w * (st[s] / max(1.0, base[s]) * 100 if s in ("HP", "ATQ", "DEF") else st[s])
-                    for s, w in pesos.items())
-            return v - sum(max(0, m - st[s]) * 50 for s, m in minimos.items())
+        def valor_obj(st):
+            return sum(w * (st[s] / max(1.0, base[s]) * 100 if s in ("HP", "ATQ", "DEF") else st[s])
+                       for s, w in pesos.items())
 
-        cand = {r: [] for r in RANURAS}
+        def falta(st):
+            return sum(max(0.0, m - st[s] - zona[s]) for s, m in minimos.items())
+
+        def puntos(v, lam):
+            return sum(w * (v[s] / max(1.0, base[s]) * 100 if s in ("HP", "ATQ", "DEF") else v[s])
+                       for s, w in pesos.items()) + sum(lam[s] * v[s] for s in minimos)
+
+        libres = {r: [] for r in RANURAS}
         for a in cuenta.artefactos.values():
-            if a.get("kind") not in cand or a.get("_portador") in intocables:
+            if a.get("kind") not in libres or a.get("_portador") in intocables:
                 continue
-            if a["kind"] in ACCESORIOS and a.get("requiredFraction") not in (None, c.faccion):
+            if a["kind"] in ACCESORIOS and a.get("requiredFraction") not in (None, "", "Unknown", c.faccion):
                 continue
-            cand[a["kind"]].append(a)
+            libres[a["kind"]].append((a, vector_artefacto(a, base)))
 
-        def punt(a):
-            v = vector_artefacto(a, base)
-            return sum(w * (v[s] / max(1.0, base[s]) * 100 if s in ("HP", "ATQ", "DEF") else v[s] * 3)
-                       for s, w in pesos.items()) + sum(v[s] * 2 for s in minimos)
-
-        for r in cand:
-            cand[r] = sorted(cand[r], key=punt, reverse=True)[:por_ranura]
-        haz = [([], dict(base))]
-        for r in RANURAS:
-            nuevo = []
-            for el, st in haz:
-                for a in cand[r] or [None]:
-                    if a is None:
+        mejor = None   # (artefactos, stats)
+        # Lagrange: cada mínimo vale lam puntos por unidad; se prueban varios precios y se queda la mejor que cumple
+        precios = [0, 1, 2, 4, 7, 12, 20]
+        rejilla = [{}]
+        for s_ in minimos:
+            rejilla = [dict(g, **{s_: p_}) for g in rejilla for p_ in precios]
+        for lam in rejilla:
+            cand = {}
+            for r, lst in libres.items():
+                orden = sorted(lst, key=lambda x: -puntos(x[1], lam))
+                cand[r] = orden[:por_ranura]
+            haz = [([], dict(base))]
+            for r in RANURAS:
+                nuevo = []
+                for el, st in haz:
+                    if not cand[r]:
                         nuevo.append((el, st))
-                        continue
-                    v = vector_artefacto(a, base)
-                    nuevo.append((el + [a], {s: st[s] + v[s] for s in st}))
-            nuevo.sort(key=lambda x: -valor(x[1]))
-            haz = nuevo[:ancho]
-        mejor = None
-        for el, _ in haz:
-            st, _ = stats_con_artefactos(base, el, cuenta, c.afinidad, faccion=c.faccion, rareza=c.rareza)
-            st = c.con_ajuste(st)
-            if mejor is None or valor(st) > valor(mejor[1]):
-                mejor = (el, st)
+                    for a, v in cand[r]:
+                        nuevo.append((el + [a], {k: st[k] + v[k] for k in st}))
+                nuevo.sort(key=lambda x: -(valor_obj(x[1]) + sum(lam[k] * x[1][k] for k in minimos)))
+                haz = nuevo[:ancho // 4]
+            for el, _ in haz[:60]:
+                st, _ = stats_con_artefactos(base, el, cuenta, c.afinidad, faccion=c.faccion, rareza=c.rareza)
+                st = c.con_ajuste(st)
+                clave = (-falta(st), valor_obj(st))
+                if mejor is None or clave > mejor[2]:
+                    mejor = (el, st, clave)
+        # Mejora local: cambiar de una en una las piezas por cualquier otra libre (stats completas con sets)
+        if mejor:
+            def total(el):
+                st, _ = stats_con_artefactos(base, el, cuenta, c.afinidad, faccion=c.faccion, rareza=c.rareza)
+                return c.con_ajuste(st)
+            el = list(mejor[0])
+            clave = mejor[2]
+            for _ in range(6):
+                mejoro = False
+                for r in RANURAS:
+                    pos = next((k for k, a in enumerate(el) if a["kind"] == r), None)
+                    for a, _v in libres[r]:
+                        prueba = el[:pos] + [a] + el[pos + 1:] if pos is not None else el + [a]
+                        st = total(prueba)
+                        k = (-falta(st), valor_obj(st))
+                        if k > clave:
+                            el, clave, mejoro = prueba, k, True
+                            pos = next(k2 for k2, b in enumerate(el) if b["kind"] == r)
+                if not mejoro:
+                    break
+            mejor = (el, total(el), clave)
         actuales = {cuenta.artefactos[i]["kind"]: cuenta.artefactos[i] for i in c.ids_artefactos if i in cuenta.artefactos}
-        cumple = all(mejor[1][s] >= m for s, m in minimos.items()) if mejor else False
+        cumple = bool(mejor) and falta(mejor[1]) <= 0
         planes.append({"fila": fila, "campeon": c, "piezas": mejor[0] if mejor else [], "stats": mejor[1] if mejor else {},
-                       "antes": dict(c.stats), "actuales": actuales, "cumple": cumple, "minimos": minimos})
+                       "antes": dict(c.stats), "actuales": actuales, "cumple": cumple, "minimos": minimos,
+                       "modo": modo, "referencias": referencias, "zona": {k: v for k, v in zona.items() if round(v)}})
     return planes
