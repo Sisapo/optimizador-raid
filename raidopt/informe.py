@@ -296,7 +296,106 @@ def _hojas_extra(wb, cuenta, extras):
     _hoja_piedras_libres(wb, extras)
     _hoja_cofres(wb, cuenta, extras)
     _hoja_duplicados(wb, cuenta)
+    _hoja_datos_juego(wb, cuenta)
+    _hoja_construir(wb, cuenta, extras)
     return n_inv
+
+
+def _hoja_datos_juego(wb, cuenta):
+    """Campeones de la cuenta que no están en los datos del juego de RSL Helper (rslSim.dat)."""
+    from .campeones_extra import CAMPEONES
+    filas = [h for h in cuenta.raw.get("heroes") or [] if h.get("_datos_juego")]
+    if not filas:
+        return
+    ws = wb.create_sheet("Datos_Juego")
+    fecha = cuenta.raw.get("_datos_juego_fecha") or "?"
+    ws.cell(row=1, column=1, value="Datos del juego de RSL Helper (rslSim.dat) del %s: estos campeones son posteriores "
+            "y RSL Helper no trae sus habilidades. La app añade las de los más importantes (raidopt/campeones_extra.py, "
+            "fuentes gestal.gg, ayumilove.net y hellhades.com); los demás no se evalúan en ningún modo." % fecha
+            ).font = Font(name=F, bold=True)
+    _cab(ws, 3, ["Campeón", "Rareza", "★", "Nivel", "Datos", "Qué significa"], [30, 11, 5, 7, 26, 90])
+    filas.sort(key=lambda h: (h.get("_datos_juego") != "faltan", -(h.get("level") or 0), h.get("name") or ""))
+    vistos, r = set(), 4
+    for h in filas:
+        clave = (h.get("name"), h.get("level"), h.get("grade"))
+        if clave in vistos:
+            continue
+        vistos.add(clave)
+        extra = h.get("_datos_juego") == "extra"
+        nota = CAMPEONES.get(h.get("name"), {}).get("nota", "")
+        _celda(ws, r, 1, h.get("name"))
+        _celda(ws, r, 2, h.get("rarity"))
+        _celda(ws, r, 3, int(str(h.get("grade") or "0").replace("Stars", "") or 0))
+        _celda(ws, r, 4, h.get("level"))
+        _celda(ws, r, 5, "Añadidos por la app" if extra else "Sin habilidades", fill=VERDE if extra else ROJO)
+        _celda(ws, r, 6, ("Se evalúa con habilidades escritas a mano y stats base calculadas con el total de RSL "
+                          "Helper (aproximadas; la calibración las ajusta). " + nota) if extra else
+               "No se propone en ningún equipo hasta que RSL Helper actualice sus datos o se añada a campeones_extra.py")
+        r += 1
+    ws.freeze_panes = "A4"
+
+
+def _hoja_construir(wb, cuenta, extras):
+    """Plan pieza a pieza (hoja Construir de la configuración)."""
+    planes = extras.get("construir") or []
+    if not planes:
+        return
+    from .modelo import RANURAS
+    ws = wb.create_sheet("Construir")
+    _cab(ws, 1, ["Campeón / ranura", "Set", "Principal", "Secundarias", "Rango/nivel", "De dónde sale"],
+         [26, 22, 14, 60, 10, 30])
+    nombre_de = {c.id: c.nombre for c in cuenta.campeones}
+    r = 2
+    for p in planes:
+        f = p["fila"]
+        if p.get("error"):
+            _celda(ws, r, 1, f["campeon"], bold=True)
+            _celda(ws, r, 2, p["error"], fill=ROJO)
+            r += 2
+            continue
+        c = p["campeon"]
+        _celda(ws, r, 1, "%s — maximizar %s%s" % (c.nombre, ", ".join(f["objetivo"]) or "HP",
+                                                   (" · " + "; ".join("%s>=%d" % x for x in p["minimos"].items()))
+                                                   if p["minimos"] else ""), bold=True)
+        _celda(ws, r, 2, ("Cumple los mínimos" if p["cumple"] else "NO llega a los mínimos con tus piezas"),
+               fill=VERDE if p["cumple"] else ROJO)
+        if f.get("no_tocar"):
+            _celda(ws, r, 4, "Sin tocar las piezas de: " + ", ".join(f["no_tocar"]))
+        r += 1
+        _celda(ws, r, 1, "Stats")
+        _celda(ws, r, 2, "ahora → con el plan")
+        _celda(ws, r, 4, " · ".join("%s %s → %s" % (s, "{:,.0f}".format(p["antes"].get(s, 0)).replace(",", "."),
+                                                    "{:,.0f}".format(p["stats"].get(s, 0)).replace(",", "."))
+                                    for s in ("HP", "ATQ", "DEF", "VEL", "RES", "PREC", "PCRIT", "DCRIT")))
+        r += 1
+        por_ranura = {a["kind"]: a for a in p["piezas"]}
+        for ran in RANURAS:
+            a = por_ranura.get(ran)
+            if a is None:
+                continue
+            nset, prin, subs, rango = desc_artefacto(a, cuenta)
+            act = p["actuales"].get(ran)
+            if act is not None and act.get("id") == a.get("id"):
+                origen = "ya la lleva"
+            elif a.get("_portador"):
+                origen = "quitar a " + nombre_de.get(a["_portador"], "otro campeón")
+            else:
+                origen = "inventario"
+            _celda(ws, r, 1, RANURA_ES.get(ran, ran))
+            for col, v in enumerate([nset, prin, subs, rango, origen], 2):
+                cc = _celda(ws, r, col, v)
+                if col == 6 and origen.startswith("quitar"):
+                    cc.font = Font(name=F, color="C00000")
+            r += 1
+        if f.get("nota"):
+            _celda(ws, r, 1, f["nota"])
+            ws.cell(row=r, column=1).font = Font(name=F, italic=True)
+            r += 1
+        r += 1
+    ws.cell(row=r, column=1, value="Stats con la calibración del juego aplicada (como la ficha). La app no equipa nada: "
+            "cambia las piezas tú en el juego. Si quitas piezas a otro campeón, revisa después su equipo.").font = \
+        Font(name=F, italic=True)
+    ws.freeze_panes = "A2"
 
 
 def _hoja_duplicados(wb, cuenta):
@@ -480,7 +579,8 @@ def _hojas_progreso(wb, cuenta, extras):
         if not f or not f["equipo"]:
             return "", None, ""
         d = f["detalle"]
-        return (", ".join(c.nombre for c in f["equipo"]), d.get("total"), "; ".join(d.get("faltan") or []) or "nada")
+        return (", ".join(c.nombre for c in f["equipo"]), d.get("total"),
+                "; ".join((d.get("faltan") or []) + (d.get("notas") or [])) or "nada")
 
     # ---- Progreso por familia de fases
     ws = wb.create_sheet("Progreso", 2)
@@ -631,8 +731,9 @@ def generar_excel(ruta, cuenta, conf, formaciones, equipamiento, extras=None):
             _celda(ws, r, 13, ("[Reliquia: %s] " % rel["nombre"] if rel else "") + c.resumen_etiquetas())
             r += 1
         d = f["detalle"]
-        _celda(ws, r, 2, "Puntuación %.1f · Daño x%.2f · Faltan: %s" % (
-            d["total"], d["multiplicador"], "; ".join(d["faltan"]) or "nada"), bold=True, fill=SUB)
+        _celda(ws, r, 2, "Puntuación %.1f · Daño x%.2f · Faltan: %s%s" % (
+            d["total"], d["multiplicador"], "; ".join(d["faltan"]) or "nada",
+            (" · Notas: " + "; ".join(d["notas"])) if d.get("notas") else ""), bold=True, fill=SUB)
         for col in range(1, 14):
             ws.cell(row=r, column=col).fill = SUB
         r += 2
@@ -901,7 +1002,7 @@ def generar_excel(ruta, cuenta, conf, formaciones, equipamiento, extras=None):
         r += 1
         _celda(res, r, 1, f["nombre"])
         _celda(res, r, 2, round(f["detalle"]["total"], 1), "0.0")
-        _celda(res, r, 3, "; ".join(f["detalle"]["faltan"]) or "—",
+        _celda(res, r, 3, "; ".join(f["detalle"]["faltan"] + (f["detalle"].get("notas") or [])) or "—",
                fill=ROJO if f["detalle"]["faltan"] else VERDE)
     r += 2
     notas = [
@@ -962,6 +1063,8 @@ def generar_html(ruta, cuenta, conf, formaciones, equipamiento, extras=None):
             e(fo["nombre"]), d["total"]))
         if d["faltan"]:
             partes.append("<div class='falta'>Falta: %s</div>" % e("; ".join(d["faltan"])))
+        if d.get("notas"):
+            partes.append("<div>%s</div>" % e("; ".join(d["notas"])))
         for i, c in enumerate(fo["equipo"], 1):
             x = equip_por.get(c.id)
             st = conf.stats_en_zona(c, m["codigo"], x["despues"] if x and x["cambia"] else c.stats)

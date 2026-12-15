@@ -62,7 +62,11 @@ ESTADO_A_ETIQUETA = {
     "ReduceDamageTaken15": "REDUC_DANIO", "ReduceDamageTaken25": "REDUC_DANIO",
     "StoneSkin": "PIEL_PIEDRA", "SimpleStoneSkin": "PIEL_PIEDRA", "ReflectiveStoneSkin": "PIEL_PIEDRA",
     "Taunt": "BURLA",
+    # Estados posteriores a los datos del juego de febrero de 2026 (TypeId propios, ver campeones_extra.py)
+    "MagmaShield": "ESCUDO", "Fervor": "REDUC_DANIO",
 }
+from .enums import STATUSEFFECTTYPEID as _SET
+_SET.update({9001: "MagmaShield", 9002: "Fervor", 9003: "Shatter", 9004: "Fatigue", 9005: "Hex"})
 EFECTO_A_ETIQUETA = {
     "Heal": "CURACION", "Revive": "REVIVIR", "RemoveDebuff": "LIMPIAR",
     "IncreaseStamina": "SUBE_TM", "ReduceStamina": "BAJA_TM", "ReduceCooldown": "REDUCE_CD",
@@ -363,8 +367,22 @@ class Campeon:
         self.danio_habs = []      # (nombre, cd, multiplicador evaluado, aoe)
         self.escala = {"ATK": 0.0, "DEF": 0.0, "HP": 0.0}
         self.necesita_prec = False
+        self.escudos_aliados = []   # (tipo de escudo, multiplicador, enfriamiento): escudos que pone a todo el equipo
+        self.habs_escudo = set()    # habilidades cuyo daño sube con la suma de escudos propios (p. ej. Titus)
+        # Perjuicios que el juego hace irresistibles cuando el campeón tiene Escudo (Titus): si existe en la misma
+        # habilidad una variante sin resistencia, no necesita PRECISIÓN mientras el equipo le ponga escudo
+        self.prec_solo_sin_escudo = False
+        irresistibles_con_escudo = {}
+        for idx, st, nivel in self._habilidades():
+            efs = st.get("effects") or []
+            if any("OwnerHasEffectOfKind(Shield_KindId)" in str(ef.get("condition") or "") for ef in efs):
+                for ef in efs:
+                    for inf in (ef.get("applyStatusEffectParams") or {}).get("statusEffectInfos") or []:
+                        if str(inf.get("applyMode")) in ("0", "Unresistable"):
+                            irresistibles_con_escudo.setdefault(id(st), set()).add(inf.get("typeId"))
         for idx, st, nivel in self._habilidades():
             nombre_h = texto(st.get("name")) or "A%d" % (idx + 1)
+            irr_escudo = irresistibles_con_escudo.get(id(st), set())
             cd = int(st.get("cooldown") or 0)
             bono_danio = 0.0
             for i, up in enumerate(st.get("upgrades") or []):
@@ -386,6 +404,8 @@ class Campeon:
                     var = {"ATK": self.stats["ATQ"], "DEF": self.stats["DEF"], "HP": self.stats["HP"],
                            "SPD": self.stats["VEL"], "ACC": self.stats["PREC"], "RES": self.stats["RES"]}
                     golpes += max(1, int(ef.get("count") or 1))
+                    if "SHIELDS_SUM_VALUE" in mult:
+                        self.habs_escudo.add(nombre_h)
                     val = evaluar_multiplicador(mult, var) * max(1, int(ef.get("count") or 1))
                     danio_hab += val
                     aoe_hab = aoe_hab or a_todos
@@ -398,10 +418,15 @@ class Campeon:
                     infos = (ef.get("applyStatusEffectParams") or {}).get("statusEffectInfos") or []
                     for inf in infos:
                         est = nombre_enum(inf.get("typeId"), STATUSEFFECTTYPEID)
+                        if est in ("Shield", "MagmaShield") and a_todos and ef.get("multiplier"):
+                            self.escudos_aliados.append((est, ef.get("multiplier"), cd))
                         et = ESTADO_A_ETIQUETA.get(est)
                         if not et:
                             continue
                         resistible = et in ETIQUETAS_PERJUICIO and str(inf.get("applyMode")) not in ("0", "Unresistable")
+                        if resistible and inf.get("typeId") in irr_escudo:
+                            resistible = False
+                            self.prec_solo_sin_escudo = True
                         if resistible:
                             self.necesita_prec = True
                         self._etiquetar(et, a_todos, cd, nombre_h, resistible)
@@ -445,6 +470,12 @@ class Campeon:
             if cd > 0:
                 tasa += max(0.0, d - a1) / cd
         crit = 1 + min(stats["PCRIT"], 100) / 100.0 * stats["DCRIT"] / 100.0
+        if getattr(self, "habs_escudo", None) and tasa > 0:
+            parte = sum(max(0.0, d - a1) / cd for nombre, cd, d, aoe in self.danio_habs
+                        if cd > 0 and nombre in self.habs_escudo)
+            if self.danio_habs[0][0] in self.habs_escudo and self.danio_habs[0][1] == 0:
+                parte += a1
+            self.parte_escudo = parte / tasa
         return tasa * factor * crit * stats["VEL"] / 100.0
 
     def aplicar_ajuste(self, dif):

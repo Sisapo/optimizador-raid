@@ -61,8 +61,36 @@ class Evaluador:
             f = self.factor_stats(c)
             aportes = tuple((et, (1.3 if d["todos"] else 1.0) * f) for et, d in c.etiquetas.items()
                             if self.pesos.get(et, 0))
-            p = cache[c.id] = (aportes, frozenset(c.etiquetas), self.danio_norm.get(c.id, 0) * f)
+            p = cache[c.id] = (aportes, frozenset(c.etiquetas), self.danio_norm.get(c.id, 0) * f,
+                               self._escudo_que_da(c), self._escala_escudo(c))
         return p
+
+    # --- Sinergia de escudos (Titus: daño x (1 + suma de escudos / su VIDA)) -------------------------------
+    # Solo cuenta el Escudo normal (tipo 280) que se pone a todo el equipo; varios del mismo tipo no se suman (el
+    # juego deja el último), así que vale el mayor. El Escudo de magma es otro tipo y en el juego se acumula, pero
+    # no está confirmado que Titus lo cuente: no se puntúa (sin falsos positivos) y se avisa en el detalle.
+    def _escudo_que_da(self, c):
+        from .modelo import evaluar_multiplicador
+        mejor = 0.0
+        st = None
+        for tipo, mult, cd in getattr(c, "escudos_aliados", []):
+            if tipo != "Shield":
+                continue
+            st = st or self.conf.stats_en_zona(c, self.modo["codigo"])
+            var = {"ATK": st["ATQ"], "DEF": st["DEF"], "HP": st["HP"], "SPD": st["VEL"]}
+            mejor = max(mejor, evaluar_multiplicador(mult, var))
+        return mejor
+
+    def _escala_escudo(self, c):
+        parte = getattr(c, "parte_escudo", 0.0) if getattr(c, "habs_escudo", None) else 0.0
+        if not parte:
+            return None
+        return parte, max(1.0, self.conf.stats_en_zona(c, self.modo["codigo"])["HP"])
+
+    def bono_escudos(self, eq):
+        """Daño extra (en unidades de danio_norm) por los escudos que el equipo pone a quien escala con ellos."""
+        pres = [self._pre(c) for c in eq]
+        return _bono_escudos(pres)
 
     def equipo(self, eq, detalle=False):
         if not detalle:
@@ -86,7 +114,9 @@ class Evaluador:
         for et, k in self.mult.items():
             if et in fuentes and self.pesos.get(et, 0) > 0:
                 m *= k
-        danio = sum(self.danio_norm.get(c.id, 0) * self.factor_stats(c) for c in eq) * m
+        base_d = sum(self.danio_norm.get(c.id, 0) * self.factor_stats(c) for c in eq)
+        extra_esc = self.bono_escudos(eq)
+        danio = (base_d + extra_esc if extra_esc else base_d) * m
         pen, faltan = 0.0, []
         for tags, p in self.req:
             if not any(t in fuentes for t in tags):
@@ -101,8 +131,21 @@ class Evaluador:
                       and self.conf.stats_en_zona(c, self.modo["codigo"])["PREC"] < prec]
             if cortos:
                 faltan = faltan + ["PREC < %d con su equipo actual: %s (ver Equipamiento)" % (prec, ", ".join(cortos))]
+            notas = []
+            esc = [c for c in eq if getattr(c, "habs_escudo", None)]
+            if esc and extra_esc:
+                notas.append("Sinergia de escudos: el escudo del equipo sube el daño de %s (+%d %% en su habilidad de "
+                             "escudo, sin contar el crecimiento con Wixwell)" % (", ".join(c.nombre for c in esc), round(
+                                 100 * max(self._pre(c)[3] for c in eq) / self._pre(esc[0])[4][1])))
+            sin_esc = [c.nombre for c in eq if getattr(c, "prec_solo_sin_escudo", False)]
+            if sin_esc and not any(self._pre(c)[3] for c in eq) and prec:
+                faltan.append("%s: sus perjuicios solo son irresistibles con Escudo y en este equipo nadie se lo pone "
+                              "(necesitaría PREC %d)" % (", ".join(sin_esc), prec))
+            if esc and any(t == "MagmaShield" for c in eq for t, _, _ in getattr(c, "escudos_aliados", [])):
+                notas.append("Escudo de magma en el equipo: el juego lo suma aparte, pero no está confirmado que %s "
+                             "lo cuente; no se ha puntuado (pruébalo)" % ", ".join(c.nombre for c in esc))
             return {"total": total, "danio": danio, "multiplicador": m, "superv": superv, "util": util,
-                    "penal": pen, "faltan": faltan, "efectos": sorted(fuentes)}
+                    "penal": pen, "faltan": faltan, "notas": notas, "efectos": sorted(fuentes)}
         return total
 
 
@@ -133,7 +176,9 @@ def _equipo_rapido_impl(self, eq):
     for et, k in self.mult.items():
         if et in todas and pesos.get(et, 0) > 0:
             m *= k
-    danio = sum(p[2] for p in pres) * m
+    base_d = sum(p[2] for p in pres)
+    extra_esc = _bono_escudos(pres)
+    danio = (base_d + extra_esc if extra_esc else base_d) * m
     pen = 0.0
     for tags, pp in self.req:
         if not any(t in todas for t in tags):
@@ -143,6 +188,21 @@ def _equipo_rapido_impl(self, eq):
 
 
 Evaluador._equipo_rapido = _equipo_rapido_impl
+
+
+def _bono_escudos(pres):
+    escudo = 0.0
+    for p in pres:
+        if p[3] > escudo:
+            escudo = p[3]
+    if not escudo:
+        return 0.0
+    extra = 0.0
+    for p in pres:
+        if p[4]:
+            parte, hp = p[4]
+            extra += p[2] * parte * escudo / hp
+    return extra
 
 
 def _preseleccion(ev, pool, n):

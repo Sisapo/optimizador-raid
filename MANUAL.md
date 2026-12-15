@@ -45,6 +45,7 @@ Si un compañero no usa RSL Helper, puede exportar su cuenta con otra herramient
 | Nivel de las habilidades | Se toma el máximo (RSL Helper no lo guarda) |
 | Historial de daño, stats reales en combate y libros | Batallas grabadas por RSL Helper (activa la grabación de batallas) |
 | Batallas que RSL Helper no grabó | Hoja `Batallas_Manuales` (fecha, modo, daño total y campeones de la pantalla «Team Performance») |
+| Campeones posteriores a los datos del juego de RSL Helper | `rslSim.dat` de RSL Helper es del 03/02/2026 y no trae los campeones salidos después. La app añade a mano las habilidades de los más importantes (`raidopt/campeones_extra.py`: Pelops, Tartarus, Valeria, Varkos, Dorothy, Khamir, Mavara, Solanar, Cowardly Lion, Scarecrow, Theimios, Vallaryn, Galatea, Thisbe, Horned Viper; fuentes gestal.gg, ayumilove.net y hellhades.com) y calcula sus stats base desde el total de RSL Helper. Los demás no se proponen. Informe → hoja `Datos_Juego` |
 
 Si RSL Helper no está en su carpeta habitual, indícalo en la hoja `Ajustes` (`rslhelper_carpeta` = carpeta `Config` con la base de datos; `rslhelper_instalacion` = carpeta con `rslSim.dat`).
 
@@ -126,6 +127,10 @@ Fuentes: Plarium, «New Update: Version 12.00.0» y «Guide: Abyss Devourer»; r
 
 **Talent Tree (actualización 12.00).** Hoja `Talentos` de tu configuración: una fila por Pin activado (facción o alianza, modos, stat y valor). Los Faction Pins (modos `*`) suben las stats en todos los modos; los Core y Power Pins solo en su modo (`CB_*`, `HYDRA_*`, `DRAGON`…). La stat `DANIO` es % de daño. Si el campeón tiene fila en Stats_Juego, los de todos los modos ya van en la ficha y no se suman otra vez.
 
+**Sinergia de escudos.** Los campeones cuyo daño escala con los escudos que llevan (Titus: 5,5·DEF·(1+escudos/VIDA)) suman en la puntuación el Escudo que les pone el equipo (Wixwell, Vergumkaar…; los dos son el mismo tipo de Escudo del juego y no se suman entre sí). El Escudo de magma de Pelops es otro tipo: la app no lo puntúa hasta comprobar en una batalla que Titus lo cuenta, y lo avisa en «Notas». Los perjuicios que solo son irresistibles con Escudo (A2 de Titus) no piden PRECISIÓN si el equipo le pone escudo; si nadie se lo pone, se avisa.
+
+**Construir un campeón.** Hoja `Construir` de tu configuración: campeón, stats a maximizar por orden, mínimos (`VEL>=250`) y modos o campeones cuyas piezas no se tocan. El informe (hoja `Construir`) da el mejor equipo con todo tu inventario y las piezas de los demás, pieza a pieza y de quién sale cada una. Viene con Pelops (VIDA con VEL≥250 sin tocar tu equipo de Hydra Pesadilla).
+
 **Duplicados para desatar.** La hoja `Duplicados_Desatar` del informe lista los legendarios con 2 o más copias (almacén incluido), recomienda cuál quedarte (la más trabajada) y avisa si una copia está empoderada (desempodérala antes con la moneda mensual) o lleva equipo. La app no desata nada.
 
 **Equipos guardados del juego (presets).** Cada modo tiene su propio reparto de equipo: una pieza puede ir en campeones distintos en modos distintos (por ejemplo, Pheidi en Hydra Pesadilla y otro campeón en Hydra Brutal), como permiten los equipos guardados del juego. Dentro de un mismo equipo nunca se reparte una pieza dos veces ni se quita equipo a un compañero de ese combate. Con `Ajustes → equipos_guardados_juego = SI` (por defecto) el informe indica «compartida con X»; con NO, «quitar a X».
@@ -192,6 +197,7 @@ Todo se ajusta en `cuentas/<tu_cuenta>/configuracion.xlsx` (texto azul = editabl
 | Reliquias | Campeón, reliquia y nivel, y el daño a jefes de las piedras. Una fila por modo si mueves piedras |
 | Ajustes_Campeon | Reglas por campeón: papel, stats que no subir o priorizar y **set obligatorio** (ej. Protection de 9 piezas): la app monta el mejor equipo solo con ese set y lo compara con el actual en la hoja Sets_Obligatorios |
 | Equipos_Fijos / Batallas_Manuales | Equipos fijos por modo y batallas que RSL Helper no grabó |
+| Construir | Campeón que quieres montar: stats a maximizar, mínimos y piezas que no se tocan |
 | Reglas_Artefactos / Reglas_Limpieza / Mercy | Criterios de revisión de inventario, limpieza y mercy |
 | GrimForest / Ajustes | Efectos por jefe del Grim Forest y parámetros generales (carpetas y puerto de RSL Helper, `comprobar_actualizaciones`…) |
 
@@ -200,9 +206,21 @@ Todo se ajusta en `cuentas/<tu_cuenta>/configuracion.xlsx` (texto azul = editabl
 - Las habilidades se toman a nivel máximo; la hoja Batallas_Stats muestra las que en combate aún enfrían más de lo que tocaría con todos los libros.
 - Los equipos guardados dentro del juego no están en los archivos de RSL Helper: la app ve los equipos de las batallas que graba.
 - Las stats coinciden con la ficha del juego cuando RSL Helper tiene al campeón al día (comprobado con el equipo de Hydra Pesadilla: Titus, Androc, Pheidi, Wixwell y Lamasu exactos). Si cambias el equipo de un campeón, RSL Helper puede tardar en actualizarlo: la hoja Calibracion lo marca en rojo cuando lo detecta. El aura del líder no se aplica.
-- El índice de daño y la puntuación son relativos: sirven para comparar, no simulan el combate. Mecánicas especiales (el escudo de Titus, sets como Slayer o Protection) no entran en la puntuación: los resultados reales (Rendimiento_Real) mandan.
+- El índice de daño y la puntuación son relativos: sirven para comparar, no simulan el combate. Salvo la sinergia de escudos, las mecánicas especiales (sets como Slayer o Protection, el Escudo de magma) no entran en la puntuación: los resultados reales (Rendimiento_Real) mandan.
 - «Estable» significa aguante y efectos clave repetidos; la IA del juego en automático no garantiza la victoria.
+- En Hydra, RSL Helper solo sigue 16 cabezas: el daño de esas batallas sale como «al menos». Apunta el real en Batallas_Manuales.
+- Campeones de la hoja Datos_Juego «Añadidos por la app»: habilidades escritas a mano y stats base aproximadas; los «Sin habilidades» no se proponen.
 - Tras una actualización de RAID, espera a que RSL Helper se actualice y vuelva a leer la cuenta.
+
+### Herramientas para leer datos (estado a 15/12/2026)
+
+| Herramienta | Estado | Uso en la app |
+|---|---|---|
+| RSL Helper | Lee la cuenta y graba batallas al día, pero su `rslSim.dat` (habilidades del juego) es de febrero | Fuente principal |
+| Gestal Desktop / Raid Extractor | Sincroniza el roster solo leyendo | Exportación JSON en `importar` |
+| RSL-Xtender | Lee la memoria del juego; trae Auto Battle | Solo como fuente de datos. **No uses su Auto Battle**: la app no juega ni automatiza |
+| Raid Toolkit | Sin versiones desde febrero de 2024 | No recomendado |
+| HellHades Artifact Extractor | Sube los datos a la web de HellHades, no deja archivo local | No sirve como fuente |
 
 ## Probar sin RSL Helper
 

@@ -115,6 +115,7 @@ La app funciona sin tocar nada, pero acierta más si le cuentas lo que no puede 
 | Cofres | Daño del último cofre de cada modo | Quimera Ultra: 112,5 M |
 | Talentos | Bonos del Talent Tree por facción y modo | Banner Lords · todos los modos · HP 15 |
 | Bonos\_Zona | Bonos del Gran Salón por zona | Hydra: PREC +40 |
+| Construir | Montar un campeón con tus piezas, pieza a pieza | Pelops: máxima VIDA con VEL 250 |
 
 **Abyss Devourer:** hay un modo por dificultad (Fácil, Normal, Difícil y Brutal; por defecto salen Difícil y Brutal) y en cada uno propone parejas de afinidades distintas, porque el escudo del jefe cambia al azar. Empieza por Brutal y no repite campeones entre dificultades: cada campeón solo vale una vez por rotación (12 batallas, 24 campeones). Escribe los que ya hayas usado en la hoja Ajustes, fila `abismo_usados` (separados por «;»), y vacíala cuando empiece la rotación nueva.
 
@@ -142,6 +143,7 @@ Nunca propone vender piezas que lleve un campeón, piezas bloqueadas en RSL Help
 | Las stats de un campeón no cuadran con el juego | Copia su Total Stats en la hoja Stats\_Juego de tu configuración |
 | No salen tus equipos reales | Activa en RSL Helper la grabación de batallas (modo live) y juega una vez; o apunta el equipo en Equipos\_Fijos |
 | El Excel no se guarda | Ciérralo antes de volver a ejecutar la app |
+| Un campeón nuevo no sale en ningún equipo | Mira la hoja Datos\_Juego: RSL Helper aún no trae sus habilidades |
 
 **Fallos e ideas:** doble clic en `reportar.bat`. Abre un formulario en GitHub con los datos técnicos ya puestos; no envía nada de tu cuenta. También puedes escribir en [la página de incidencias](https://github.com/Sisapo/optimizador-raid/issues).
 

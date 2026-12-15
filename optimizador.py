@@ -312,7 +312,13 @@ def analizar(interactivo):
     print("Optimizando equipamiento:")
     eqp = equipamiento.optimizar_equipamiento(
         cuenta, conf, forms + (forms_auto if conf.ajustes.get("optimizar_equipo_auto", "NO").upper() == "SI" else []))
+    from raidopt import construir
+    planes_construir = construir.construir(cuenta, conf, forms) if conf.construir else []
+    for p in planes_construir:
+        print("  Construir %s: %s" % (p["fila"]["campeon"], p.get("error") or (
+            "VIDA %d, VEL %d%s" % (p["stats"]["HP"], p["stats"]["VEL"], "" if p["cumple"] else " (NO llega a los mínimos)"))))
     extras = {
+        "construir": planes_construir,
         "cambios": cambios,
         "danio": historial.registrar_batalla(carpeta, cuenta.raw),
         "inventario": artefactos.revisar_inventario(cuenta, conf.reglas_art),

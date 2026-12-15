@@ -355,7 +355,7 @@ REGLAS_LIMPIEZA = [
     ("dias_obsoleto", 180, "Artefacto libre que nadie ha equipado en estos días (dato de RSL Helper) = obsoleto"),
 ]
 CUENTA_HOJAS = ("GranSalon_Niveles", "Bonos_Zona", "Guardianes", "Reliquias", "Ajustes_Campeon", "Equipos_Fijos",
-                "Batallas_Manuales", "Piedras", "Stats_Juego", "Talentos")
+                "Batallas_Manuales", "Piedras", "Stats_Juego", "Talentos", "Construir")
 
 
 def _cabecera(ws, titulos, anchos):
@@ -418,6 +418,26 @@ def _hoja_cofres(wb, filas=None):
             value="Daño que pide el último cofre de cada modo (lo muestra el juego). El informe (hoja Cofres) compara tu "
                   "mejor daño real de cada equipo con este valor. Los modos _LOGROS usan el umbral de su dificultad.").font = \
         Font(name=F, italic=True)
+    return ws
+
+
+CONSTRUIR = [  # campeón, stats a maximizar (por orden), mínimos, modos o campeones cuyas piezas no se tocan, nota
+    ("Pelops the Victor", "HP; DEF", "VEL>=250", "HYDRA_PESADILLA",
+     "Su Escudo de magma es el 30 % de su VIDA: más VIDA = más escudo. No toca las piezas de tu equipo de Hydra Pesadilla"),
+]
+
+
+def _hoja_construir(wb, filas=None):
+    ws = wb.create_sheet("Construir")
+    _cabecera(ws, ["Campeón", "Maximizar (stats por orden)", "Mínimos (VEL>=250; PREC>=200)",
+                   "No tocar piezas de (modos o campeones)", "Nota"], [24, 22, 26, 34, 70])
+    lista = CONSTRUIR if filas is None else filas
+    for r, x in enumerate(lista, 2):
+        _fila(ws, r, x)
+    ws.cell(row=len(lista) + 3, column=1,
+            value="Plan pieza a pieza para el campeón que quieras montar con TODO tu inventario y las piezas de otros "
+                  "campeones (dice de quién sale cada una). El informe lo da en la hoja «Construir». No equipa nada: "
+                  "es una propuesta que haces tú en el juego.").font = Font(name=F, italic=True)
     return ws
 
 
@@ -521,6 +541,9 @@ def asegurar_hojas(ruta):
     if "Talentos" not in wb.sheetnames:
         _hoja_talentos(wb)
         nuevas.append("Talentos")
+    if "Construir" not in wb.sheetnames:
+        _hoja_construir(wb)
+        nuevas.append("Construir")
     if "Ajustes" in wb.sheetnames:   # ajustes nuevos: se añaden al final con su valor por defecto
         ws = wb["Ajustes"]
         ya = {str(r[0]).strip() for r in ws.iter_rows(min_row=2, values_only=True) if r and r[0]}
@@ -719,6 +742,7 @@ def _crear(ruta):
     _hoja_piedras(wb)
     _hoja_stats_juego(wb)
     _hoja_cofres(wb)
+    _hoja_construir(wb)
 
     ws = wb.create_sheet("Mercy")
     _cabecera(ws, ["Fragmento", "Rareza", "Tiradas para activar", "Prob. base %", "Incremento % por tirada",
@@ -974,6 +998,15 @@ class Config:
                 except (TypeError, ValueError):
                     continue
                 self.stats_juego[normalizar(r[0])] = dict(vals, _fecha=str(r[9] or ""), _nombre=str(r[0]))
+        self.construir = []
+        if "Construir" in wb.sheetnames:
+            lista = lambda x: [t.strip() for t in str(x or "").replace(",", ";").split(";") if t.strip()]
+            for r in filas("Construir"):
+                r = list(r) + [None] * 5
+                if not r[0] or str(r[0]).upper().startswith(("EJEMPLO", "PLAN PIEZA")):
+                    continue
+                self.construir.append({"campeon": str(r[0]).strip(), "objetivo": [x.upper() for x in lista(r[1])],
+                                       "minimos": r[2] or "", "no_tocar": lista(r[3]), "nota": r[4] or ""})
         self.batallas_manuales = []
         if "Batallas_Manuales" in wb.sheetnames:
             for r in filas("Batallas_Manuales"):

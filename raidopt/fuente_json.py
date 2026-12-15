@@ -245,9 +245,28 @@ def construir(carpeta_datos, ruta_archivo, ruta_sim=None):
             base_id = (tid - tid % 10) if tid else por_nombre.get(_n(nombre))
             tid = next((x for x in ((base_id or 0) + asc, (base_id or 0) + 6, base_id) if x in tipos), None)
         t = tipos.get(tid) or {}
+        datos_juego = None
+        if not t:   # posterior a los datos del juego: habilidades de campeones_extra.py si las hay
+            from . import campeones_extra as cx
+            extra = cx.tipos_sim(nombre or "", tid or (900000 + len(heroes)))
+            if extra:
+                t, habs = extra
+                tid = t["Id"]
+                tipos[tid] = t
+                sim["HeroData"]["HeroTypes"].append(t)
+                sim["SkillData"]["SkillTypes"].extend(habs)
+                datos_juego = "extra"
+            else:
+                datos_juego = "faltan"
         forma = (t.get("Forms") or [{}])[0]
         niv = int(_num(_get(h, "level", "lvl", defecto=60)))
         stats = fr.stats_base(t, est, niv)
+        b6 = (cx.CAMPEONES.get(nombre or "", {}).get("base6") if datos_juego else None)
+        if b6:
+            f_ = fr._mult(est, niv) / fr.MULT_6[60]
+            stats.update({"health": round(b6["HP"] * f_), "attack": round(b6["ATK"] * f_),
+                          "defense": round(b6["DEF"] * f_), "speed": b6["SPD"], "resistance": b6["RES"],
+                          "accuracy": b6["ACC"], "criticalChance": b6["CR"], "criticalDamage": b6["CD"]})
         for clave, alias in (("health", ("health", "hp")), ("attack", ("attack", "atk")),
                              ("defense", ("defense", "defence", "def")), ("speed", ("speed", "spd")),
                              ("resistance", ("resistance", "res")), ("accuracy", ("accuracy", "acc")),
@@ -295,6 +314,8 @@ def construir(carpeta_datos, ruta_archivo, ruta_sim=None):
             "skills": skills, "artifacts": ids_art,
             "masteries": [m for m in (_get(h, "masteries", defecto=[]) or []) if isinstance(m, int)],
         }, **stats))
+        if datos_juego:
+            heroes[-1]["_datos_juego"] = datos_juego
     usados = {x["typeId"] for h in heroes for x in h["skills"]}
     estatico = fr.estatico_desde_sim(sim, usados)
     jugador = None

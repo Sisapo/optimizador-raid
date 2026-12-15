@@ -336,12 +336,40 @@ def construir(carpeta_datos, carpeta_rsl=None, ruta_sim=None):
 
     # ---- campeones
     heroes = []
+    # Campeones que no están en rslSim.dat (posteriores a sus datos): habilidades de campeones_extra.py y stats
+    # base aproximadas a partir del total que guarda RSL Helper. Sin ninguna de las dos, se avisan en el informe.
+    from . import campeones_extra
+    art_por_id = {a["id"]: a for a in artefactos}
+    sets_juego = estatico_desde_sim(d, set())["artifactData"]["setKinds"]
+    for c in champs:
+        if c["HeroID"] in tipos:
+            continue
+        extra = campeones_extra.tipos_sim(c.get("Name") or "", c["HeroID"])
+        if extra:
+            heroe, habs = extra
+            tipos[c["HeroID"]] = heroe
+            d["HeroData"]["HeroTypes"].append(heroe)
+            for h_ in habs:
+                habil[h_["Id"]] = h_
+                d["SkillData"]["SkillTypes"].append(h_)
     for c in champs:
         t = tipos.get(c["HeroID"]) or {}
         forma = (t.get("Forms") or [{}])[0]
         b = forma.get("BaseStats", {})
         m = _mult(int(c.get("Rang") or 6), int(c.get("Lvl") or 60))
         ids_hab = forma.get("SkillTypeIds", [])
+        sin_tipo = not b
+        if sin_tipo:
+            spec = campeones_extra.CAMPEONES.get(c.get("Name") or "", {})
+            if spec.get("base6"):
+                f = m / MULT_6[60]
+                b6 = spec["base6"]
+                base_ = {"health": round(b6["HP"] * f), "attack": round(b6["ATK"] * f), "defense": round(b6["DEF"] * f),
+                         "speed": b6["SPD"], "resistance": b6["RES"], "accuracy": b6["ACC"],
+                         "criticalChance": b6["CR"], "criticalDamage": b6["CD"]}
+            else:
+                base_ = campeones_extra.base_desde_totales(
+                    c, [art_por_id[i] for i in por_campeon.get(c["ID"], []) if i in art_por_id], sets_juego)
         heroes.append({
             "id": c["ID"], "typeId": c["HeroID"], "name": c.get("Name") or txt(t.get("Name", {})),
             "grade": "Stars%d" % (c.get("Rang") or 0), "level": c.get("Lvl") or 0,
@@ -358,6 +386,10 @@ def construir(carpeta_datos, carpeta_rsl=None, ruta_sim=None):
             "skills": [{"typeId": i, "level": len(habil.get(i, {}).get("SkillLevelBonuses") or []) + 1} for i in ids_hab],
             "artifacts": por_campeon.get(c["ID"], []), "masteries": [],
         })
+        if sin_tipo:
+            heroes[-1].update(base_)
+            heroes[-1]["_datos_juego"] = "extra" if ids_hab else "faltan"
+            heroes[-1]["_rsl_total"] = {k: c.get(k) for k in ("HP", "ATK", "DEF", "SPD", "RES", "ACC", "CritRate", "CritDamage")}
 
     usados = {s for h in heroes for s in [x["typeId"] for x in h["skills"]]}
     estatico = estatico_desde_sim(d, usados)
@@ -365,6 +397,8 @@ def construir(carpeta_datos, carpeta_rsl=None, ruta_sim=None):
     os.makedirs(carpeta_datos, exist_ok=True)
     volcado = {"heroes": heroes, "artifacts": artefactos,
                "_extraido": datetime.now().isoformat(timespec="seconds"), "_fuente": "RSL Helper",
+               "_datos_juego_fecha": datetime.fromtimestamp(os.path.getmtime(ruta_sim)).strftime("%Y-%m-%d")
+               if os.path.exists(ruta_sim) else "",
                "_cuenta": {"name": player, "id": player},
                "_records": records,
                "_reliquias_rsl": list(reliquias_de_batallas(carpeta_rsl, player, d).values()),
