@@ -197,6 +197,17 @@ def analizar(interactivo):
         if sj:
             objetivo = {k: v for k, v in sj.items() if not k.startswith("_")}
             app = {k: c.stats[k] - (getattr(c, "ajuste", None) or {}).get(k, 0) for k in objetivo}
+            if "VEL" in objetivo and abs(objetivo["VEL"] - app["VEL"]) > 2:
+                # Gran Salón, maestrías, guardianes y bendiciones no dan VELOCIDAD: si no cuadra, la ficha es de otro
+                # equipo distinto del que tiene RSL Helper y aplicarla falsearía todas las propuestas
+                calibracion = [f for f in calibracion if f["campeon"].id != c.id] + [{
+                    "campeon": c, "juego": objetivo, "app": app, "mismo_equipo": False,
+                    "dif": {k: objetivo[k] - app[k] for k in objetivo},
+                    "modo": "ficha del juego (Stats_Juego, %s) NO aplicada: su VEL no cuadra con el equipo que tiene "
+                            "RSL Helper; abre el campeón con RSL Helper activo" % sj["_fecha"]}]
+                print("  [AVISO] Stats_Juego de %s no aplicadas: VEL %d en la ficha y %d con el equipo que ve RSL Helper "
+                      "(RSL Helper aún no ha leído su equipo nuevo)" % (c.nombre, objetivo["VEL"], app["VEL"]))
+                continue
             dif = c.fijar_stats(objetivo)
             calibracion = [f for f in calibracion if f["campeon"].id != c.id] + [{
                 "campeon": c, "juego": objetivo, "app": app, "dif": dif, "mismo_equipo": True,

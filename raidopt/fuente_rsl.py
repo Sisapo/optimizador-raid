@@ -334,6 +334,14 @@ def construir(carpeta_datos, carpeta_rsl=None, ruta_sim=None):
         if a.get("cID"):
             por_campeon.setdefault(a["cID"], []).append(a["ID"])
 
+    # Las ranuras de la tabla Champs son lo que lleva el campeón ahora. El dueño (cID) de cada artefacto puede ir
+    # retrasado tras cambiar piezas en el juego (RSL Helper no siempre lo reescribe): con ranuras, mandan ellas
+    ranuras_db = ("Weapon", "Helmet", "Shield", "Glouves", "Chest", "Shoes", "Ring", "Amulett", "Banner")
+    if champs and all(k in champs[0] for k in ranuras_db):
+        ids_art = {a["id"] for a in artefactos}
+        por_ranuras = {c["ID"]: [c[k] for k in ranuras_db if c.get(k) and c[k] in ids_art] for c in champs}
+        por_campeon = {cid: lst for cid, lst in por_ranuras.items() if lst}
+
     # ---- campeones
     heroes = []
     # Campeones que no están en rslSim.dat (posteriores a sus datos): habilidades de campeones_extra.py y stats
