@@ -274,7 +274,8 @@ def equipos_de_batallas(cuenta, codigo, maximo=3):
             mejores[ids] = b
     orden = sorted(mejores.values(), key=lambda b: -(b.get("TotalDamage") or 0))
     n = maximo if codigo.startswith("HYDRA") else 1
-    return [{"ids": [h["id"] for h in b["equipo"]], "fecha": dia, "danio": b.get("TotalDamage")} for b in orden[:n]]
+    return [{"ids": [h["id"] for h in b["equipo"]], "fecha": dia, "danio": b.get("TotalDamage"),
+             "minimo": bool(b.get("danio_minimo"))} for b in orden[:n]]
 
 
 def optimizar_formaciones(cuenta, conf, log=print):
@@ -344,8 +345,11 @@ def optimizar_formaciones(cuenta, conf, log=print):
                         avisos = ["+ %d campeón(es) subiendo de nivel" % fuera] if fuera else []
                     else:
                         avisos = ["%d del equipo están en el almacén o por debajo del nivel mínimo" % fuera] if fuera else []
-                    tuyos.append(("TU EQUIPO (batalla del %s%s)" % (b["fecha"], ", %s de daño" % _cifra(b["danio"])
-                                                                   if b["danio"] else ""), eq, avisos))
+                    if b.get("minimo"):
+                        avisos = avisos + ["RSL Helper deja de contar el daño tras 16 cabezas: el real es mayor. "
+                                           "Apúntalo en Batallas_Manuales"]
+                    tuyos.append(("TU EQUIPO (batalla del %s%s)" % (b["fecha"], ", %s%s de daño" % (
+                        "al menos " if b.get("minimo") else "", _cifra(b["danio"])) if b["danio"] else ""), eq, avisos))
             if tuyos:
                 record = 0
                 for etiqueta, eq, avisos in tuyos:

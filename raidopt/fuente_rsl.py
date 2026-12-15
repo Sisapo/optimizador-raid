@@ -121,8 +121,12 @@ def leer_registro_batalla(nombre, carpeta_rsl, player):
                     for x in h.get("skills") or [] if (x.get("t") or 0) < 100000]
             equipo.append({"id": h.get("inv"), "tipo": h.get("typeId"), "nivel": h.get("lvl"),
                            "muerto": bool(h.get("dead")), "stats": stats_por_id.get(h.get("inv")), "habilidades": habs})
+    # Hydra: RSL Helper solo sigue las 16 primeras cabezas. Si caen todas, el combate sigue (las nuevas no salen
+    # en el registro) y su daño total se queda corto: se marca como mínimo (comprobado el 15/12/2026)
+    enemigos = [h for t in ultimo.get("teams") or [] if not t.get("isPlayer") for h in t.get("heroes") or []]
+    minimo = bool(enemigos) and len(enemigos) >= 16 and all(h.get("dead") for h in enemigos)
     return {"equipo": equipo, "region": ultimo.get("regionTypeId"), "terminada": bool(ultimo.get("finished")),
-            "fase_archivo": ultimo.get("stageId")}
+            "fase_archivo": ultimo.get("stageId"), "danio_minimo": minimo}
 
 
 def reliquias_de_batallas(carpeta_rsl, player, d):
