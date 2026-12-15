@@ -215,8 +215,8 @@ def optimizar_equipamiento(cuenta, conf, formaciones, log=print):
     resultados = []
     vectores = {}   # campeón -> {artefacto: vector}: el vector solo depende de la pieza y de las stats base
     for c, modo, atac in orden:
-        if nombre_en(c.nombre, protegidos):
-            continue
+        if nombre_en(c.nombre, protegidos) or getattr(c, "ficha_otro_equipo", False):
+            continue   # ficha de un equipo guardado distinto del que lleva puesto ahora: no se le propone equipo
         vec_c = vectores.setdefault(c.id, {})
 
         def vec(a, vec_c=vec_c, base=c.base):

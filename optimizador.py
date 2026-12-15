@@ -197,21 +197,29 @@ def analizar(interactivo):
         if sj:
             objetivo = {k: v for k, v in sj.items() if not k.startswith("_")}
             app = {k: c.stats[k] - (getattr(c, "ajuste", None) or {}).get(k, 0) for k in objetivo}
-            if "VEL" in objetivo and abs(objetivo["VEL"] - app["VEL"]) > 2:
-                # Gran Salón, maestrías, guardianes y bendiciones no dan VELOCIDAD: si no cuadra, la ficha es de otro
-                # equipo distinto del que tiene RSL Helper y aplicarla falsearía todas las propuestas
+            otro = "VEL" in objetivo and abs(objetivo["VEL"] - app["VEL"]) > 2
+            presets = conf.ajustes.get("equipos_guardados_juego", "SI").upper() == "SI"
+            if otro and not presets:
+                # sin equipos guardados del juego, una VEL que no cuadra = ficha de un equipo que ya no lleva
                 calibracion = [f for f in calibracion if f["campeon"].id != c.id] + [{
                     "campeon": c, "juego": objetivo, "app": app, "mismo_equipo": False,
                     "dif": {k: objetivo[k] - app[k] for k in objetivo},
                     "modo": "ficha del juego (Stats_Juego, %s) NO aplicada: su VEL no cuadra con el equipo que tiene "
-                            "RSL Helper; abre el campeón con RSL Helper activo" % sj["_fecha"]}]
-                print("  [AVISO] Stats_Juego de %s no aplicadas: VEL %d en la ficha y %d con el equipo que ve RSL Helper "
-                      "(RSL Helper aún no ha leído su equipo nuevo)" % (c.nombre, objetivo["VEL"], app["VEL"]))
+                            "RSL Helper" % sj["_fecha"]}]
+                print("  [AVISO] Stats_Juego de %s no aplicadas: VEL %d en la ficha y %d con su equipo actual" % (
+                    c.nombre, objetivo["VEL"], app["VEL"]))
                 continue
+            if otro:
+                # Equipos guardados del juego: la ficha es de su equipo para ese modo y ahora lleva otro (las piezas
+                # están en otro campeón). Se usan las stats de la ficha y no se le propone equipo (falsearía el cálculo)
+                c.ficha_otro_equipo = True
+                print("  Stats_Juego de %s: ficha de otro equipo guardado (VEL %d; ahora lleva uno con VEL %d). Se usa la "
+                      "ficha y no se le propone equipo" % (c.nombre, objetivo["VEL"], app["VEL"]))
             dif = c.fijar_stats(objetivo)
             calibracion = [f for f in calibracion if f["campeon"].id != c.id] + [{
                 "campeon": c, "juego": objetivo, "app": app, "dif": dif, "mismo_equipo": True,
-                "modo": "ficha del juego (hoja Stats_Juego, %s)" % sj["_fecha"]}]
+                "modo": "ficha del juego (hoja Stats_Juego, %s)%s" % (sj["_fecha"], " · equipo guardado distinto del que lleva "
+                        "ahora: no se le propone equipo" if otro else "")}]
             print("  Stats de la ficha del juego aplicadas: %s (%s)" % (c.nombre, sj["_fecha"]))
     dj, fases_calc = None, {}
     ruta_sim = datosjuego.buscar_rslsim(conf.ajustes.get("rslhelper_instalacion") or None)
