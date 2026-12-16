@@ -131,6 +131,10 @@ Fuentes: Plarium, «New Update: Version 12.00.0» y «Guide: Abyss Devourer»; r
 
 **Equipos guardados del juego.** Si cargas otro equipo guardado (las piezas pasan a otro campeón, p. ej. Mad Hatter con piezas de Maud y Fabian), RSL Helper ve el que lleva puesto ahora. Si su ficha de la hoja `Stats_Juego` no cuadra en VELOCIDAD con ese equipo, la app usa la ficha (es la de tu equipo para ese modo) y no le propone cambios de equipo. Con `equipos_guardados_juego = NO` en Ajustes, esa ficha se descarta.
 
+**Quimera.** El informe dice en quién cae el Duelo del Carnero (el de menor daño crítico, que recibe +50 % de daño y no se puede evitar con Burla ni Velo) y avisa si nadie del equipo resucita: en la forma de Víbora, cada muerte da Necrosis al resto y solo se quita resucitando.
+
+**Campeones sin equipar.** La app solo propone (en equipos y sustituciones) campeones con los 6 artefactos principales puestos; ajuste `piezas_minimas_propuesta`. Los de tus equipos se analizan siempre.
+
 **Construir un campeón.** Hoja `Construir` de tu configuración: campeón, stats a maximizar por orden, mínimos medidos en la zona del modo (`PREC>=410`, o `VEL>Androc` = más rápido que ese campeón en la misma zona) , modos o campeones cuyas piezas no se tocan y, si quieres, un set obligatorio (`Protection` = las 9 piezas de ese set). El informe (hoja `Construir`) da el mejor equipo con todo tu inventario y las piezas de los demás, pieza a pieza y de quién sale cada una. Viene con Pelops en Protection de 9 piezas: más rápido que Androc, PREC 410 y máxima VIDA y RES, sin tocar tu equipo de Hydra Pesadilla.
 
 **Duplicados para desatar.** La hoja `Duplicados_Desatar` del informe lista los legendarios con 2 o más copias (almacén incluido), recomienda cuál quedarte (la más trabajada) y avisa si una copia está empoderada (desempodérala antes con la moneda mensual) o lleva equipo. La app no desata nada.

@@ -208,6 +208,7 @@ AJUSTES = [
     ("excluir_campeones", "", "Nombres separados por ';' que nunca se propondrán"),
     ("proteger_equipo_de", "", "Nombres separados por ';' cuyos artefactos no se tocarán"),
     ("candidatos_por_modo", 16, "Campeones preseleccionados por modo antes de combinar (más = más lento)"),
+    ("piezas_minimas_propuesta", 6, "Artefactos principales equipados (arma, casco, escudo, guantes, pechera, botas; máx. 6) para que la app proponga a un campeón en un equipo o como sustituto. Los de tus equipos se analizan siempre"),
     ("optimizar_equipamiento", "SI", "SI = proponer cambios de artefactos para alcanzar las stats"),
     ("usar_artefactos_de_otros", "SI", "SI = se pueden mover artefactos que lleva otro campeón no prioritario"),
     ("equipos_guardados_juego", "SI", "SI = usas los equipos guardados (presets) del juego: una misma pieza puede estar "

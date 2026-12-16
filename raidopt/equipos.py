@@ -144,6 +144,16 @@ class Evaluador:
             if esc and any(t == "MagmaShield" for c in eq for t, _, _ in getattr(c, "escudos_aliados", [])):
                 notas.append("Escudo de magma en el equipo: el juego lo suma aparte, pero no está confirmado que %s "
                              "lo cuente; no se ha puntuado (pruébalo)" % ", ".join(c.nombre for c in esc))
+            if self.modo["codigo"].startswith("QUIMERA") and eq:
+                # Carnero: «Lock Horns» pone Duelo (irresistible, ignora Burla y Velo) al de MENOR daño crítico y le
+                # pega un 50 % más. Víbora: cada muerte da Necrosis al resto y solo se quita resucitando
+                dc = {c.nombre: self.conf.stats_en_zona(c, self.modo["codigo"])["DCRIT"] for c in eq}
+                duelo = min(dc, key=dc.get)
+                notas.append("Carnero: el Duelo cae en %s (menor daño crítico, %d %%); recibe +50 %% de daño. Que sea "
+                             "el de más VIDA y RES, o que alguien pueda resucitarlo" % (duelo, round(dc[duelo])))
+                if "REVIVIR" not in fuentes:
+                    faltan.append("Nadie resucita: si cae alguien (el del Duelo del Carnero), la Víbora da Necrosis "
+                                  "al resto y solo se quita resucitando")
             return {"total": total, "danio": danio, "multiplicador": m, "superv": superv, "util": util,
                     "penal": pen, "faltan": faltan, "notas": notas, "efectos": sorted(fuentes)}
         return total
@@ -345,6 +355,13 @@ def optimizar_formaciones(cuenta, conf, log=print):
     n = conf.ajuste_int("candidatos_por_modo", 16)
     for modo in conf.modos:
         camps = [c for c in todos if c.faccion == modo["faccion"]] if modo.get("faccion") else todos
+        # Los equipos tuyos se buscan entre todos; las propuestas y sustituciones, solo entre campeones equipados
+        # (un campeón sin piezas no rinde como dicen sus habilidades: falsos positivos como Brogni sin equipo)
+        camps_todos = camps
+        min_piezas = conf.ajuste_int("piezas_minimas_propuesta", 6)
+        principales = ("Weapon", "Helmet", "Shield", "Gloves", "Chest", "Boots")
+        camps = [c for c in camps if sum(1 for i in c.ids_artefactos if i in cuenta.artefactos
+                                         and cuenta.artefactos[i].get("kind") in principales) >= min_piezas]
         if not modo["activo"]:
             continue
         if not modo.get("auto"):
@@ -381,7 +398,7 @@ def optimizar_formaciones(cuenta, conf, log=print):
                 from .config import nombre_coincide
                 eq, no_encontrados, aprox = [], [], []
                 for nom in fijo:
-                    c = buscar_campeon(nom, camps)
+                    c = buscar_campeon(nom, camps_todos)
                     if c:
                         eq.append(c)
                         if not nombre_coincide(nom, c.nombre):
@@ -397,7 +414,7 @@ def optimizar_formaciones(cuenta, conf, log=print):
                     avisos.append("Nombres interpretados (corrígelos en Equipos_Fijos si no son): " + ", ".join(aprox))
                 tuyos.append(("TU EQUIPO (Equipos_Fijos)", eq, avisos))
             else:
-                por_id = {c.id: c for c in camps}
+                por_id = {c.id: c for c in camps_todos}
                 for b in equipos_de_batallas(cuenta, modo["codigo"]):
                     eq = [por_id[i] for i in b["ids"] if i in por_id]
                     fuera = len(b["ids"]) - len(eq)
