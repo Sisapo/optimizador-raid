@@ -131,6 +131,14 @@ Fuentes: Plarium, «New Update: Version 12.00.0» y «Guide: Abyss Devourer»; r
 
 **Equipos guardados del juego.** Si cargas otro equipo guardado (las piezas pasan a otro campeón, p. ej. Mad Hatter con piezas de Maud y Fabian), RSL Helper ve el que lleva puesto ahora. Si su ficha de la hoja `Stats_Juego` no cuadra en VELOCIDAD con ese equipo, la app usa la ficha (es la de tu equipo para ese modo) y no le propone cambios de equipo. Con `equipos_guardados_juego = NO` en Ajustes, esa ficha se descarta.
 
+**Cambios del juego posteriores a los datos de RSL Helper.** RSL Helper trae las habilidades y los sets del juego en su archivo `rslSim.dat`, que puede estar desfasado (el actual es de principios de 2026). La app lo compensa para cualquier cuenta:
+- **Sets:** Swift Parry y Deflection pasaron a ser variables de 1 a 9 piezas en la 11.30; la app usa sus bonos nuevos.
+- **Campeones rebalanceados después de esos datos** (lista de las notas de parche oficiales de 2026 en `raidopt/campeones_extra.py`): no se proponen en equipos nuevos y, si están en tus equipos, se avisa. Aparecen en la hoja `Datos_Juego`.
+- **Fecha de los datos:** se calcula con la fecha del archivo y con los campeones que faltan en él (si falta uno lanzado en una fecha, los datos son anteriores).
+- **Guerras de Facción Difícil:** los cambios de la 11.80 y 11.90 tocan VIDA, ATQ, DEF y los desafíos de 3 estrellas, no la RES ni la PREC de los enemigos, así que la PREC que calcula la app sigue siendo válida.
+
+**Modos nuevos:** Laberinto del Minotauro 15 (PREC con los datos del juego) y los 8 jefes de la Torre del Destino (`DT_*`) con las contramedidas de la guía de HellHades: Kuldath → Provocar; Sorath → Quemadura de HP y Bloquear revivir; Agreth → Limpiar; Borgoth → Destruir VIDA máx. y Escudo; Iragoth → RES (o Bloquear perjuicios/Limpiar); Grythion → control; Bommal → Bajar PREC (PREC 330 en Difícil); Astranyx → sin contramedida concreta. Los jefes sin PREC propia usan la de tu Torre.
+
 **Quimera.** El informe dice en quién cae el Duelo del Carnero (el de menor daño crítico, que recibe +50 % de daño y no se puede evitar con Burla ni Velo) y avisa si nadie del equipo resucita: en la forma de Víbora, cada muerte da Necrosis al resto y solo se quita resucitando.
 
 **Campeones sin equipar.** La app solo propone (en equipos y sustituciones) campeones con los 6 artefactos principales puestos; ajuste `piezas_minimas_propuesta`. Los de tus equipos se analizan siempre.

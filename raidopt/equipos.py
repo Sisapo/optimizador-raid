@@ -135,7 +135,7 @@ class Evaluador:
             esc = [c for c in eq if getattr(c, "habs_escudo", None)]
             if esc and extra_esc:
                 notas.append("Sinergia de escudos: el escudo del equipo sube el daño de %s (+%d %% en su habilidad de "
-                             "escudo, sin contar el crecimiento con Wixwell)" % (", ".join(c.nombre for c in esc), round(
+                             "escudo, sin contar el crecimiento de escudos)" % (", ".join(c.nombre for c in esc), round(
                                  100 * max(self._pre(c)[3] for c in eq) / self._pre(esc[0])[4][1])))
             sin_esc = [c.nombre for c in eq if getattr(c, "prec_solo_sin_escudo", False)]
             if sin_esc and not any(self._pre(c)[3] for c in eq) and prec:
@@ -144,6 +144,10 @@ class Evaluador:
             if esc and any(t == "MagmaShield" for c in eq for t, _, _ in getattr(c, "escudos_aliados", [])):
                 notas.append("Escudo de magma en el equipo: el juego lo suma aparte, pero no está confirmado que %s "
                              "lo cuente; no se ha puntuado (pruébalo)" % ", ".join(c.nombre for c in esc))
+            viejos = [c for c in eq if getattr(c, "rebalanceo", None)]
+            if viejos:
+                faltan.append("Habilidades desfasadas en la app (el juego las cambió después de los datos de RSL "
+                              "Helper): %s" % ", ".join("%s (%s)" % (c.nombre, c.rebalanceo[0]) for c in viejos))
             if self.modo["codigo"].startswith("QUIMERA") and eq:
                 # Carnero: «Lock Horns» pone Duelo (irresistible, ignora Burla y Velo) al de MENOR daño crítico y le
                 # pega un 50 % más. Víbora: cada muerte da Necrosis al resto y solo se quita resucitando
@@ -361,7 +365,8 @@ def optimizar_formaciones(cuenta, conf, log=print):
         min_piezas = conf.ajuste_int("piezas_minimas_propuesta", 6)
         principales = ("Weapon", "Helmet", "Shield", "Gloves", "Chest", "Boots")
         camps = [c for c in camps if sum(1 for i in c.ids_artefactos if i in cuenta.artefactos
-                                         and cuenta.artefactos[i].get("kind") in principales) >= min_piezas]
+                                         and cuenta.artefactos[i].get("kind") in principales) >= min_piezas
+                 and not getattr(c, "rebalanceo", None)]   # habilidades desfasadas: no se proponen
         if not modo["activo"]:
             continue
         if not modo.get("auto"):

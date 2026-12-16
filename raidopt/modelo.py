@@ -207,6 +207,8 @@ class Cuenta:
         self.tipos_hab = _clave_int(estatico.get("skillTypes"))
         sk = (estatico.get("artifactData") or {}).get("setKinds", {})
         self.sets = {str(k): v for k, v in sk.items()} if isinstance(sk, dict) else {s["setKindId"]: s for s in sk}
+        from .campeones_extra import corregir_sets
+        self.sets_corregidos = corregir_sets(self.sets)
         self.artefactos = {}
         for a in volcado.get("artifacts", []):
             a = dict(a)
@@ -230,6 +232,27 @@ class Cuenta:
             if c.nivel < int(conf.ajustes.get("nivel_minimo", 50)):
                 continue
             self.campeones.append(c)
+        # Habilidades cambiadas en el juego después de los datos de RSL Helper
+        from .campeones_extra import REBALANCEOS
+        fecha_datos = str(volcado.get("_datos_juego_fecha") or "")[:10]
+        # La fecha del archivo puede cambiar al copiarlo: se acota con campeones que faltan en los datos del juego
+        # (si falta uno, los datos son anteriores a su lanzamiento). Las habilidades que añade la app llevan ids ≥ 9e8
+        from .campeones_extra import LANZAMIENTOS
+        reales = set()
+        for t in self.tipos_heroe.values():
+            n = t.get("name")
+            n = n.get("localizedValue") if isinstance(n, dict) else n
+            ids = [x for f in (t.get("forms") or [{}]) for x in (f.get("skillTypeIds") or [])]
+            if n and not any(int(x) >= 900000000 for x in ids):
+                reales.add(n)
+        for nombre, fecha in LANZAMIENTOS.items():
+            if nombre not in reales and (not fecha_datos or fecha <= fecha_datos):
+                fecha_datos = fecha   # datos anteriores a ese lanzamiento (cota: el día del lanzamiento)
+        self.fecha_datos_juego = fecha_datos
+        for c in self.campeones:
+            r = REBALANCEOS.get(c.nombre)
+            c.rebalanceo = r if r and (not fecha_datos or r[1] >= fecha_datos) and not c.raw.get("_datos_juego") \
+                else None
         for c in self.campeones:
             c.calcular()
 

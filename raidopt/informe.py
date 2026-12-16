@@ -305,7 +305,9 @@ def _hoja_datos_juego(wb, cuenta):
     """Campeones de la cuenta que no están en los datos del juego de RSL Helper (rslSim.dat)."""
     from .campeones_extra import CAMPEONES
     filas = [h for h in cuenta.raw.get("heroes") or [] if h.get("_datos_juego")]
-    if not filas:
+    rebal = [c for c in cuenta.campeones if getattr(c, "rebalanceo", None)]
+    sets_c = getattr(cuenta, "sets_corregidos", [])
+    if not filas and not rebal and not sets_c:
         return
     ws = wb.create_sheet("Datos_Juego")
     fecha = cuenta.raw.get("_datos_juego_fecha") or "?"
@@ -332,6 +334,31 @@ def _hoja_datos_juego(wb, cuenta):
                           "Helper (aproximadas; la calibración las ajusta). " + nota) if extra else
                "No se propone en ningún equipo hasta que RSL Helper actualice sus datos o se añada a campeones_extra.py")
         r += 1
+    if rebal:
+        r += 1
+        ws.cell(row=r, column=1, value="Campeones con habilidades cambiadas por el juego DESPUÉS de esos datos (notas de "
+                "parche oficiales): la app tiene sus habilidades antiguas, así que no los propone y avisa si están en "
+                "tus equipos").font = Font(name=F, bold=True)
+        r += 1
+        _cab(ws, r, ["Campeón", "Rareza", "★", "Nivel", "Cambio", "Qué significa"], [30, 11, 5, 7, 26, 90])
+        r += 1
+        vistos = set()
+        for c in sorted(rebal, key=lambda c: (c.rebalanceo[1], c.nombre)):
+            if c.nombre in vistos:
+                continue
+            vistos.add(c.nombre)
+            _celda(ws, r, 1, c.nombre)
+            _celda(ws, r, 2, c.rareza)
+            _celda(ws, r, 3, c.raw.get("grade") and int(str(c.raw.get("grade")).replace("Stars", "") or 0))
+            _celda(ws, r, 4, c.nivel)
+            _celda(ws, r, 5, "Rebalanceo %s (%s)" % c.rebalanceo, fill=ROJO)
+            _celda(ws, r, 6, "Sus habilidades en la app son las anteriores al cambio. No se propone en equipos nuevos; "
+                             "en tus equipos se analiza con aviso. Se corrige solo cuando RSL Helper actualice sus datos")
+            r += 1
+    if sets_c:
+        r += 1
+        ws.cell(row=r, column=1, value="Sets corregidos por la app (cambiaron en el juego después de esos datos): "
+                + ", ".join(sets_c) + " — ahora variables de 1 a 9 piezas (parche 11.30)").font = Font(name=F, bold=True)
     ws.freeze_panes = "A4"
 
 

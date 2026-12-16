@@ -262,3 +262,62 @@ def base_desde_totales(c, arts, sets):
     return {"health": round(b["HP"]), "attack": round(b["ATQ"]), "defense": round(b["DEF"]), "speed": b["VEL"],
             "resistance": b["RES"], "accuracy": b["PREC"], "criticalChance": b["PCRIT"],
             "criticalDamage": b["DCRIT"]}
+
+
+# --------------------------------------------------------------------------------------------------------------------
+# Cambios del juego POSTERIORES a los datos de RSL Helper (rslSim.dat). Se aplican a cualquier cuenta.
+# Fuentes: notas de parche oficiales (forum.plarium.com) y ayumilove.net «Patch Notes 2026» (consultadas 16/12/2026).
+
+# Sets que pasaron a ser variables (1-9 piezas, accesorios incluidos) en la 11.30 (04/03/2026).
+# Tabla por piezas: raid-optimizer.com/gear-sets; totales a 9 piezas = nota oficial de la 11.30.
+_SP = [(1, [("CriticalDamage", False, .15)]),
+       (2, [("CriticalDamage", False, .15), ("Speed", False, .08)]),
+       (3, [("CriticalDamage", False, .30), ("Speed", False, .08)]),
+       (4, [("CriticalDamage", False, .30), ("Speed", False, .18)]),
+       (5, [("CriticalDamage", False, .30), ("Speed", False, .18), ("Health", False, .10)]),
+       (7, [("CriticalDamage", False, .30), ("Speed", False, .18), ("Health", False, .25)]),
+       (8, [("CriticalDamage", False, .30), ("Speed", False, .28), ("Health", False, .25)])]
+_DF = [(1, [("Accuracy", True, 20)]),
+       (2, [("Accuracy", True, 20), ("Speed", False, .10)]),
+       (3, [("Accuracy", True, 40), ("Speed", False, .10)]),
+       (5, [("Accuracy", True, 40), ("Speed", False, .20)]),
+       (7, [("Accuracy", True, 60), ("Speed", False, .20)]),
+       (8, [("Accuracy", True, 60), ("Speed", False, .32)])]
+SETS_2026 = {"Swift Parry": _SP, "Deflection": _DF}
+
+
+def corregir_sets(sets):
+    """Sustituye en los sets del juego los que cambiaron después de los datos de RSL Helper. Devuelve los corregidos."""
+    hechos = []
+    for k, v in sets.items():
+        nombre = v.get("name")
+        nombre = nombre.get("localizedValue") if isinstance(nombre, dict) else nombre
+        tabla = SETS_2026.get(nombre)
+        if tabla and not v.get("variable"):
+            v["variable"] = [{"piezas": n, "statBonuses": [{"kind": kd, "absolute": ab, "value": float(val)}
+                                                           for kd, ab, val in bon]} for n, bon in tabla]
+            v["artifactCount"], v["statBonuses"], v["_corregido"] = 0, [], "11.30 (variable de 1 a 9 piezas)"
+            hechos.append(nombre)
+    return hechos
+
+
+# Campeones con habilidades cambiadas después de febrero de 2026 (versión, fecha). Si los datos del juego de RSL
+# Helper son anteriores, la app sabe que sus habilidades están desfasadas: no los propone y avisa si los usas.
+REBALANCEOS = {
+    "Bambus Fourleaf": ("11.20", "2026-02-04"), "Gharol Bloodmaul": ("11.20", "2026-02-04"),
+    "Harvest Jack": ("11.30", "2026-03-04"), "Lugan the Steadfast": ("11.30", "2026-03-04"),
+    "Cruetraxa": ("11.40", "2026-04-01"), "The Incarnate": ("11.40", "2026-04-01"),
+    "Septimus": ("11.50", "2026-05-06"), "Yoshi the Drunkard": ("11.50", "2026-05-06"),
+    "Aratheia Corpseflower": ("11.60", "2026-06-03"), "King Gallcobar": ("11.60", "2026-06-03"),
+    "Searsha the Charred": ("11.67", "2026-07-16"), "Dune Lord Greggor": ("11.67", "2026-07-16"),
+    "Polara Fireheart": ("11.67", "2026-07-16"),
+    "Vergumkaar": ("11.70", "2026-08-05"), "Danag Skullreap": ("11.70", "2026-08-05"),
+    "Robar": ("11.75", "2026-09-02"), "Abbess": ("11.75", "2026-09-02"),
+    "Skartorsis": ("11.80", "2026-10-08"), "Kurosa the Covetous": ("11.80", "2026-10-08"),
+    "Big Un": ("11.90", "2026-11-10"), "Brakus the Shifter": ("11.90", "2026-11-10"),
+    "Rhazin Scarhide": ("11.90", "2026-11-10"),
+    "Grohak the Bloodied": ("12.00", "2026-12-09"), "Raf-Matab": ("12.00", "2026-12-09"),
+}
+
+# Lanzamientos conocidos (para fechar los datos del juego de RSL Helper si la fecha del archivo no es fiable)
+LANZAMIENTOS = {"Pelops the Victor": "2026-03-04"}   # Argonites, parche 11.30 (Update Highlights 11.30, Plarium)

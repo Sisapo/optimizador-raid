@@ -89,6 +89,26 @@ MODOS = [
     ("ABISMO_FACIL", "Abyss Devourer Fácil", "PAREJAS", 2, "NO", 130, 0, 0, 1.4, 0.7, 1.0, "ABISMO", FUENTE_ABISMO),
     ("GRIM_FOREST", "Grim Forest (mazo modo Normal)", "MAZO", 10, "SI", 250, 0, 0, 0.8, 1.2, 1.2, "GRIM",
      "Ayumilove / Lootbar: modo Normal con 10 campeones por mazo. HellHades: Block Debuffs es el buff más importante"),
+    # Laberinto del Minotauro: PREC con los datos del juego (fase 15); requisitos genéricos de fases
+    ("MINOTAURO_15", "Laberinto del Minotauro 15", "EQUIPO", 5, "SI", 0, 0, 0, 1.0, 1.0, 1.0, "FASES",
+     "Datos del juego (fase 15). Requisitos genéricos de supervivencia y área: no hay guía fiable con contramedidas"),
+    # Jefes de la Torre del Destino (Difícil). Contramedidas de HellHades «Doom Tower Bosses»; PREC: la de tu último piso (modo DOOM_TOWER)
+    ("DT_KULDATH", "Doom Tower · Kuldath, Dragón de Magma", "EQUIPO", 5, "SI", 0, 0, 0, 1.0, 1.1, 1.0, "FASES",
+     "HellHades «Doom Tower Bosses»: pone Maleficio para ignorar tus defensas → lleva Provocar"),
+    ("DT_SORATH", "Doom Tower · Sorath, Araña de Escarcha", "EQUIPO", 5, "SI", 0, 0, 0, 1.0, 1.1, 1.0, "FASES",
+     "HellHades «Doom Tower Bosses»: RES altísima salvo con Quemadura de HP; revive → Quemadura de HP y Bloquear revivir (p. ej. Lydia)"),
+    ("DT_AGRETH", "Doom Tower · Agreth, Araña Abisal", "EQUIPO", 5, "SI", 0, 0, 0, 1.0, 1.1, 1.0, "FASES",
+     "HellHades «Doom Tower Bosses»: su Veneno no se puede resistir ni bloquear, pero sí limpiar → Limpiar perjuicios"),
+    ("DT_BORGOTH", "Doom Tower · Borgoth, Rey Escarabajo", "EQUIPO", 5, "SI", 0, 0, 0, 1.0, 1.1, 1.0, "FASES",
+     "HellHades «Doom Tower Bosses»: -90 % de daño hasta destruir su VIDA máx. (al 60 % recibe todo); contraataca si atacas sin Escudo"),
+    ("DT_IRAGOTH", "Doom Tower · Iragoth, Dragón Eterno", "EQUIPO", 5, "SI", 0, 0, 0, 1.0, 1.1, 1.0, "FASES",
+     "HellHades «Doom Tower Bosses»: bloquea habilidades salvo con RES suficiente; su daño sube con tus habilidades en enfriamiento"),
+    ("DT_GRYTHION", "Doom Tower · Grythion, Grifo Celestial", "EQUIPO", 5, "SI", 0, 0, 0, 1.2, 1.0, 1.0, "FASES",
+     "HellHades «Doom Tower Bosses»: se hace más fuerte con el tiempo (acaba ignorando Escudo, Bloquear daño e Inmortal) → control y matarlo rápido"),
+    ("DT_BOMMAL", "Doom Tower · Bommal, Cuernoatroz", "EQUIPO", 5, "SI", 330, 0, 0, 1.0, 1.1, 1.0, "FASES",
+     "HellHades «Doom Tower Bosses»: Bombas difíciles de resistir → Bajar PREC. Ayumilove: PREC 330 en Difícil (100 en Normal)"),
+    ("DT_ASTRANYX", "Doom Tower · Astranyx, Hada Oscura", "EQUIPO", 5, "SI", 0, 0, 0, 1.0, 1.1, 1.0, "FASES",
+     "HellHades «Doom Tower Bosses»: crea copias de tus campeones; depende de su afinidad. Sin contramedida concreta: requisitos genéricos"),
 ]
 
 PERFILES = {
@@ -162,6 +182,19 @@ REQUISITOS = [
     ("AMIUS_*", "BAJA_DEF", 30), ("AMIUS_*", "DEBILITAR", 10), ("AMIUS_*", "CURACION|REVIVIR|ESCUDO|INMORTAL", 20),
     ("DOOM_TOWER", "CURACION|REVIVIR|ESCUDO", 20), ("DOOM_TOWER", "BAJA_DEF|DEBILITAR", 10),
     ("ABISMO", "BAJA_DEF|DEBILITAR", 20), ("ABISMO", "LIMPIAR|BLOQ_DEBUFFS", 10),
+    ("MINOTAURO_*", "CURACION|REVIVIR|ESCUDO|INMORTAL", 15), ("MINOTAURO_*", "AOE", 10),
+    ("DT_*", "CURACION|REVIVIR|ESCUDO|INMORTAL", 20),
+    ("DT_KULDATH", "PROVOCAR", 30), ("DT_SORATH", "QUEMADURA_HP", 30), ("DT_SORATH", "BLOQ_REVIVIR", 10),
+    ("DT_AGRETH", "LIMPIAR", 30), ("DT_BORGOTH", "DESTRUYE_HP", 30), ("DT_BORGOTH", "ESCUDO", 20),
+    ("DT_IRAGOTH", "SUBE_RES|BLOQ_DEBUFFS|LIMPIAR", 15), ("DT_GRYTHION", "CONTROL", 15),
+    ("DT_BOMMAL", "BAJA_PREC", 30),
+]
+
+# Requisitos añadidos después: se aplican aunque tu hoja Requisitos sea anterior (si no tienes ya esa fila)
+REQUISITOS_SIEMPRE = [
+    # Quimera, forma Víbora: cada muerte da Necrosis al resto y solo se quita resucitando (ayumilove, Chimera Guide);
+    # el Duelo del Carnero mata a menudo al de menos daño crítico
+    ("QUIMERA", "REVIVIR", 15),
 ]
 
 MULTIPLICADORES = [
@@ -422,10 +455,10 @@ def _hoja_cofres(wb, filas=None):
     return ws
 
 
-CONSTRUIR = [  # campeón, stats a maximizar (por orden), mínimos, modos o campeones cuyas piezas no se tocan, nota
-    ("Pelops the Victor", "HP; RES", "VEL>Androc; PREC>=410", "HYDRA_PESADILLA",
-     "Más rápido que Androc, máxima VIDA (su Escudo de magma es el 30 % de su VIDA), PREC de Hydra Pesadilla y después RES. "
-     "No toca las piezas de tu equipo de Hydra Pesadilla", "Protection"),
+CONSTRUIR = [  # campeón, stats a maximizar (por orden), mínimos, modos o campeones cuyas piezas no se tocan, nota, set
+    ("EJEMPLO Pelops the Victor", "HP; RES", "VEL>Androc; PREC>=410", "HYDRA_PESADILLA",
+     "Ejemplo: quita «EJEMPLO » y pon tu campeón. Mínimos en la zona del modo; VEL>Nombre = más rápido que ese campeón",
+     "Protection"),
 ]
 
 
@@ -871,6 +904,12 @@ class Config:
                 self.modos.append({"codigo": m[0], "nombre": m[1], "tipo": m[2], "tamano": m[3], "activo": m[4] == "SI",
                                    "prec": m[5], "vel": m[6], "res": m[7], "p_danio": m[8], "p_superv": m[9],
                                    "p_util": m[10], "perfil": m[11], "fuente": m[12]})
+        # Jefes de la Torre del Destino sin PREC propia: la del piso de referencia de la Torre (modo DOOM_TOWER)
+        dt = next((m for m in self.modos if m["codigo"] == "DOOM_TOWER"), None)
+        for m in self.modos:
+            if m["codigo"].startswith("DT_") and not m["prec"] and dt:
+                m["prec"] = dt["prec"]
+                m["fuente"] = (m["fuente"] or "") + " · PREC de la Torre (%d)" % dt["prec"]
         ws = wb["Pesos"]
         cab = [c.value for c in ws[1]]
         self.pesos = {p: {} for p in cab[2:] if p}
@@ -888,6 +927,9 @@ class Config:
         for p_, t, v in REQUISITOS:
             if any(p_ == cod or (p_.endswith("*") and cod.startswith(p_[:-1])) for cod in self.modos_nuevos) \
                     and not any(r[0] == p_ and r[1] == t.split("|") for r in self.requisitos):
+                self.requisitos.append((p_, t.split("|"), float(v)))
+        for p_, t, v in REQUISITOS_SIEMPRE:
+            if not any(r[0] == p_ and r[1] == t.split("|") for r in self.requisitos):
                 self.requisitos.append((p_, t.split("|"), float(v)))
         self.multiplicadores = {r[0]: float(r[1] or 1) for r in filas("Multiplicadores")}
         self.gran_salon = {r[0]: [float(x or 0) for x in r[1:11]] for r in filas("GranSalon")}
