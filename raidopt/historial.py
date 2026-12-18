@@ -86,7 +86,19 @@ def comparar(anterior, actual):
     return cambios
 
 
-def registrar_batalla(carpeta_cuenta, volcado):
+def _nombre_tipo(tipos, t):
+    """Nombre de un tipo de campeón (los ids de ascensión terminan en 1-6: se prueba también la base)."""
+    if t is None:
+        return "?"
+    for k in (t, t // 10 * 10 + 6, t // 10 * 10 + 1, t // 10 * 10):
+        h = tipos.get(k) or tipos.get(str(k))
+        if h:
+            n = h.get("name")
+            return (n.get("localizedValue") if isinstance(n, dict) else n) or str(t)
+    return str(t)
+
+
+def registrar_batalla(carpeta_cuenta, volcado, tipos=None):
     """Añade al historial las batallas nuevas grabadas por RSL Helper (fase, equipo, daño, turnos y resultado).
     Devuelve el historial completo."""
     ruta = os.path.join(carpeta_cuenta, "historial", "danio.json")
@@ -105,11 +117,16 @@ def registrar_batalla(carpeta_cuenta, volcado):
                 or b.get("aviso") or "", "id_batalla": b.get("BattleId"),
                 # para reconstruir la batalla cuando RSL Helper ya no la tenga (solo guarda las 20 últimas)
                 "fase": b.get("StageId"), "inicio": b.get("StartedAt"),
-                "ids": [h["id"] for h in b.get("equipo") or []]}
+                "ids": [h["id"] for h in b.get("equipo") or []],
+                "zona": (b.get("fase_nombre") or "").split(" · ")[0]}
+        if b.get("rivales"):
+            fila["rivales"] = ", ".join(_nombre_tipo(tipos or {}, r.get("tipo")) for r in b["rivales"])
         if b.get("BattleId") in por_id:
             ant = por_id[b["BattleId"]]
             if not fila["ids"] and ant.get("ids"):   # no perder un equipo que ya se conocía
                 fila["ids"], fila["equipos"] = ant["ids"], ant.get("equipos", "")
+            if not fila.get("rivales") and ant.get("rivales"):
+                fila["rivales"] = ant["rivales"]
             ant.update(fila)   # completa datos de versiones anteriores
         else:
             hist.append(fila)

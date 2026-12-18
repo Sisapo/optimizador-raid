@@ -389,7 +389,7 @@ REGLAS_LIMPIEZA = [
     ("dias_obsoleto", 180, "Artefacto libre que nadie ha equipado en estos días (dato de RSL Helper) = obsoleto"),
 ]
 CUENTA_HOJAS = ("GranSalon_Niveles", "Bonos_Zona", "Guardianes", "Reliquias", "Ajustes_Campeon", "Equipos_Fijos",
-                "Batallas_Manuales", "Piedras", "Stats_Juego", "Talentos", "Construir")
+                "Batallas_Manuales", "Piedras", "Stats_Juego", "Talentos", "Construir", "Automatico")
 
 
 def _cabecera(ws, titulos, anchos):
@@ -460,6 +460,26 @@ CONSTRUIR = [  # campeón, stats a maximizar (por orden), mínimos, modos o camp
      "Ejemplo: quita «EJEMPLO » y pon tu campeón. Mínimos en la zona del modo; VEL>Nombre = más rápido que ese campeón",
      "Protection"),
 ]
+
+
+AUTOMATICO = [  # modo (código, «HYDRA*» o «*»), campeón, abrir con, prioridad 1, 2, 3, no usar, nota
+    ("EJEMPLO HYDRA_PESADILLA", "Titus Blackplume", "A2", "A2", "", "", "A3",
+     "Ejemplo: quita «EJEMPLO ». A3 desactivada: su Protección de aliado le hace recibir daño de más en sus escudos"),
+]
+
+
+def _hoja_automatico(wb, filas=None):
+    ws = wb.create_sheet("Automatico")
+    _cabecera(ws, ["Modo (código, HYDRA* o *)", "Campeón", "Abrir con", "Prioridad 1", "Prioridad 2", "Prioridad 3",
+              "No usar", "Nota"], [26, 26, 10, 11, 11, 11, 14, 80])
+    lista = AUTOMATICO if filas is None else filas
+    for r, x in enumerate(lista, 2):
+        _fila(ws, r, x)
+    ws.cell(row=len(lista) + 3, column=1,
+            value="Lo que tienes puesto en el automático del juego (Abrir con, prioridades y habilidades desactivadas). "
+                  "La app no lo cambia en el juego: lo muestra junto a cada equipo en Formaciones y en el informe para el "
+                  "móvil. Habilidades: A1, A2, A3, A4… (A4 = Metamorph u otra cuarta habilidad).").font = Font(name=F, italic=True)
+    return ws
 
 
 def _hoja_construir(wb, filas=None):
@@ -580,6 +600,9 @@ def asegurar_hojas(ruta):
     if "Construir" not in wb.sheetnames:
         _hoja_construir(wb)
         nuevas.append("Construir")
+    if "Automatico" not in wb.sheetnames:
+        _hoja_automatico(wb)
+        nuevas.append("Automatico")
     elif not wb["Construir"].cell(row=1, column=6).value:
         c6 = wb["Construir"].cell(row=1, column=6, value="Set obligatorio (nombre en inglés, ej. Protection = las 9 piezas de ese set)")
         c6.font, c6.fill = NEGRITA, CAB
@@ -784,6 +807,7 @@ def _crear(ruta):
     _hoja_stats_juego(wb)
     _hoja_cofres(wb)
     _hoja_construir(wb)
+    _hoja_automatico(wb)
 
     ws = wb.create_sheet("Mercy")
     _cabecera(ws, ["Fragmento", "Rareza", "Tiradas para activar", "Prob. base %", "Incremento % por tirada",
@@ -1048,6 +1072,15 @@ class Config:
                 except (TypeError, ValueError):
                     continue
                 self.stats_juego[normalizar(r[0])] = dict(vals, _fecha=str(r[9] or ""), _nombre=str(r[0]))
+        self.automatico = []
+        if "Automatico" in wb.sheetnames:
+            for r in filas("Automatico"):
+                r = list(r) + [None] * 8
+                if not r[0] or not r[1] or str(r[0]).upper().startswith(("EJEMPLO", "LO QUE TIENES")):
+                    continue
+                self.automatico.append({"modo": str(r[0]).strip().upper(), "campeon": str(r[1]).strip(),
+                                        "abrir": str(r[2] or "").strip(), "p": [str(x).strip() for x in r[3:6] if x],
+                                        "no_usar": str(r[6] or "").strip(), "nota": str(r[7] or "").strip()})
         self.construir = []
         if "Construir" in wb.sheetnames:
             lista = lambda x: [t.strip() for t in str(x or "").replace(",", ";").split(";") if t.strip()]
@@ -1195,6 +1228,31 @@ class Config:
             return int(float(self.ajustes.get(k, defecto)))
         except ValueError:
             return defecto
+
+    def auto_de(self, campeon, codigo):
+        """Ajustes de automático de un campeón en un modo (la fila más concreta: código exacto > prefijo* > *)."""
+        mejor, peso = None, -1
+        for a in self.automatico:
+            if not nombre_coincide(a["campeon"], campeon):
+                continue
+            m = a["modo"]
+            p = 3 if m == codigo.upper() else (2 if m.endswith("*") and m != "*" and codigo.upper().startswith(m[:-1])
+                                              else (1 if m == "*" else -1))
+            if p > peso:
+                mejor, peso = a, p
+        return mejor
+
+    @staticmethod
+    def texto_auto(a):
+        if not a:
+            return ""
+        partes = []
+        if a["abrir"]:
+            partes.append("Abrir: " + a["abrir"])
+        partes += ["P%d: %s" % (i, x) for i, x in enumerate(a["p"], 1)]
+        if a["no_usar"]:
+            partes.append("No usar: " + a["no_usar"])
+        return " · ".join(partes)
 
     def requisitos_de(self, codigo, perfil=None):
         out = []

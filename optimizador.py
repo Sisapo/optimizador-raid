@@ -339,7 +339,7 @@ def analizar(interactivo):
     extras = {
         "construir": planes_construir,
         "cambios": cambios,
-        "danio": historial.registrar_batalla(carpeta, cuenta.raw),
+        "danio": historial.registrar_batalla(carpeta, cuenta.raw, cuenta.tipos_heroe),
         "inventario": artefactos.revisar_inventario(cuenta, conf.reglas_art),
         "mercy": artefactos.mercy(rsl.mercy if rsl is not None and rsl.ok else [], conf.mercy),
         "calibracion": calibracion,

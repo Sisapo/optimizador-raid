@@ -298,6 +298,7 @@ def _hojas_extra(wb, cuenta, extras):
     _hoja_duplicados(wb, cuenta)
     _hoja_datos_juego(wb, cuenta)
     _hoja_construir(wb, cuenta, extras)
+    _hoja_arena(wb, extras)
     return n_inv
 
 
@@ -359,6 +360,60 @@ def _hoja_datos_juego(wb, cuenta):
         r += 1
         ws.cell(row=r, column=1, value="Sets corregidos por la app (cambiaron en el juego después de esos datos): "
                 + ", ".join(sets_c) + " — ahora variables de 1 a 9 piezas (parche 11.30)").font = Font(name=F, bold=True)
+    ws.freeze_panes = "A4"
+
+
+def _hoja_arena(wb, extras):
+    """Historial de Arena (batallas grabadas por RSL Helper; la app las acumula porque RSL Helper solo guarda 20)."""
+    def zona(h):
+        return (h.get("zona") or str(h.get("modo") or "").split(" · ")[0])
+    hist = [h for h in extras.get("danio") or [] if zona(h) in ("Arena", "LiveArena", "TagArena")]
+    if not hist:
+        return
+
+    def res(h):   # RSL Helper: win = victoria, teamDead = derrota; otro valor (p. ej. «finished») = sin resultado
+        r = str(h.get("resultado") or "").lower()
+        return "V" if r == "win" else ("D" if r == "teamdead" else "?")
+    ws = wb.create_sheet("Arena")
+    con = [h for h in hist if res(h) != "?"]
+    gan = sum(1 for h in con if res(h) == "V")
+    ws.cell(row=1, column=1, value="Arena: %d batallas grabadas, %d con resultado · %d ganadas (%.0f %%). Solo las que "
+            "registró RSL Helper (registro de batallas activado); la app las guarda porque RSL Helper solo conserva 20" % (
+                len(hist), len(con), gan, 100.0 * gan / len(con) if con else 0)).font = Font(name=F, bold=True)
+    _cab(ws, 3, ["Arena", "Tu equipo", "Victorias", "Derrotas", "% victorias", "Rivales con los que más pierdes"],
+         [12, 60, 10, 10, 11, 70])
+    por_eq = {}
+    for h in con:
+        por_eq.setdefault((zona(h), h.get("equipos") or "(equipo no registrado)"), []).append(h)
+    r = 4
+    for (z, eq), lst in sorted(por_eq.items(), key=lambda kv: (kv[0][0], -len(kv[1]))):
+        cont = {}
+        for h in lst:
+            if res(h) == "D":
+                for n in str(h.get("rivales") or "").split(", "):
+                    if n:
+                        cont[n] = cont.get(n, 0) + 1
+        _celda(ws, r, 1, {"Arena": "Clásica", "LiveArena": "En vivo", "TagArena": "Por equipos"}.get(z, z))
+        _celda(ws, r, 2, eq)
+        _celda(ws, r, 3, sum(1 for h in lst if res(h) == "V"))
+        _celda(ws, r, 4, sum(1 for h in lst if res(h) == "D"))
+        _celda(ws, r, 5, "=IF(C%d+D%d=0,0,C%d/(C%d+D%d))" % (r, r, r, r, r), "0%")
+        _celda(ws, r, 6, ", ".join("%s (%d)" % kv for kv in sorted(cont.items(), key=lambda kv: -kv[1])[:6])
+               or ("—" if any(res(h) == "D" for h in lst) else "sin derrotas"))
+        r += 1
+    r += 1
+    _cab(ws, r, ["Fecha", "Arena", "Resultado", "Turnos", "Tu equipo", "Rivales"], [19, 12, 12, 8, 60, 70])
+    r += 1
+    for h in sorted(hist, key=lambda h: h.get("fecha") or "", reverse=True):
+        x = res(h)
+        _celda(ws, r, 1, h.get("fecha"))
+        _celda(ws, r, 2, {"Arena": "Clásica", "LiveArena": "En vivo", "TagArena": "Por equipos"}.get(zona(h), zona(h)))
+        _celda(ws, r, 3, {"V": "Victoria", "D": "Derrota"}.get(x, "Sin resultado"),
+               fill=VERDE if x == "V" else (ROJO if x == "D" else None))
+        _celda(ws, r, 4, h.get("turnos"))
+        _celda(ws, r, 5, h.get("equipos") or "(no registrado)")
+        _celda(ws, r, 6, h.get("rivales") or "(no registrado)")
+        r += 1
     ws.freeze_panes = "A4"
 
 
@@ -747,8 +802,8 @@ def generar_excel(ruta, cuenta, conf, formaciones, equipamiento, extras=None):
     # ---------------- Formaciones
     ws = wb.create_sheet("Formaciones")
     _cab(ws, 1, ["Código modo", "Formación", "Orden", "ID", "Campeón", "VEL actual", "PREC actual", "Necesita PREC",
-                 "PREC mín.", "Cumple PREC", "VEL mín.", "Cumple VEL", "Efectos que aporta"],
-         [16, 40, 7, 9, 24, 8, 8, 10, 9, 10, 9, 10, 80])
+                 "PREC mín.", "Cumple PREC", "VEL mín.", "Cumple VEL", "Efectos que aporta", "Automático (hoja Automatico)"],
+         [16, 40, 7, 9, 24, 8, 8, 10, 9, 10, 9, 10, 80, 44])
     r = 2
     for f in formaciones:
         m = f["modo"]
@@ -769,12 +824,13 @@ def generar_excel(ruta, cuenta, conf, formaciones, equipamiento, extras=None):
                    % (r, r, ref_col("H"), r, R, r))
             rel = conf.reliquia(c.nombre, m["codigo"])
             _celda(ws, r, 13, ("[Reliquia: %s] " % rel["nombre"] if rel else "") + c.resumen_etiquetas())
+            _celda(ws, r, 14, conf.texto_auto(conf.auto_de(c.nombre, m["codigo"])))
             r += 1
         d = f["detalle"]
         _celda(ws, r, 2, "Puntuación %.1f · Daño x%.2f · Faltan: %s%s" % (
             d["total"], d["multiplicador"], "; ".join(d["faltan"]) or "nada",
             (" · Notas: " + "; ".join(d["notas"])) if d.get("notas") else ""), bold=True, fill=SUB)
-        for col in range(1, 14):
+        for col in range(1, 15):
             ws.cell(row=r, column=col).fill = SUB
         r += 2
     ws.freeze_panes = "C2"
@@ -1121,6 +1177,9 @@ def generar_html(ruta, cuenta, conf, formaciones, equipamiento, extras=None):
                                                 if conf.reliquia(c.nombre, m["codigo"]) else ""), st["VEL"], st["PREC"], st["RES"], st["PCRIT"], st["DCRIT"],
                               "".join("<span class='tag'>%s</span>" % e(t) for t in sorted(c.etiquetas)),
                               " ".join(chk)))
+            auto = conf.texto_auto(conf.auto_de(c.nombre, m["codigo"]))
+            if auto:
+                partes.append("<div class='s'>🎮 %s</div>" % e(auto))
             if x and x["cambia"] and x["modo"]["codigo"] == m["codigo"]:
                 for mv in x["movimientos"]:
                     if mv["origen"] == "ya lo lleva":

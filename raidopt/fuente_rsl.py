@@ -125,8 +125,11 @@ def leer_registro_batalla(nombre, carpeta_rsl, player):
     # en el registro) y su daño total se queda corto: se marca como mínimo (comprobado el 15/12/2026)
     enemigos = [h for t in ultimo.get("teams") or [] if not t.get("isPlayer") for h in t.get("heroes") or []]
     minimo = bool(enemigos) and len(enemigos) >= 16 and all(h.get("dead") for h in enemigos)
+    # Rivales (en Arena son campeones de otro jugador; se guardan su tipo y nivel, no más)
+    rivales = [{"tipo": h.get("typeId"), "nivel": h.get("lvl"), "muerto": bool(h.get("dead"))}
+               for h in sorted(enemigos, key=lambda x: x.get("slot") or 0)][:6] if len(enemigos) <= 6 else []
     return {"equipo": equipo, "region": ultimo.get("regionTypeId"), "terminada": bool(ultimo.get("finished")),
-            "fase_archivo": ultimo.get("stageId"), "danio_minimo": minimo}
+            "fase_archivo": ultimo.get("stageId"), "danio_minimo": minimo, "rivales": rivales}
 
 
 def reliquias_de_batallas(carpeta_rsl, player, d):

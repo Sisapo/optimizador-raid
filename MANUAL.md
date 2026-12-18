@@ -139,6 +139,10 @@ Fuentes: Plarium, «New Update: Version 12.00.0» y «Guide: Abyss Devourer»; r
 
 **Modos nuevos:** Laberinto del Minotauro 15 (PREC con los datos del juego) y los 8 jefes de la Torre del Destino (`DT_*`) con las contramedidas de la guía de HellHades: Kuldath → Provocar; Sorath → Quemadura de HP y Bloquear revivir; Agreth → Limpiar; Borgoth → Destruir VIDA máx. y Escudo; Iragoth → RES (o Bloquear perjuicios/Limpiar); Grythion → control; Bommal → Bajar PREC (PREC 330 en Difícil); Astranyx → sin contramedida concreta. Los jefes sin PREC propia usan la de tu Torre.
 
+**Automático del juego (hoja `Automatico`).** Apunta lo que tienes puesto en el automático de cada campeón por modo: abrir con, prioridades 1-3 y habilidades que no se usan. El modo puede ser un código (`HYDRA_PESADILLA`), un prefijo (`HYDRA*`) o `*` para todos. La app no toca el juego: lo enseña junto a cada campeón en Formaciones y en el informe para el móvil.
+
+**Historial de Arena (hoja `Arena` del informe).** Con el registro de batallas de RSL Helper activado, la app guarda cada combate de Arena clásica, en vivo y por equipos: resultado, turnos, tu equipo y los campeones rivales. Te da el % de victorias por equipo y con qué rivales pierdes más. RSL Helper solo conserva 20 batallas; la app las acumula. Las batallas anteriores a esta versión salen sin equipo ni rivales.
+
 **Quimera.** El informe dice en quién cae el Duelo del Carnero (el de menor daño crítico, que recibe +50 % de daño y no se puede evitar con Burla ni Velo) y avisa si nadie del equipo resucita: en la forma de Víbora, cada muerte da Necrosis al resto y solo se quita resucitando.
 
 **Campeones sin equipar.** La app solo propone (en equipos y sustituciones) campeones con los 6 artefactos principales puestos; ajuste `piezas_minimas_propuesta`. Los de tus equipos se analizan siempre.

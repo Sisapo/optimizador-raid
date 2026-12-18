@@ -1,2 +1,2 @@
 """Optimizador RAID (solo lectura)."""
-__version__ = "2026.12.16.2"
+__version__ = "2026.12.18.1"
