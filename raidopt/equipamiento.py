@@ -206,8 +206,9 @@ def optimizar_equipamiento(cuenta, conf, formaciones, log=print):
                 orden.append((c, f["modo"], atac))
 
     fijos = set()  # equipo de campeones protegidos (Ajustes > proteger_equipo_de)
+    bloq = set(cuenta.raw.get("_bloqueados_rsl") or [])   # campeones bloqueados en RSL Helper (Champion Index)
     for c in cuenta.campeones:
-        if nombre_en(c.nombre, protegidos):
+        if nombre_en(c.nombre, protegidos) or c.id in bloq:
             fijos.update(c.ids_artefactos)
     por_modo = {}  # artefactos ya asignados en cada modo (entre modos se puede reutilizar: se cambia al cambiar de modo)
     prioritarios = {c.id for c, _, _ in orden}
@@ -215,7 +216,7 @@ def optimizar_equipamiento(cuenta, conf, formaciones, log=print):
     resultados = []
     vectores = {}   # campeón -> {artefacto: vector}: el vector solo depende de la pieza y de las stats base
     for c, modo, atac in orden:
-        if nombre_en(c.nombre, protegidos) or getattr(c, "ficha_otro_equipo", False):
+        if nombre_en(c.nombre, protegidos) or getattr(c, "ficha_otro_equipo", False) or c.id in bloq:
             continue   # ficha de un equipo guardado distinto del que lleva puesto ahora: no se le propone equipo
         vec_c = vectores.setdefault(c.id, {})
 

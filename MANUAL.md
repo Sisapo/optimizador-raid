@@ -143,6 +143,11 @@ Fuentes: Plarium, «New Update: Version 12.00.0» y «Guide: Abyss Devourer»; r
 
 **Historial de Arena (hoja `Arena` del informe).** Con el registro de batallas de RSL Helper activado, la app guarda cada combate de Arena clásica, en vivo y por equipos: resultado, turnos, tu equipo y los campeones rivales. Te da el % de victorias por equipo y con qué rivales pierdes más. RSL Helper solo conserva 20 batallas; la app las acumula. Las batallas anteriores a esta versión salen sin equipo ni rivales.
 
+**Lo que la app lee de RSL Helper además de la cuenta** (si lo usas; si no, no pasa nada):
+- **Campeones bloqueados** (Champion Index, clic derecho o Lock/Unlock): la app nunca propone quitarles piezas ni en Equipamiento ni en Construir.
+- **Último uso de cada pieza:** una pieza sin equipar que se usó en los últimos 30 días no se propone para vender, porque puede estar en un equipo guardado del juego.
+- **Equipos guardados** (Champion Index → Save Preset): si el equipo se llama como el código o el nombre de un modo (p. ej. `HYDRA_PESADILLA`) y no tienes equipo fijo para ese modo, la app lo usa como tu equipo. La hoja `Equipos_RSLHelper` los lista y dice cuántas de sus piezas ya no llevan.
+
 **Quimera.** El informe dice en quién cae el Duelo del Carnero (el de menor daño crítico, que recibe +50 % de daño y no se puede evitar con Burla ni Velo) y avisa si nadie del equipo resucita: en la forma de Víbora, cada muerte da Necrosis al resto y solo se quita resucitando.
 
 **Campeones sin equipar.** La app solo propone (en equipos y sustituciones) campeones con los 6 artefactos principales puestos; ajuste `piezas_minimas_propuesta`. Los de tus equipos se analizan siempre.
@@ -235,7 +240,8 @@ Todo se ajusta en `cuentas/<tu_cuenta>/configuracion.xlsx` (texto azul = editabl
 | Herramienta | Estado | Uso en la app |
 |---|---|---|
 | RSL Helper | Lee la cuenta y graba batallas al día, pero su `rslSim.dat` (habilidades del juego) es de febrero | Fuente principal |
-| Gestal Desktop / Raid Extractor | Sincroniza el roster solo leyendo | Exportación JSON en `importar` |
+| Gestal Desktop / Raid Extractor | Sincroniza el roster solo leyendo (Desktop v0.9.78) | Exportación JSON en `importar` |
+| Gestal Mobile (Android, v1.0.1) | Muestra lo que sincroniza Gestal Desktop; no lee el juego ni exporta | No sirve como fuente. **No uses su Auto/Smart battle** |
 | RSL-Xtender | Lee la memoria del juego; trae Auto Battle | Solo como fuente de datos. **No uses su Auto Battle**: la app no juega ni automatiza |
 | Raid Toolkit | Sin versiones desde febrero de 2024 | No recomendado |
 | HellHades Artifact Extractor | Sube los datos a la web de HellHades, no deja archivo local | No sirve como fuente |

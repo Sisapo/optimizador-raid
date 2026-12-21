@@ -38,6 +38,7 @@ def construir(cuenta, conf, formaciones, ancho=500, por_ranura=25):
                         g.get("fijo") for g in formaciones if g["modo"]["codigo"] == f["modo"]["codigo"])):
                     intocables.update(x.id for x in f["equipo"])
             intocables.update(x.id for x in cuenta.campeones if nombre_en(x.nombre, [cod]))
+        intocables.update(cuenta.raw.get("_bloqueados_rsl") or [])   # bloqueados en RSL Helper: no se tocan
         intocables.discard(c.id)
         # mínimos medidos en la zona del modo (bonos de zona del Gran Salón, reliquia del modo, talentos): como el juego
         codigos = {m["codigo"].upper() for m in conf.modos}

@@ -304,6 +304,17 @@ def construir(carpeta_datos, carpeta_rsl=None, ruta_sim=None):
                        if r[0]]
         except sqlite3.Error:
             records = []
+        # Datos que el jugador guarda en RSL Helper (si los usa): campeones bloqueados, último uso de cada pieza y
+        # equipos guardados (Champion Index > Save Preset: campeones + sus 9 piezas + stats en el momento de guardar)
+        def _tabla(sql):
+            try:
+                return list(con.execute(sql))
+            except sqlite3.Error:
+                return []
+        bloqueados = [r[0] for r in _tabla("select id from LockedChampions") if r[0]]
+        ultimo_uso = {r[0]: str(r[1])[:19] for r in _tabla("select id, lastUse from LastUsedArtifacts") if r[0]}
+        cp = [r[1] for r in _tabla("pragma table_info(TeamNameChampionPresets)")]
+        presets_rsl = [dict(zip(cp, r)) for r in _tabla("select * from TeamNameChampionPresets order by TeamName, SortOrder")]
         try:  # registro de batallas de RSL Helper (si lo tienes activado)
             cb = [r[1] for r in con.execute("pragma table_info(BattleLogs)")]
             batallas = [dict(zip(cb, r)) for r in con.execute(
@@ -332,7 +343,8 @@ def construir(carpeta_datos, carpeta_rsl=None, ruta_sim=None):
                "secondaryBonuses": [b for b in subs if b],
                "ascendLevel": max(0, a.get("ASCLEVEL") or 0),  # -1 = sin ascender
                "ascendBonus": bono(a.get("ASCID"), a.get("ASCFL"), a.get("ASCLVLID"), a.get("ASCGV"))
-               if (a.get("ASCLEVEL") or 0) > 0 else None}
+               if (a.get("ASCLEVEL") or 0) > 0 else None,
+               "_ultimo_uso": ultimo_uso.get(a["ID"])}
         artefactos.append(art)
         if a.get("cID"):
             por_campeon.setdefault(a["cID"], []).append(a["ID"])
@@ -412,6 +424,15 @@ def construir(carpeta_datos, carpeta_rsl=None, ruta_sim=None):
                if os.path.exists(ruta_sim) else "",
                "_cuenta": {"name": player, "id": player},
                "_records": records,
+               "_bloqueados_rsl": bloqueados,
+               "_equipos_rsl": [{"equipo": p.get("TeamName"), "contenido": p.get("ContentID"), "campeon": p.get("ChampionID"),
+                                 "piezas": [p.get(k) for k in ("weapon_id", "helmet_id", "shield_id", "gloves_id",
+                                                               "chest_id", "boots_id", "ring_id", "amulett_id",
+                                                               "banner_id") if p.get(k)],
+                                 "stats": {"HP": p.get("snap_hp"), "ATQ": p.get("snap_atk"), "DEF": p.get("snap_def"),
+                                           "VEL": p.get("snap_spd"), "PCRIT": p.get("snap_crate"),
+                                           "DCRIT": p.get("snap_cdmg"), "PREC": p.get("snap_acc"),
+                                           "RES": p.get("snap_res")}} for p in presets_rsl],
                "_reliquias_rsl": list(reliquias_de_batallas(carpeta_rsl, player, d).values()),
                "_batallas_rsl": [dict({k: b.get(k) for k in ("BattleId", "StartedAt", "ContentKind", "StageId",
                                                              "Element", "Difficulty", "BossTurns", "TeamTurns",

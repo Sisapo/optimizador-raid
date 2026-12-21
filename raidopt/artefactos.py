@@ -34,6 +34,17 @@ def puntuar(a, reglas):
     return sub
 
 
+def _dias_desde(fecha):
+    """Días desde una fecha «AAAA-MM-DD hh:mm:ss» (None si no hay)."""
+    if not fecha:
+        return None
+    import datetime
+    try:
+        return (datetime.datetime.now() - datetime.datetime.strptime(str(fecha)[:19], "%Y-%m-%d %H:%M:%S")).days
+    except ValueError:
+        return None
+
+
 def revisar_inventario(cuenta, reglas):
     nombre_de = cuenta.nombre_de
     out = []
@@ -47,6 +58,9 @@ def revisar_inventario(cuenta, reglas):
         vel_sub = any(_clave(b) == "VEL" for b in a.get("secondaryBonuses") or [])
         if a.get("_portador"):
             decision, motivo = "GUARDAR", "Equipado en " + nombre_de.get(a["_portador"], "un campeón")
+        elif _dias_desde(a.get("_ultimo_uso")) is not None and _dias_desde(a["_ultimo_uso"]) <= reglas.get("dias_uso_reciente", 30):
+            decision, motivo = "GUARDAR", ("Usado hace %d días (RSL Helper): puede estar en un equipo guardado del "
+                                           "juego" % _dias_desde(a["_ultimo_uso"]))
         elif int(a.get("ascendLevel") or 0) > 0:
             decision, motivo = "GUARDAR", "Ascendido (nivel %s): ya tiene inversión" % a.get("ascendLevel")
         elif rango < reglas["rango_minimo"]:

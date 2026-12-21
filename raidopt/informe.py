@@ -299,6 +299,7 @@ def _hojas_extra(wb, cuenta, extras):
     _hoja_datos_juego(wb, cuenta)
     _hoja_construir(wb, cuenta, extras)
     _hoja_arena(wb, extras)
+    _hoja_equipos_rsl(wb, cuenta)
     return n_inv
 
 
@@ -361,6 +362,22 @@ def _hoja_datos_juego(wb, cuenta):
         ws.cell(row=r, column=1, value="Sets corregidos por la app (cambiaron en el juego después de esos datos): "
                 + ", ".join(sets_c) + " — ahora variables de 1 a 9 piezas (parche 11.30)").font = Font(name=F, bold=True)
     ws.freeze_panes = "A4"
+
+
+def _hoja_equipos_rsl(wb, cuenta):
+    """Equipos guardados en RSL Helper y para qué los usa la app."""
+    lst = getattr(cuenta, "equipos_rsl", [])
+    if not lst:
+        return
+    ws = wb.create_sheet("Equipos_RSLHelper")
+    _cab(ws, 1, ["Equipo guardado", "Modo de la app", "¿Tu equipo de ese modo?", "Campeones", "Piezas que ya no llevan"],
+         [28, 20, 20, 80, 14])
+    for r, e in enumerate(lst, 2):
+        _celda(ws, r, 1, e["nombre"])
+        _celda(ws, r, 2, e["modo"] or "(ninguno: ponle de nombre el código del modo, p. ej. HYDRA_PESADILLA)")
+        _celda(ws, r, 3, "SÍ" if e["usado"] else ("NO: ya tienes equipo fijo" if e["modo"] else "NO"))
+        _celda(ws, r, 4, ", ".join(e["campeones"]))
+        _celda(ws, r, 5, e["piezas_cambiadas"], fill=ROJO if e["piezas_cambiadas"] else None)
 
 
 def _hoja_arena(wb, extras):

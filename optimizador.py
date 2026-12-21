@@ -228,6 +228,27 @@ def analizar(interactivo):
             dj = datosjuego.DatosJuego(ruta_sim)
         except Exception as ex:
             print("  [AVISO] No se pudieron leer los datos del juego de RSL Helper: %s" % ex)
+    # Equipos guardados en RSL Helper (Champion Index > Save Preset). Si el nombre del equipo es el código o el nombre
+    # de un modo y no tienes equipo fijo para ese modo, cuenta como tu equipo de ese modo
+    from raidopt.config import normalizar as _norm
+    eq_rsl = {}
+    for p in cuenta.raw.get("_equipos_rsl") or []:
+        eq_rsl.setdefault(p["equipo"] or "", []).append(p)
+    nombre_de = {c.id: c.nombre for c in cuenta.campeones}
+    cuenta.equipos_rsl = []
+    for nom, lst in eq_rsl.items():
+        modo = next((m for m in conf.modos if _norm(nom) in (_norm(m["codigo"]), _norm(m["nombre"]))), None)
+        campeones = [nombre_de.get(p["campeon"]) for p in lst if nombre_de.get(p["campeon"])]
+        usado = bool(modo and campeones and not conf.fijos.get(modo["codigo"]))
+        if usado:
+            conf.fijos[modo["codigo"]] = campeones[:modo["tamano"]]
+        cambiadas = sum(1 for p in lst for i in p["piezas"]
+                        if i not in set(next((c.ids_artefactos for c in cuenta.campeones if c.id == p["campeon"]), [])))
+        cuenta.equipos_rsl.append({"nombre": nom, "modo": modo["codigo"] if modo else "", "usado": usado,
+                                   "campeones": campeones, "piezas_cambiadas": cambiadas})
+    if cuenta.equipos_rsl:
+        print("  Equipos guardados en RSL Helper: %d (%d usados como tu equipo de su modo)" % (
+            len(cuenta.equipos_rsl), sum(1 for e in cuenta.equipos_rsl if e["usado"])))
     # Batallas grabadas por RSL Helper (+ las antiguas que guarda la app: RSL Helper solo conserva las 20 últimas)
     actuales = cuenta.raw.setdefault("_batallas_rsl", [])
     ya = {b.get("BattleId") for b in actuales}
