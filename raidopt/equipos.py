@@ -62,19 +62,20 @@ class Evaluador:
             aportes = tuple((et, (1.3 if d["todos"] else 1.0) * f) for et, d in c.etiquetas.items()
                             if self.pesos.get(et, 0))
             p = cache[c.id] = (aportes, frozenset(c.etiquetas), self.danio_norm.get(c.id, 0) * f,
-                               self._escudo_que_da(c), self._escala_escudo(c))
+                               self._escudo_que_da(c), self._escala_escudo(c), self._escudo_que_da(c, "MagmaShield"))
         return p
 
     # --- Sinergia de escudos (Titus: daño x (1 + suma de escudos / su VIDA)) -------------------------------
-    # Solo cuenta el Escudo normal (tipo 280) que se pone a todo el equipo; varios del mismo tipo no se suman (el
-    # juego deja el último), así que vale el mayor. El Escudo de magma es otro tipo y en el juego se acumula, pero
-    # no está confirmado que Titus lo cuente: no se puntúa (sin falsos positivos) y se avisa en el detalle.
-    def _escudo_que_da(self, c):
+    # Cuentan los escudos que se ponen a todo el equipo. Varios del MISMO tipo no se suman (el juego deja el último),
+    # así que de cada tipo vale el mayor; tipos distintos sí se acumulan. El Escudo de magma (Pelops) es de la misma
+    # clase interna de Escudo que el normal (la que mira la fórmula), y se comprobó en juego: con él en el equipo de
+    # Titus el daño de Hydra Pesadilla pasó de 4.430 M a 4.880 M (23/12/2026).
+    def _escudo_que_da(self, c, tipo_buscado="Shield"):
         from .modelo import evaluar_multiplicador
         mejor = 0.0
         st = None
         for tipo, mult, cd in getattr(c, "escudos_aliados", []):
-            if tipo != "Shield":
+            if tipo != tipo_buscado:
                 continue
             st = st or self.conf.stats_en_zona(c, self.modo["codigo"])
             var = {"ATK": st["ATQ"], "DEF": st["DEF"], "HP": st["HP"], "SPD": st["VEL"]}
@@ -136,14 +137,11 @@ class Evaluador:
             if esc and extra_esc:
                 notas.append("Sinergia de escudos: el escudo del equipo sube el daño de %s (+%d %% en su habilidad de "
                              "escudo, sin contar el crecimiento de escudos)" % (", ".join(c.nombre for c in esc), round(
-                                 100 * max(self._pre(c)[3] for c in eq) / self._pre(esc[0])[4][1])))
+                                 100 * (max(self._pre(c)[3] for c in eq) + max(self._pre(c)[5] for c in eq)) / self._pre(esc[0])[4][1])))
             sin_esc = [c.nombre for c in eq if getattr(c, "prec_solo_sin_escudo", False)]
             if sin_esc and not any(self._pre(c)[3] for c in eq) and prec:
                 faltan.append("%s: sus perjuicios solo son irresistibles con Escudo y en este equipo nadie se lo pone "
                               "(necesitaría PREC %d)" % (", ".join(sin_esc), prec))
-            if esc and any(t == "MagmaShield" for c in eq for t, _, _ in getattr(c, "escudos_aliados", [])):
-                notas.append("Escudo de magma en el equipo: el juego lo suma aparte, pero no está confirmado que %s "
-                             "lo cuente; no se ha puntuado (pruébalo)" % ", ".join(c.nombre for c in esc))
             viejos = [c for c in eq if getattr(c, "rebalanceo", None)]
             if viejos:
                 faltan.append("Habilidades desfasadas en la app (el juego las cambió después de los datos de RSL "
@@ -205,10 +203,8 @@ Evaluador._equipo_rapido = _equipo_rapido_impl
 
 
 def _bono_escudos(pres):
-    escudo = 0.0
-    for p in pres:
-        if p[3] > escudo:
-            escudo = p[3]
+    # de cada tipo de escudo vale el mayor; los tipos distintos se suman (normal + magma)
+    escudo = max((p[3] for p in pres), default=0.0) + max((p[5] for p in pres), default=0.0)
     if not escudo:
         return 0.0
     extra = 0.0
