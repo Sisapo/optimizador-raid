@@ -363,7 +363,9 @@ def analizar(interactivo):
     if bloques_q and conf.ajustes.get("construir_quimera", "SI").upper() == "SI":
         filas_q = []
         modos_q = {m["codigo"].upper(): m for m in conf.modos}
-        for b in [x for x in bloques_q if x["fijo"]]:   # solo tu equipo (Equipos_Fijos)
+        # solo tus equipos fijos y, si hay Quimeras grabadas, solo los de la dificultad que juegas
+        dif_juegas = {b["ctx"]["fase"] % 10 for b in bloques_q if b["ctx"].get("fase")}
+        for b in [x for x in bloques_q if x["fijo"] and (not dif_juegas or x["ctx"]["dif"] in dif_juegas)]:
             filas_q += objetivos.filas_construir(b["equipo"], modos_q[b["codigo"]], conf, cuenta,
                                                  objetivos.jefe_quimera(b["ctx"]), b.get("real"), list(conf.fijos),
                                                  de_todos=conf.ajustes.get("construir_quimera_de_todos", "NO").upper() == "SI")

@@ -39,8 +39,11 @@ def _atacantes(equipo, conf, codigo, real=None):
     if real and real.get("reparto"):
         orden = sorted(equipo, key=lambda c: -real["reparto"].get(c.id, 0))
         return [c for c in orden if real["reparto"].get(c.id, 0) >= 0.15][:3] or orden[:1]
-    orden = sorted(equipo, key=lambda c: -getattr(c, "indice_danio", 0))
-    return orden[:2]
+    # sin partidas: los de más daño según la app, dejando fuera a quien protege o resucita al equipo
+    cand = [c for c in equipo if not ({"PROTEGER_ALIADO", "REVIVIR"} & set(c.etiquetas))] or list(equipo)
+    orden = sorted(cand, key=lambda c: -getattr(c, "indice_danio", 0))
+    tope = getattr(orden[0], "indice_danio", 0) if orden else 0
+    return [c for c in orden[:2] if getattr(c, "indice_danio", 0) >= 0.5 * tope]   # el 2.º solo si pega de verdad
 
 
 def _apoyo(c, atacantes):

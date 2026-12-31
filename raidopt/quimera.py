@@ -92,7 +92,7 @@ ES = {  # nombres en castellano para los textos de la app
     "Block Debuffs": "Bloquear perjuicios", "Unkillable": "Inmortal", "Block Damage": "Bloquear daño",
     "Perfect Veil": "Velo perfecto", "Veil": "Velo", "Counterattack": "Contraataque", "Reflect Damage": "Reflejar daño",
     "Stone Skin": "Piel de piedra", "REVIVIR": "Resucitar", "DANIO_VIDA": "Daño según la VIDA del jefe",
-    "ATAQUE_ALIADO": "Ataque aliado", "CONTRA_PASIVO": "Contraataque pasivo", "REFLEJO_PASIVO": "Reflejo pasivo",
+    "ATAQUE_ALIADO": "Ataque aliado", "REVIVIR_ALIADOS": "Resucitar aliados", "CONTRA_PASIVO": "Contraataque pasivo", "REFLEJO_PASIVO": "Reflejo pasivo",
 }
 
 # Cifras de cada logro por dificultad (1 Fácil … 6 Ultra Pesadilla), de rslSim.dat
@@ -191,7 +191,7 @@ def texto_logro(lg, dif):
 # ------------------------------------------------------------------------------------------- capacidades
 def capacidades(c):
     """Qué aporta un campeón a los logros: perjuicios que pone, mejoras que da, otros efectos y colocaciones."""
-    from .modelo import nombre_enum, EFFECTKINDID, STATUSEFFECTTYPEID, texto
+    from .modelo import nombre_enum, EFFECTKINDID, STATUSEFFECTTYPEID, EFFECTTARGETTYPE, texto
     if hasattr(c, "_cap_quimera"):
         return c._cap_quimera
     perj, mej, otros = {}, {}, {}
@@ -205,8 +205,10 @@ def capacidades(c):
                 if re.search(r"\b(TRG_HP|TRG_B_HP)\b", ef.get("multiplier") or ""):
                     otros.setdefault("DANIO_VIDA", hab)
                 continue
+            cond = str(ef.get("condition") or "")
+            objetivo = nombre_enum((ef.get("targetParams") or {}).get("targetType"), EFFECTTARGETTYPE)
             if kind in ("Revive",):
-                otros.setdefault("REVIVIR", hab)
+                _revivir(otros, hab, cond, objetivo)
             elif kind == "TeamAttack":
                 otros.setdefault("ATAQUE_ALIADO", hab)
             elif kind == "PassiveCounterattack":
@@ -227,7 +229,7 @@ def capacidades(c):
                     fam = MEJORA.get(est, est)
                     mej.setdefault(fam, (hab, cd))
                     if est == "ReviveOnDeath":
-                        otros.setdefault("REVIVIR", hab)
+                        _revivir(otros, hab, cond, objetivo)
     # Set Escudo equipado (4 piezas): da Escudo al portador → cuenta para «Absorber daño con Escudo»
     for k, n in _piezas_por_set(c).items():
         info = c.cuenta.info_set(k) or {}
@@ -240,6 +242,21 @@ def capacidades(c):
             otros.setdefault("CONTRA_PASIVO", "set %s" % texto(info.get("name")))
     c._cap_quimera = {"perj": perj, "mej": mej, "otros": otros, "colocaciones": colocaciones, "veneno": veneno}
     return c._cap_quimera
+
+
+# Resurrecciones que nunca saltan contra la Quimera: las que necesitan matar a un enemigo (Vlad, Little Miss Annie)
+# o que el enemigo intente resucitar (Lydia: Death Hold solo resucita al negar una resurrección enemiga)
+NO_EN_QUIMERA = ("heroKilledByProducer", "deadEnemiesCount", "RelatedEffectCancelledByEffectId")
+SOLO_PROPIO = {"Producer", "Owner"}
+
+
+def _revivir(otros, hab, cond, objetivo):
+    if any(x in cond for x in NO_EN_QUIMERA):
+        otros.setdefault("REVIVIR_NO_QUIMERA", hab)
+        return
+    otros.setdefault("REVIVIR", hab)
+    if objetivo not in SOLO_PROPIO:
+        otros.setdefault("REVIVIR_ALIADOS", hab)
 
 
 def habilidades_todas(c):
@@ -429,7 +446,13 @@ SUPERVIVENCIA = ("REVIVIR", "CURACION", "REDUC_DANIO", "ESCUDO", "INMORTAL", "BL
 
 
 def _superv(eq):
-    return {t for c in eq for t in c.etiquetas if t in SUPERVIVENCIA}
+    """Lo que mantiene vivo al equipo. Resucitar solo cuenta si funciona contra la Quimera (ver NO_EN_QUIMERA)."""
+    out = {t for c in eq for t in c.etiquetas if t in SUPERVIVENCIA and t != "REVIVIR"}
+    for c in eq:
+        o = capacidades(c)["otros"]
+        if "REVIVIR_ALIADOS" in o:
+            out.add("REVIVIR")
+    return out
 
 
 def _pool(cuenta, excluir):

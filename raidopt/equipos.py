@@ -153,9 +153,13 @@ class Evaluador:
                 duelo = min(dc, key=dc.get)
                 notas.append("Carnero: el Duelo cae en %s (menor daño crítico, %d %%); recibe +50 %% de daño. Que sea "
                              "el de más VIDA y RES, o que alguien pueda resucitarlo" % (duelo, round(dc[duelo])))
-                if "REVIVIR" not in fuentes:
-                    faltan.append("Nadie resucita: si cae alguien (el del Duelo del Carnero), la Víbora da Necrosis "
-                                  "al resto y solo se quita resucitando")
+                from .quimera import capacidades
+                if not any("REVIVIR_ALIADOS" in capacidades(c)["otros"] for c in eq):
+                    falsos = [c.nombre for c in eq if "REVIVIR_NO_QUIMERA" in capacidades(c)["otros"]]
+                    faltan.append("Nadie resucita a otros: si cae alguien (el del Duelo del Carnero), la Víbora da "
+                                  "Necrosis al resto y solo se quita resucitando" + (
+                                      ". %s: su resurrección no salta contra la Quimera (necesita matar a un enemigo o "
+                                      "que el enemigo intente resucitar)" % ", ".join(falsos) if falsos else ""))
             return {"total": total, "danio": danio, "multiplicador": m, "superv": superv, "util": util,
                     "penal": pen, "faltan": faltan, "notas": notas, "efectos": sorted(fuentes)}
         return total
@@ -272,7 +276,14 @@ def buscar_campeon(nombre, campeones, heroes_raw=None):
     if heroes_raw is not None:
         nombres = {normalizar(h.get("name") or ""): h for h in heroes_raw}
     else:
-        nombres = {normalizar(c.nombre): c for c in campeones}
+        # con varias copias del mismo campeón, la más trabajada: más piezas, estrellas, nivel y VEL
+        def peso(c):
+            return (len(c.ids_artefactos), c.estrellas, c.nivel, c.stats.get("VEL", 0))
+        nombres = {}
+        for c in campeones:
+            k = normalizar(c.nombre)
+            if k not in nombres or peso(c) > peso(nombres[k]):
+                nombres[k] = c
     q = normalizar(nombre)
     if not q:
         return None
