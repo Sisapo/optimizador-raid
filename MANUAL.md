@@ -168,7 +168,7 @@ Después propone cambios de 1 o 2 campeones que suman logros sin perder quién r
 - **RES orientativa:** la PREC del jefe.
 - **Señuelo de Hydra:** las cabezas se tragan al de más DAÑO CRIT, así que otro del equipo debe superar en DCRIT al que hace el daño.
 
-Los atacantes salen del daño real de tus partidas si las hay. Con `Ajustes → construir_quimera = SI`, los de tu equipo fijo de Quimera que no llegan a su PREC o van sin equipar reciben un plan pieza a pieza en la hoja `Construir`. Ese plan nunca les baja la VEL que ya tienen.
+Los atacantes salen del daño real de tus partidas si las hay. Con `Ajustes → construir_quimera = SI`, los de tu equipo fijo de Quimera que no llegan a su PREC o van sin equipar reciben un plan pieza a pieza en la hoja `Construir`. Ese plan nunca les baja la VEL que ya tienen. Se hace para cada equipo fijo de Quimera, incluidos los de `_LOGROS`, y los cinco de un mismo equipo nunca se reparten la misma pieza. Con `Ajustes → construir_quimera_de_todos = SI`, el plan puede quitar piezas a cualquiera menos a sus compañeros de equipo: guardas en el juego el equipo de los demás y lo cambias antes de jugar.
 
 **Campeones sin equipar.** La app solo propone (en equipos y sustituciones) campeones con los 6 artefactos principales puestos; ajuste `piezas_minimas_propuesta`. Los de tus equipos se analizan siempre.
 

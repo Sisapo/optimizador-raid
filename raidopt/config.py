@@ -245,6 +245,9 @@ AJUSTES = [
      "(separados por «;»). Ya se protege sola a quien hace al menos el 15 % del daño en tus partidas grabadas"),
     ("construir_quimera", "SI", "SI: plan pieza a pieza (hoja Construir) para los de tu equipo fijo de Quimera que no "
      "llegan a su PREC/VEL o van sin equipar. Nunca les baja la VEL que ya tienen"),
+    ("construir_quimera_de_todos", "NO", "SI: esos planes pueden quitar piezas a cualquier campeón menos a sus "
+     "compañeros de equipo (guardas el equipo de los demás en el juego y lo cambias antes de jugar). NO: no tocan "
+     "las piezas de tus otros equipos fijos"),
     ("piezas_minimas_propuesta", 6, "Artefactos principales equipados (arma, casco, escudo, guantes, pechera, botas; máx. 6) para que la app proponga a un campeón en un equipo o como sustituto. Los de tus equipos se analizan siempre"),
     ("optimizar_equipamiento", "SI", "SI = proponer cambios de artefactos para alcanzar las stats"),
     ("usar_artefactos_de_otros", "SI", "SI = se pueden mover artefactos que lleva otro campeón no prioritario"),

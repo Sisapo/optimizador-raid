@@ -24,6 +24,8 @@ def construir(cuenta, conf, formaciones, ancho=500, por_ranura=25):
     """Lista de planes, uno por fila de la hoja Construir."""
     from .config import nombre_en
     planes = []
+    # Piezas ya asignadas a otro campeón del mismo grupo (p. ej. los cinco de un equipo de Quimera): no se repiten
+    reservadas = {}
     for fila in getattr(conf, "construir", []):
         nombre, objetivo, minimos, no_tocar = fila["campeon"], fila["objetivo"], _minimos(fila["minimos"]), fila["no_tocar"]
         c = next((x for x in cuenta.campeones if nombre_en(x.nombre, [nombre])), None)
@@ -74,6 +76,8 @@ def construir(cuenta, conf, formaciones, ancho=500, por_ranura=25):
         libres = {r: [] for r in RANURAS}
         for a in cuenta.artefactos.values():
             if a.get("kind") not in libres or a.get("_portador") in intocables:
+                continue
+            if a.get("id") in reservadas.get(fila.get("grupo"), ()):
                 continue
             if a["kind"] in ACCESORIOS and a.get("requiredFraction") not in (None, "", "Unknown", c.faccion):
                 continue
@@ -148,6 +152,8 @@ def construir(cuenta, conf, formaciones, ancho=500, por_ranura=25):
             mejor = (el, total(el), clave)
         actuales = {cuenta.artefactos[i]["kind"]: cuenta.artefactos[i] for i in c.ids_artefactos if i in cuenta.artefactos}
         cumple = bool(mejor) and falta(mejor[1]) <= 0
+        if mejor:
+            reservadas.setdefault(fila.get("grupo"), set()).update(a.get("id") for a in mejor[0])
         planes.append({"fila": fila, "campeon": c, "piezas": mejor[0] if mejor else [], "stats": mejor[1] if mejor else {},
                        "antes": dict(c.stats), "actuales": actuales, "cumple": cumple, "minimos": minimos,
                        "modo": modo, "referencias": referencias, "aviso_set": aviso_set,

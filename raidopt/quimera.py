@@ -523,23 +523,28 @@ def analizar(cuenta, conf, dj, formaciones, log=print):
     """Logros de Quimera para cada dificultad activa en Modos: tu equipo (o el que propone la app), qué cubre, qué
     cambios suman logros sin perder supervivencia y quién puede sustituir a cada uno. Lista de bloques para el informe."""
     from .equipos import Evaluador
-    bloques, vistas = [], set()
-    for m in conf.modos:
+    bloques, vistas, difs = [], set(), set()
+    fijos = {k.upper() for k in conf.fijos}
+    for m in sorted(conf.modos, key=lambda x: x["codigo"].upper() not in fijos):   # primero tus equipos fijos
         cod = m["codigo"].upper()
         if not m["activo"] or not cod.startswith("QUIMERA"):
             continue
         dif = 6 if "ULTRA" in cod else 5 if "PESADILLA" in cod else None
         ctx = contexto(cuenta, dj, dif)
-        if ctx["dif"] in vistas:
-            continue
-        vistas.add(ctx["dif"])
-        mismos = [x for x in formaciones if x["modo"]["codigo"].upper().startswith("QUIMERA") and x.get("equipo")
-                  and (6 if "ULTRA" in x["modo"]["codigo"].upper() else 5 if "PESADILLA" in x["modo"]["codigo"].upper()
-                       else ctx["dif"]) == ctx["dif"]]
-        ref = next((x for x in mismos if x.get("fijo")), None) or next((x for x in mismos if not x.get("alternativa")),
-                                                                       None)
+        # tu equipo fijo de ESE modo; si no hay, el que propone la app (uno por dificultad)
+        propias = [x for x in formaciones if x["modo"]["codigo"].upper() == cod and x.get("equipo")]
+        ref = next((x for x in propias if x.get("fijo")), None)
+        if ref is None:
+            if ctx["dif"] in difs:
+                continue
+            ref = next((x for x in propias if not x.get("alternativa")), None)
         if not ref:
             continue
+        clave = (ctx["dif"], frozenset(c.id for c in ref["equipo"]))
+        if clave in vistas:
+            continue
+        vistas.add(clave)
+        difs.add(ctx["dif"])
         ev = Evaluador(conf, ref["modo"], cuenta.campeones)
         eq = list(ref["equipo"])
         real = danio_real(cuenta, eq, ctx["dif"])
@@ -556,7 +561,7 @@ def analizar(cuenta, conf, dj, formaciones, log=print):
              "origen": ref["nombre"], "logros": evaluar(eq, ctx), "puntos": pt, "sustitutos": subs,
              "real": real, "protegidos": protegidos,
              "mejoras": mejorar(eq, cuenta, conf, ctx, ev, cod, protegidos=protegidos)}
-        log("  Quimera %s (%s): %d logros comprobables cubiertos; %d cambios que suman logros" % (
-            NOMBRE_DIF.get(ctx["dif"]), AFIN_ES.get(ctx["afinidad"], "afinidad sin datos"), pt, len(b["mejoras"])))
+        log("  %s (%s): %d logros comprobables cubiertos; %d cambios que suman logros" % (
+            ref["modo"]["nombre"], AFIN_ES.get(ctx["afinidad"], "afinidad sin datos"), pt, len(b["mejoras"])))
         bloques.append(b)
     return bloques

@@ -163,7 +163,7 @@ def jefe_quimera(ctx):
             "PREC_txt": ", ".join("%s %d" % kv for kv in pf.items())}
 
 
-def filas_construir(eq, modo, conf, cuenta, jefe=None, real=None, fijos=()):
+def filas_construir(eq, modo, conf, cuenta, jefe=None, real=None, fijos=(), de_todos=False):
     """Filas para la búsqueda de piezas (construir.py) de los miembros que no llegan a sus mínimos o van sin equipar."""
     principales = ("Weapon", "Helmet", "Shield", "Gloves", "Chest", "Boots")
     filas = []
@@ -171,7 +171,7 @@ def filas_construir(eq, modo, conf, cuenta, jefe=None, real=None, fijos=()):
         obj = objetivos(c, eq, modo, conf, jefe, real)
         minimos = {}
         for o in obj:   # la RES del jefe es orientativa: no se persigue a costa de VEL o PREC
-            if o["valor"] is not None and o["cumple"] is False and o["stat"] in ("PREC", "VEL"):
+            if o["valor"] is not None and o["cumple"] is False and o["stat"] in ("PREC", "VEL", "PCRIT"):
                 minimos[o["stat"]] = max(minimos.get(o["stat"], 0), int(o["valor"]))
         piezas = sum(1 for i in c.ids_artefactos if cuenta.artefactos.get(i, {}).get("kind") in principales)
         if not minimos and piezas >= 6:
@@ -184,7 +184,10 @@ def filas_construir(eq, modo, conf, cuenta, jefe=None, real=None, fijos=()):
         objetivo = ([esc or "HP", "DCRIT"] if atac else ["HP", "DEF"])
         filas.append({"campeon": c.nombre, "objetivo": objetivo,
                       "minimos": ";".join("%s>=%d" % kv for kv in minimos.items()),
-                      "no_tocar": [modo["codigo"]] + [x for x in fijos if x != modo["codigo"]],
-                      "nota": "Automático (Quimera): %s" % ("sin equipar" if piezas < 6 else "no llega a sus mínimos"),
-                      "set": ""})
+                      # de_todos: puede quitar piezas a cualquiera menos a sus compañeros (tú guardas el equipo
+                      # de los demás en el juego y lo cambias antes de jugar)
+                      "no_tocar": [modo["codigo"]] + ([] if de_todos else [x for x in fijos if x != modo["codigo"]]),
+                      "nota": "Automático (%s): %s" % (modo["nombre"], "sin equipar" if piezas < 6
+                                                       else "no llega a sus mínimos"),
+                      "set": "", "grupo": modo["codigo"]})
     return filas
