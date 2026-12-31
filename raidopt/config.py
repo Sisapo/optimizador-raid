@@ -241,6 +241,10 @@ AJUSTES = [
     ("excluir_campeones", "", "Nombres separados por ';' que nunca se propondrán"),
     ("proteger_equipo_de", "", "Nombres separados por ';' cuyos artefactos no se tocarán"),
     ("candidatos_por_modo", 16, "Campeones preseleccionados por modo antes de combinar (más = más lento)"),
+    ("quimera_imprescindibles", "", "Campeones de tu equipo de Quimera que la app NO debe proponer cambiar en los logros "
+     "(separados por «;»). Ya se protege sola a quien hace al menos el 15 % del daño en tus partidas grabadas"),
+    ("construir_quimera", "SI", "SI: plan pieza a pieza (hoja Construir) para los de tu equipo fijo de Quimera que no "
+     "llegan a su PREC/VEL o van sin equipar. Nunca les baja la VEL que ya tienen"),
     ("piezas_minimas_propuesta", 6, "Artefactos principales equipados (arma, casco, escudo, guantes, pechera, botas; máx. 6) para que la app proponga a un campeón en un equipo o como sustituto. Los de tus equipos se analizan siempre"),
     ("optimizar_equipamiento", "SI", "SI = proponer cambios de artefactos para alcanzar las stats"),
     ("usar_artefactos_de_otros", "SI", "SI = se pueden mover artefactos que lleva otro campeón no prioritario"),
@@ -645,9 +649,12 @@ def crear_configuracion(ruta, ejemplo=False):
     finally:
         GRAN_SALON_NIVELES, BONOS_ZONA, GUARDIANES, RELIQUIAS, CAMPEONES_ESPECIALES, EQUIPOS_FIJOS, \
             BATALLAS_MANUALES = originales
+    asegurar_hojas(ruta)   # hojas que se añadieron después (Talentos, Construir, Automatico…)
     if not ejemplo:  # filas de ejemplo en gris
         wb = load_workbook(ruta)
         for n in CUENTA_HOJAS:
+            if n not in wb.sheetnames:
+                continue
             for row in wb[n].iter_rows(min_row=2):
                 if str(row[0].value or "").startswith("EJEMPLO"):
                     for c in row:

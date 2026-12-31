@@ -297,6 +297,8 @@ def _hojas_extra(wb, cuenta, extras):
     _hoja_cofres(wb, cuenta, extras)
     _hoja_duplicados(wb, cuenta)
     _hoja_datos_juego(wb, cuenta)
+    _hoja_quimera(wb, extras)
+    _hoja_objetivos(wb, extras)
     _hoja_construir(wb, cuenta, extras)
     _hoja_arena(wb, extras)
     _hoja_equipos_rsl(wb, cuenta)
@@ -432,6 +434,135 @@ def _hoja_arena(wb, extras):
         _celda(ws, r, 6, h.get("rivales") or "(no registrado)")
         r += 1
     ws.freeze_panes = "A4"
+
+
+def _hoja_quimera(wb, extras):
+    """Logros (Trials) de Quimera: qué cubre tu equipo, cambios que suman logros y sustitutos."""
+    from .quimera import AFIN_ES, NOMBRE_DIF, ES, afinidad_contra, FORMAS
+    bloques = extras.get("quimera") or []
+    if not bloques:
+        return
+    ws = wb.create_sheet("Quimera_Logros")
+    ws.column_dimensions["A"].width = 12
+    ws.column_dimensions["B"].width = 5
+    ws.column_dimensions["C"].width = 70
+    ws.column_dimensions["D"].width = 10
+    ws.column_dimensions["E"].width = 80
+    ws.column_dimensions["F"].width = 46
+    r = 1
+    for b in bloques:
+        ctx = b["ctx"]
+        af = AFIN_ES.get(ctx.get("afinidad"), "sin datos")
+        _celda(ws, r, 1, "%s · %s · afinidad de Carnero, León y Víbora: %s · forma Definitiva: %s" % (
+            b["nombre"], NOMBRE_DIF.get(ctx["dif"]), af, AFIN_ES.get(ctx.get("afinidad_definitiva"), "sin datos")),
+            bold=True)
+        ws.cell(row=r, column=1).fill = SUB
+        r += 1
+        _celda(ws, r, 1, "Afinidad leída de tu última Quimera grabada (fase %s). Fuente de los logros: %s." % (
+            ctx.get("fase") or "—", ctx.get("fuente")))
+        r += 1
+        for forma in FORMAS:
+            fi = ctx["formas"][forma]
+            _celda(ws, r, 1, forma, bold=True)
+            _celda(ws, r, 3, "RES %s · PREC %s · VEL %s · Inmune a: %s" % (
+                fi.get("RES") or "?", fi.get("PREC") or "?", fi.get("VEL") or "?", ", ".join(sorted(fi["inmune"]))))
+            _celda(ws, r, 5, fi.get("mecanica"))
+            r += 1
+        r += 1
+        real = b.get("real") or {}
+        _celda(ws, r, 1, "%s (%s)" % ("TU EQUIPO" if b["fijo"] else "EQUIPO QUE PROPONE LA APP", b["origen"]), bold=True)
+        if real:
+            _celda(ws, r, 5, "Mejor partida grabada con este equipo: %s de daño (%s, %s turnos del jefe)" % (
+                "{:,.0f}".format(real["total"]).replace(",", "."), real["fecha"], real.get("turnos_jefe")))
+        r += 1
+        for c in b["equipo"]:
+            a = afinidad_contra(c.afinidad, ctx.get("afinidad"))
+            _celda(ws, r, 1, c.nombre)
+            _celda(ws, r, 3, "%s%s" % (AFIN_ES.get(c.afinidad, c.afinidad),
+                                       {"debil": " — DÉBIL contra la Quimera de esta semana (golpes débiles, más "
+                                                 "perjuicios fallados)", "fuerte": " — fuerte contra la Quimera"}.get(a, "")),
+                   fill=ROJO if a == "debil" else (VERDE if a == "fuerte" else None))
+            if real:
+                _celda(ws, r, 4, real["reparto"].get(c.id, 0), "0.0%")
+                if c.id in b.get("protegidos", ()):
+                    _celda(ws, r, 5, "Hace al menos el 15 % del daño: no se propone cambiarlo")
+            r += 1
+        if real:
+            _celda(ws, r, 1, "(Veneno, Quemadura y golpes en el turno del jefe)")
+            _celda(ws, r, 4, real.get("otros", 0), "0.0%")
+            r += 1
+        r += 1
+        _cab(ws, r, ["Forma", "Nº", "Logro", "¿Lo cubre?", "Quién lo cubre", "Qué hace falta"])
+        r += 1
+        for x in b["logros"]:
+            est = {"SI": "SÍ", "NO": "NO", "?": "no comprobable"}[x["estado"]]
+            if x.get("aprox") and x["estado"] == "SI":
+                est = "SÍ (aprox.)"
+            for col, v in enumerate([x["forma"], x["n"], x["texto"], est, x["quien"], x["necesita"]], 1):
+                cc = _celda(ws, r, col, v)
+                if col == 4:
+                    cc.fill = VERDE if x["estado"] == "SI" else (ROJO if x["estado"] == "NO" else SUB)
+            r += 1
+        _celda(ws, r, 1, "Cubiertos: %d de 25 comprobables (vaciar el Duelo y sobrevivir 3 turnos dependen de cómo se "
+               "juegue). «Cubierto» = alguien del equipo tiene lo que pide; si el perjuicio no entra (PREC) o no se "
+               "usa a tiempo, no se completa. «aprox.»: cuenta perjuicios o mejoras en pocos turnos y se estima con el "
+               "kit completo de cada campeón (sin enfriamientos ni la forma en la que esté)." % b["puntos"])
+        ws.cell(row=r, column=1).font = Font(name=F, italic=True)
+        r += 2
+        if b["mejoras"]:
+            _cab(ws, r, ["Cambio", "", "Sale → entra", "Logros", "Afinidad / equipo del que entra",
+                         "Puntuación app (daño+superv.)"])
+            r += 1
+            for m in b["mejoras"]:
+                _celda(ws, r, 1, "+%d logros" % m["ganados"], bold=True)
+                _celda(ws, r, 3, "%s → %s" % (", ".join(c.nombre for c in m["fuera"]),
+                                             ", ".join(c.nombre for c in m["dentro"])))
+                _celda(ws, r, 4, m["puntos"])
+                notas = []
+                for c in m["dentro"]:
+                    a = afinidad_contra(c.afinidad, ctx.get("afinidad"))
+                    piezas = sum(1 for i in c.ids_artefactos if c.cuenta.artefactos.get(i, {}).get("kind") in (
+                        "Weapon", "Helmet", "Shield", "Gloves", "Chest", "Boots"))
+                    notas.append("%s: %s%s%s" % (c.nombre, AFIN_ES.get(c.afinidad, c.afinidad),
+                                                 " (débil)" if a == "debil" else "",
+                                                 "" if piezas >= 6 else " · SIN EQUIPAR (%d piezas)" % piezas))
+                _celda(ws, r, 5, " · ".join(notas))
+                _celda(ws, r, 6, m["ratio"], "0%")
+                r += 1
+            _celda(ws, r, 1, "Cambios teóricos: mantienen quién resucita, cura, reduce daño o da escudo/inmortal y no "
+                   "bajan del 90 % de la puntuación de la app. Pruébalos antes de cambiar tu equipo.")
+            ws.cell(row=r, column=1).font = Font(name=F, italic=True)
+            r += 2
+        _cab(ws, r, ["Sustituto de", "", "Sin perder logros ni supervivencia", "", "", ""])
+        r += 1
+        for c in b["equipo"]:
+            lst = b["sustitutos"].get(c.id) or []
+            _celda(ws, r, 1, c.nombre)
+            _celda(ws, r, 3, " · ".join("%s (%d logros%s)" % (x.nombre, p, ", débil" if afinidad_contra(
+                x.afinidad, ctx.get("afinidad")) == "debil" else "") for p, q, x in lst) or "nadie de tu cuenta")
+            r += 1
+        r += 2
+    ws.freeze_panes = "A2"
+
+
+def _hoja_objetivos(wb, extras):
+    """Estadísticas que necesita cada miembro de cada formación, con su valor actual en esa zona."""
+    filas = extras.get("objetivos") or []
+    if not filas:
+        return
+    ws = wb.create_sheet("Objetivos_Equipo")
+    _cab(ws, 1, ["Código modo", "Formación", "Campeón", "Stat", "Objetivo", "Actual (en la zona)", "¿Cumple?",
+                 "Por qué"], [16, 50, 24, 8, 26, 12, 10, 90])
+    for r, o in enumerate(filas, 2):
+        vals = [o["codigo"], o["formacion"], o["campeon"].nombre, STAT_ES.get(o["stat"], o["stat"]), o["objetivo"],
+                round(o["actual"]) if o["actual"] is not None else "", {True: "SÍ", False: "NO", None: "—"}[o["cumple"]],
+                o["motivo"]]
+        for col, v in enumerate(vals, 1):
+            cc = _celda(ws, r, col, v, "#,##0" if col == 6 else None)
+            if col == 7 and o["cumple"] is not None:
+                cc.fill = VERDE if o["cumple"] else ROJO
+    ws.auto_filter.ref = "A1:H%d" % (len(filas) + 1)
+    ws.freeze_panes = "D2"
 
 
 def _hoja_construir(wb, cuenta, extras):
@@ -1169,6 +1300,23 @@ def generar_html(ruta, cuenta, conf, formaciones, equipamiento, extras=None):
               "<input id='q' placeholder='Buscar campeón o modo…' oninput='f()'></header><main>" % (
                   e(str(cta.get("name", ""))), e(str(cuenta.raw.get("_extraido", ""))),
                   datetime.now().strftime("%d/%m/%Y %H:%M"))]
+    from .quimera import AFIN_ES, NOMBRE_DIF, afinidad_contra
+    for b in (extras or {}).get("quimera") or []:
+        ctx = b["ctx"]
+        partes.append("<details class='blk'><summary>🐍 Logros %s · %s <small>(%d/25 cubiertos)</small></summary>"
+                      "<div class='c'>" % (e(b["nombre"]), e(AFIN_ES.get(ctx.get("afinidad"), "afinidad sin datos")),
+                                           b["puntos"]))
+        partes.append("<div class='s'>%s: %s</div>" % ("Tu equipo" if b["fijo"] else "Equipo de la app", e(", ".join(
+            c.nombre + (" (débil)" if afinidad_contra(c.afinidad, ctx.get("afinidad")) == "debil" else "")
+            for c in b["equipo"]))))
+        faltan = [x for x in b["logros"] if x["estado"] == "NO"]
+        if faltan:
+            partes.append("<div class='falta'>Sin cubrir: %s</div>" % e("; ".join(
+                "%s %d: %s" % (x["forma"], x["n"], x["necesita"]) for x in faltan)))
+        for m in b["mejoras"][:4]:
+            partes.append("<div class='mv'>+%d: sale <b>%s</b> → entra <b>%s</b></div>" % (
+                m["ganados"], e(", ".join(c.nombre for c in m["fuera"])), e(", ".join(c.nombre for c in m["dentro"]))))
+        partes.append("</div></details>")
     for fo in formaciones:
         d = fo["detalle"]
         m = fo["modo"]

@@ -63,6 +63,7 @@ class DatosJuego:
         self.heroes = {h["Id"]: h for h in d["HeroData"]["HeroTypes"]}
         self.fases = {s["Id"]: s for s in d["StageData"]["Stages"]}
         self.areas = {a["Name"]["DefaultValue"]: a for a in d["StageData"]["Areas"]}
+        self.habilidades = {s["Id"]: s for s in (d.get("SkillData") or {}).get("SkillTypes", []) or []}
         rd = d.get("RelicData", {})
         self.reliquias = rd.get("RelicTypes", [])
         self.piedras = rd.get("RelicStoneTypes", [])

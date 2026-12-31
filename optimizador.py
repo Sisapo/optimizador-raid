@@ -352,13 +352,55 @@ def analizar(interactivo):
     print("Optimizando equipamiento:")
     eqp = equipamiento.optimizar_equipamiento(
         cuenta, conf, forms + (forms_auto if conf.ajustes.get("optimizar_equipo_auto", "NO").upper() == "SI" else []))
-    from raidopt import construir
+    from raidopt import construir, quimera, objetivos
     planes_construir = construir.construir(cuenta, conf, forms) if conf.construir else []
+    # Quimera: logros que cubre tu equipo, cambios que suman logros y piezas para quien no llega a sus mínimos
+    bloques_q = []
+    try:
+        bloques_q = quimera.analizar(cuenta, conf, dj, forms)
+    except Exception as ex:   # no debe tumbar el informe
+        print("  [AVISO] Análisis de logros de Quimera no disponible: %s" % ex)
+    if bloques_q and conf.ajustes.get("construir_quimera", "SI").upper() == "SI":
+        filas_q = []
+        modos_q = {m["codigo"].upper(): m for m in conf.modos}
+        for b in [x for x in bloques_q if x["fijo"]]:   # solo tu equipo (Equipos_Fijos)
+            filas_q += objetivos.filas_construir(b["equipo"], modos_q[b["codigo"]], conf, cuenta,
+                                                 objetivos.jefe_quimera(b["ctx"]), b.get("real"), list(conf.fijos))
+        if filas_q:
+            guardadas, conf.construir = conf.construir, filas_q
+            try:
+                planes_construir += construir.construir(cuenta, conf, forms)
+            finally:
+                conf.construir = guardadas
+    # Objetivos de estadísticas de cada miembro de cada formación
+    filas_obj = []
+    jefes_q = {b["codigo"]: (objetivos.jefe_quimera(b["ctx"]), b.get("real")) for b in bloques_q}
+    for f in forms:
+        cod = f["modo"]["codigo"].upper()
+        if not f.get("equipo") or f["modo"].get("auto"):
+            continue
+        jefe, real = None, None
+        if cod.startswith("QUIMERA"):
+            dif = 6 if "ULTRA" in cod else 5 if "PESADILLA" in cod else None
+            for b in bloques_q:
+                if dif is None or b["ctx"]["dif"] == dif:
+                    jefe, real = jefes_q[b["codigo"]]
+                    if {c.id for c in b["equipo"]} != {c.id for c in f["equipo"]}:
+                        real = None
+                    break
+        else:
+            real = objetivos.reparto_real(cuenta, f["equipo"], f["modo"]["codigo"])
+            if cod.startswith(("HYDRA", "CB_", "DT_", "DOOM")) and fases_calc.get(f["modo"]["codigo"]):
+                fc = fases_calc[f["modo"]["codigo"]]
+                jefe = {"PREC": fc.get("prec_max"), "PREC_txt": fc.get("etiqueta")}
+        for c in f["equipo"]:
+            for o in objetivos.objetivos(c, f["equipo"], f["modo"], conf, jefe, real):
+                filas_obj.append(dict(o, formacion=f["nombre"], codigo=f["modo"]["codigo"], campeon=c))
     for p in planes_construir:
         print("  Construir %s: %s" % (p["fila"]["campeon"], p.get("error") or (
             "VIDA %d, VEL %d%s" % (p["stats"]["HP"], p["stats"]["VEL"], "" if p["cumple"] else " (NO llega a los mínimos)"))))
     extras = {
-        "construir": planes_construir,
+        "construir": planes_construir, "quimera": bloques_q, "objetivos": filas_obj,
         "cambios": cambios,
         "danio": historial.registrar_batalla(carpeta, cuenta.raw, cuenta.tipos_heroe),
         "inventario": artefactos.revisar_inventario(cuenta, conf.reglas_art),

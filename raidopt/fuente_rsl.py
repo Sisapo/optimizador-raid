@@ -92,6 +92,10 @@ def leer_registro_batalla(nombre, carpeta_rsl, player):
     except Exception:
         return {}
     con_stats, ultimo = None, None
+    # Daño de cada campeón al enemigo: cada golpe se apunta al que lanzó la habilidad en ese momento. Los golpes
+    # en el turno del enemigo (Veneno, Quemadura, contraataques…) van a «otros». La suma cuadra con el daño
+    # recibido que graba RSL Helper (comprobado: Quimera 31/12/2026, 109.452.538 de 109.453.137)
+    danio_id, propios, enemigos_id = {}, set(), set()
     for ln in lineas:
         try:
             d = json.loads(ln)
@@ -102,6 +106,16 @@ def leer_registro_batalla(nombre, carpeta_rsl, player):
         ultimo = d
         if con_stats is None and d.get("hasStats"):
             con_stats = d
+        for t in d.get("teams") or []:
+            for h in t.get("heroes") or []:
+                (propios if t.get("isPlayer") else enemigos_id).add(h.get("id"))
+        prod = (d.get("cast") or {}).get("producer")
+        for e in d.get("events") or []:
+            if e.get("k") == "skill" and e.get("producer") is not None:
+                prod = e["producer"]
+            elif e.get("k") == "dmg" and e.get("t") in enemigos_id and e.get("t") not in propios:
+                clave = prod if prod in propios else "otros"
+                danio_id[clave] = danio_id.get(clave, 0) + (e.get("v") or 0)
     if not ultimo:
         return {}
     stats_por_id = {}
@@ -120,7 +134,8 @@ def leer_registro_batalla(nombre, carpeta_rsl, player):
             habs = [{"tipo": x.get("t"), "cd_base": x.get("base"), "cd_real": x.get("max")}
                     for x in h.get("skills") or [] if (x.get("t") or 0) < 100000]
             equipo.append({"id": h.get("inv"), "tipo": h.get("typeId"), "nivel": h.get("lvl"),
-                           "muerto": bool(h.get("dead")), "stats": stats_por_id.get(h.get("inv")), "habilidades": habs})
+                           "muerto": bool(h.get("dead")), "stats": stats_por_id.get(h.get("inv")), "habilidades": habs,
+                           "danio": danio_id.get(h.get("id"), 0)})
     # Hydra: RSL Helper solo sigue las 16 primeras cabezas. Si caen todas, el combate sigue (las nuevas no salen
     # en el registro) y su daño total se queda corto: se marca como mínimo (comprobado el 15/12/2026)
     enemigos = [h for t in ultimo.get("teams") or [] if not t.get("isPlayer") for h in t.get("heroes") or []]
@@ -128,7 +143,8 @@ def leer_registro_batalla(nombre, carpeta_rsl, player):
     # Rivales (en Arena son campeones de otro jugador; se guardan su tipo y nivel, no más)
     rivales = [{"tipo": h.get("typeId"), "nivel": h.get("lvl"), "muerto": bool(h.get("dead"))}
                for h in sorted(enemigos, key=lambda x: x.get("slot") or 0)][:6] if len(enemigos) <= 6 else []
-    return {"equipo": equipo, "region": ultimo.get("regionTypeId"), "terminada": bool(ultimo.get("finished")),
+    return {"equipo": equipo, "danio_otros": danio_id.get("otros", 0),
+            "region": ultimo.get("regionTypeId"), "terminada": bool(ultimo.get("finished")),
             "fase_archivo": ultimo.get("stageId"), "danio_minimo": minimo, "rivales": rivales}
 
 
@@ -220,12 +236,19 @@ def estatico_desde_sim(d, usados):
     tipos = {h["Id"]: h for h in d["HeroData"]["HeroTypes"]}
     habil = {s["Id"]: s for s in d["SkillData"]["SkillTypes"]}
     hero_types = {}
+    usados = set(usados)
     for i, t in tipos.items():
-        forma = (t.get("Forms") or [{}])[0]
+        formas = t.get("Forms") or [{}]
+        forma = formas[0]
         hero_types[i] = {"typeId": i, "name": {"localizedValue": txt(t.get("Name", {}))},
                          "faction": FACCION.get(t.get("Fraction"), "Unknown"), "rarity": RAREZA.get(t.get("Rarity"), ""),
                          "affinity": AFINIDAD.get(forma.get("Element"), ""),
-                         "forms": [{"skillTypeIds": forma.get("SkillTypeIds", [])}]}
+                         # todas las formas (Metamorfosis: Androc, Mavara…); la primera es la de la ficha
+                         "forms": [{"skillTypeIds": f.get("SkillTypeIds", [])} for f in formas]}
+        # habilidades de la forma alternativa de los campeones de la cuenta
+        if len(formas) > 1 and usados & set(forma.get("SkillTypeIds", [])):
+            for f in formas[1:]:
+                usados.update(f.get("SkillTypeIds", []))
     skill_types = {i: _habilidad(habil[i], txt(habil[i].get("Name", {}))) for i in usados if i in habil}
     set_kinds = {}
     for s in d["ArtifactData"].get("SetInfos", []):

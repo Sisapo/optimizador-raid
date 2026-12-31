@@ -150,6 +150,26 @@ Fuentes: Plarium, «New Update: Version 12.00.0» y «Guide: Abyss Devourer»; r
 
 **Quimera.** El informe dice en quién cae el Duelo del Carnero (el de menor daño crítico, que recibe +50 % de daño y no se puede evitar con Burla ni Velo) y avisa si nadie del equipo resucita: en la forma de Víbora, cada muerte da Necrosis al resto y solo se quita resucitando.
 
+**Logros (Trials) de Quimera (hoja `Quimera_Logros`).** Para cada dificultad de Quimera activa en Modos, la app toma tu equipo fijo (o el que propone) y revisa los 27 logros de esa dificultad, leídos de los archivos del juego: 9 por forma (Carnero, León, Víbora), con las cifras de cada dificultad (perjuicios, turnos, perjuicios a resistir). Dice qué logros cubre el equipo y quién los cubre, y cuáles no se pueden comprobar (vaciar el Duelo, sobrevivir 3 turnos). Tiene en cuenta:
+- la afinidad de la semana, leída de tu última Quimera grabada; avisa de quién es débil contra ella;
+- la RES, PREC y VEL de cada forma y sus inmunidades (el León es inmune al Miedo, el Carnero devuelve los perjuicios que se le pueden quitar, la Víbora niega el primer intento de resucitar);
+- la forma alternativa de los campeones con Metamorfosis (Androc);
+- el set Escudo, Piel de piedra o de contraataque que llevan puesto.
+
+Después propone cambios de 1 o 2 campeones que suman logros sin perder quién resucita, cura, reduce daño o da escudo/inmortal, y sin bajar del 90 % de la puntuación de la app. También da, para cada miembro, quién lo sustituye sin perder logros. Quien hace al menos el 15 % del daño en tus partidas grabadas con ese equipo no se propone cambiarlo; añade otros en `Ajustes → quimera_imprescindibles`. «Cubierto» quiere decir que alguien tiene lo que pide el logro. Si el perjuicio no entra por falta de PREC o no se usa a tiempo, no se completa. Los logros que cuentan perjuicios o mejoras en pocos turnos llevan «aprox.».
+
+**Daño real de cada campeón.** De cada batalla grabada por RSL Helper, la app reparte el daño entre los campeones: cada golpe va a quien lanzó la habilidad. Los golpes en el turno del enemigo (Veneno, Quemadura, contraataques) van aparte. La suma cuadra con el daño que graba RSL Helper. Con eso sabe quién hace el daño de verdad en tus equipos. Ejemplo: Gnut, 69 % en la Quimera Ultra Pesadilla del 31/12/2026, aunque su puntuación teórica sea baja.
+
+**Objetivos de estadísticas (hoja `Objetivos_Equipo`).** Para cada miembro de cada formación da su objetivo, su valor actual en esa zona, si cumple y por qué:
+- **PREC:** si pone perjuicios que se resisten. En Quimera es la RES de León y Víbora + 25; la del Carnero se informa aparte.
+- **VEL:** la mínima del modo. Para quien da mejoras que suben el daño del atacante, hay además una VEL orientativa: más rápido que ese atacante. Subir ATQ solo cuenta para quien escala con ATQ, y Subir DEF para quien escala con DEF.
+- **PCRIT 100 % y DCRIT:** para quien hace el daño.
+- **Estadística de daño:** ATQ, DEF o VIDA al máximo para quien hace el daño; VIDA y DEF para el resto.
+- **RES orientativa:** la PREC del jefe.
+- **Señuelo de Hydra:** las cabezas se tragan al de más DAÑO CRIT, así que otro del equipo debe superar en DCRIT al que hace el daño.
+
+Los atacantes salen del daño real de tus partidas si las hay. Con `Ajustes → construir_quimera = SI`, los de tu equipo fijo de Quimera que no llegan a su PREC o van sin equipar reciben un plan pieza a pieza en la hoja `Construir`. Ese plan nunca les baja la VEL que ya tienen.
+
 **Campeones sin equipar.** La app solo propone (en equipos y sustituciones) campeones con los 6 artefactos principales puestos; ajuste `piezas_minimas_propuesta`. Los de tus equipos se analizan siempre.
 
 **Construir un campeón.** Hoja `Construir` de tu configuración: campeón, stats a maximizar por orden, mínimos medidos en la zona del modo (`PREC>=410`, o `VEL>Androc` = más rápido que ese campeón en la misma zona) , modos o campeones cuyas piezas no se tocan y, si quieres, un set obligatorio (`Protection` = las 9 piezas de ese set). El informe (hoja `Construir`) da el mejor equipo con todo tu inventario y las piezas de los demás, pieza a pieza y de quién sale cada una. Viene con Pelops en Protection de 9 piezas: más rápido que Androc, PREC 410 y máxima VIDA y RES, sin tocar tu equipo de Hydra Pesadilla.
@@ -176,6 +196,8 @@ Fuentes: Plarium, «New Update: Version 12.00.0» y «Guide: Abyss Devourer»; r
 | Cambios_Entre_Modos | Ranuras que cambiar a cada campeón al pasar de un modo a otro |
 | Sets_Obligatorios | Para cada campeón con set obligatorio: todas sus stats con su equipo actual y con el set, y de quién salen las piezas |
 | Mejoras_Tus_Equipos | Sustituciones para tus equipos de `Equipos_Fijos` |
+| Quimera_Logros | Logros de Quimera por forma: cuáles cubre tu equipo y quién, afinidad de la semana, RES/PREC/VEL e inmunidades de cada forma, reparto real del daño, cambios que suman logros y sustitutos |
+| Objetivos_Equipo | Estadísticas que necesita cada miembro de cada formación (PREC, VEL, crítico, estadística de daño, RES, señuelo de Hydra), su valor en la zona y si cumple |
 | Calibracion | Stats que guarda RSL Helper frente a las calculadas y el ajuste aplicado; en rojo, campeones con dato desactualizado en RSL Helper |
 | Historial_Danio | Cada batalla grabada por RSL Helper: fase, resultado, daño, turnos, equipo usado y variación |
 | Batallas_Stats | Stats reales de cada campeón al empezar el combate (con zona, reliquia y aura), si llega a la PREC de esa fase y qué habilidades no tienen todos los libros de enfriamiento |
