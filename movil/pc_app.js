@@ -1,0 +1,166 @@
+// Optimizador RAID · escritorio — pestañas que solo existen en el PC (Analizar, Metas, Limpieza).
+// En la web del móvil no hace nada: window.RAID_PC solo lo define la app de escritorio.
+"use strict";
+(() => {
+  if (!window.RAID_PC) return;
+  const get = (u) => fetch(u).then((r) => r.json());
+  const post = (u, d) => fetch(u, { method: "POST", body: JSON.stringify(d || {}) }).then((r) => r.json());
+  document.querySelectorAll(".solo-pc").forEach((b) => b.hidden = false);
+  document.title = "Optimizador RAID";
+  // En el PC los datos vienen del último análisis, no de un zip elegido a mano
+  const zipIn = $("#zip"); if (zipIn) { zipIn.hidden = true; const l = document.querySelector('label[for="zip"]'); if (l) l.hidden = true; }
+  const iosAv = $("#aviso-ios"); if (iosAv) iosAv.hidden = true;
+  const inst = $("#instalar"); if (inst) inst.remove();
+  document.querySelectorAll("#inicio .card.sub").forEach((c) => c.innerHTML =
+    "<h2 style='color:var(--txt)'>Versión de escritorio</h2><p>Analiza tu cuenta en la pestaña <b>Analizar</b>. El resto de pestañas usan el último análisis. " +
+    "En <b>Metas</b> pones un objetivo y la app sigue tus intentos hasta conseguirlo; en <b>Limpieza</b> apruebas lo que se vende.</p>" +
+    "<p>La app no juega, no equipa y no vende sin tu SI. Para repetir batallas usa la Multi-Battle del propio juego.</p>");
+  const recargar = () => cargar(new ArrayBuffer(8), false).then(llenarModos);
+  recargar();
+
+  // ------------------------------------------------------------ estado y análisis
+  async function estado() {
+    try {
+      const e = await get("/pc/estado");
+      $("#pc-estado").innerHTML = `Versión ${ESC(e.version)} · último análisis: <b>${ESC(e.zip || "ninguno")}</b> · RSL Helper en vivo: ` +
+        (e.rsl_vivo ? "<span class='si'>conectado</span>" : "<span class='nc'>no (se usa su base de datos)</span>");
+      $("#pc-analizar").disabled = e.analizando;
+      return e;
+    } catch (x) { $("#pc-estado").textContent = "La app de escritorio no responde: ¿cerraste su ventana negra?"; }
+  }
+  estado(); setInterval(estado, 15000);
+  let visto = 0, sondeo = null;
+  async function seguir() {
+    const a = await get("/pc/analisis?desde=" + visto);
+    if (a.lineas.length) {
+      const pre = $("#pc-log");
+      pre.textContent += a.lineas.join("\n") + "\n";
+      pre.scrollTop = pre.scrollHeight;
+      visto += a.lineas.length;
+    }
+    if (a.fin) {
+      clearInterval(sondeo); sondeo = null;
+      $("#pc-analizar").disabled = false;
+      $("#pc-log").textContent += a.codigo === 0 ? "\n✔ Análisis terminado. Datos actualizados en todas las pestañas.\n" : `\n✘ El análisis terminó con error (${a.codigo}). Mira las líneas de arriba.\n`;
+      if (a.codigo === 0) recargar();
+      estado();
+    }
+  }
+  $("#pc-analizar").onclick = async () => {
+    const r = await post("/pc/analizar");
+    if (!r.ok) { $("#pc-log").textContent = r.error; return; }
+    $("#pc-log").textContent = ""; visto = 0;
+    $("#pc-analizar").disabled = true;
+    sondeo = setInterval(seguir, 1000);
+  };
+
+  // ------------------------------------------------------------ Construir: enseñar cada pieza en RSL Helper
+  new MutationObserver(() => {
+    document.querySelectorAll("#c-res tr[data-id]").forEach((tr) => {
+      if (tr.dataset.hecho || !tr.dataset.id || tr.dataset.origen === "ya la lleva") return;
+      tr.dataset.hecho = 1;
+      const b = document.createElement("button");
+      b.className = "s"; b.textContent = "Ver en RSL Helper";
+      b.onclick = async () => {
+        const r = await post("/pc/ver_pieza", { id: +tr.dataset.id });
+        b.textContent = r.ok ? "Mostrada en RSL Helper ✔" : "RSL Helper no responde";
+      };
+      tr.lastElementChild.appendChild(document.createElement("br"));
+      tr.lastElementChild.appendChild(b);
+    });
+  }).observe($("#c-res"), { childList: true, subtree: true });
+
+  // ------------------------------------------------------------ Metas
+  function llenarModos() {
+    if (!R) return;
+    const sel = $("#m-modo"); const antes = sel.value;
+    sel.innerHTML = R.modos.map((m) => `<option value="${ESC(m.codigo)}">${ESC(m.nombre)}</option>`).join("");
+    if (antes) sel.value = antes;
+    metas();
+  }
+  const valorNum = (t) => {
+    t = String(t || "").trim().toUpperCase().replace(/\s/g, "");
+    const m = t.match(/^([\d.,]+)([KMB])?$/);
+    if (!m) return NaN;
+    const n = parseFloat(m[1].replace(/\./g, "").replace(",", "."));
+    return n * ({ K: 1e3, M: 1e6, B: 1e9 }[m[2]] || 1);
+  };
+  const M = (x) => x >= 1e9 ? (x / 1e9).toFixed(2) + " B" : x >= 1e6 ? (x / 1e6).toFixed(1) + " M" : FMT(x);
+  $("#m-crear").onclick = async () => {
+    const tipo = $("#m-tipo").value, sel = $("#m-modo");
+    let valor = null;
+    if (tipo === "maximo") {
+      valor = $("#m-valor").value.trim() ? valorNum($("#m-valor").value) : 0;
+      if (!(valor >= 0)) { $("#m-est").textContent = "Valor no válido: déjalo vacío para usar tu récord."; return; }
+    } else if (tipo !== "victoria") {
+      valor = valorNum($("#m-valor").value);
+      if (!(valor > 0)) { $("#m-est").textContent = "Pon un valor: por ejemplo 5000M de daño o 20 turnos."; return; }
+    }
+    const r = await post("/pc/meta", { modo: sel.value, tipo, valor, nombre_modo: sel.options[sel.selectedIndex].text });
+    $("#m-est").textContent = r.ok ? "Meta creada. Juega un intento y vuelve aquí (se actualiza sola)." : r.error;
+    metas();
+  };
+  async function metas() {
+    const d = await get("/pc/metas");
+    let h = d.aviso ? `<div class="card sub">${ESC(d.aviso)}</div>` : "";
+    if (!d.metas.length) h += `<div class="card sub">No tienes metas. Crea una arriba.</div>`;
+    d.metas.slice().reverse().forEach((m) => {
+      const meta = m.tipo === "maximo" ? "máximo daño (récord " + M(m.valor) + ")" : m.tipo === "danio" ? "daño ≥ " + M(m.valor) : m.tipo === "turnos" ? "ganar en ≤ " + m.valor + " turnos" : "ganar";
+      const ok = !!m.conseguida || (m.tipo === "maximo" && m.ultimos && m.ultimos.length && m.ultimos[0].cumple);
+      const fijo = R && R.fijos.find((f) => f.codigo === m.modo);
+      h += `<div class="card"><h2>${ESC(m.nombre_modo)} · ${ESC(meta)}</h2>`;
+      h += `<div class="${ok ? "si" : "no"}">${ESC(m.estado)}</div>`;
+      if (!ok && fijo) h += `<div class="sub">Equipo preparado: ${ESC(fijo.equipo.join(", "))}. Para repetir, usa la Multi-Battle del juego y vuelve aquí.</div>`;
+      if (m.records && m.records.length) h += `<div class="sub">Récords: ${m.records.map((r) => `${ESC(r.fecha)} ${M(r.nuevo)}`).join(" · ")}</div>`;
+      if (m.motivos && m.motivos.length) h += `<ul>${m.motivos.map((x) => `<li>${ESC(x)}</li>`).join("")}</ul>`;
+      if (m.ultimos && m.ultimos.length) {
+        h += `<table><tr><th>Intento</th><th>Resultado</th><th class="num">Daño</th><th class="num">Turnos</th></tr>`;
+        m.ultimos.forEach((f) => {
+          h += `<tr><td>${ESC(f.fecha)}</td><td>${f.cumple ? "<span class='si'>✔ " : ""}${ESC(f.resultado)}${f.cumple ? "</span>" : ""}</td><td class="num">${M(f.danio)}</td><td class="num">${f.turnos ?? ""}</td></tr>`;
+          h += `<tr><td colspan="4" class="sub">${f.equipo.map((e) => `${ESC(e.nombre)}${e.muerto ? " ✝" : ""} ${e.parte}%`).join(" · ")}</td></tr>`;
+        });
+        h += `</table>`;
+      }
+      h += `<button class="s" data-borrar="${m.id}">Borrar meta</button></div>`;
+    });
+    $("#m-res").innerHTML = h;
+    document.querySelectorAll("#m-res [data-borrar]").forEach((b) => b.onclick = async () => { await post("/pc/meta", { borrar: +b.dataset.borrar }); metas(); });
+  }
+  setInterval(() => { if ($("#metas").classList.contains("on")) metas(); }, 20000);
+  document.querySelector('#tabs button[data-t="metas"]').addEventListener("click", metas);
+
+  // ------------------------------------------------------------ Limpieza
+  let L = [], cambios = {};
+  async function limpieza() {
+    const d = await get("/pc/limpieza");
+    L = d.filas; cambios = {};
+    $("#l-est").textContent = d.aviso || `${L.length} propuestas · ${L.filter((f) => f.aprobar === "SI").length} aprobadas`;
+    pintar();
+  }
+  function pintar() {
+    const q = $("#l-txt").value.trim().toLowerCase();
+    const ver = L.filter((f) => !q || [f.elemento, f.donde, f.motivo, f.tipo].join(" ").toLowerCase().includes(q)).slice(0, 300);
+    let h = `<div class="card"><table><tr><th>Elemento</th><th>Motivo</th><th class="num">Plata</th><th>Aprobar</th></tr>`;
+    ver.forEach((f) => {
+      const v = cambios[f.fila] ?? f.aprobar;
+      h += `<tr><td>${ESC(f.elemento)}<div class="sub">${ESC(f.donde)}</div></td><td class="sub">${ESC(f.motivo)}</td><td class="num">${FMT(f.plata)}</td>` +
+        `<td><select data-fila="${f.fila}"><option value=""${!v ? " selected" : ""}>—</option><option${v === "SI" ? " selected" : ""}>SI</option><option${v === "NO" ? " selected" : ""}>NO</option></select></td></tr>`;
+    });
+    h += `</table>${L.length > ver.length ? `<div class="sub">Se muestran ${ver.length} de ${L.length}: usa el filtro.</div>` : ""}</div>`;
+    $("#l-res").innerHTML = h;
+    document.querySelectorAll("#l-res select").forEach((s) => s.onchange = () => { cambios[s.dataset.fila] = s.value; $("#l-est").textContent = "Cambios sin guardar: " + Object.keys(cambios).length; });
+  }
+  $("#l-txt").oninput = pintar;
+  $("#l-guardar").onclick = async () => {
+    const r = await post("/pc/limpieza", { cambios });
+    $("#l-est").textContent = r.ok ? "Guardado en limpieza.xlsx." : r.error;
+    if (r.ok) limpieza();
+  };
+  $("#l-enviar").onclick = async () => {
+    if (Object.keys(cambios).length) { $("#l-est").textContent = "Guarda primero las aprobaciones."; return; }
+    $("#l-est").textContent = "Enviando lo aprobado a RSL Helper…";
+    const r = await post("/pc/vender");
+    $("#l-est").textContent = (r.ok ? "Enviado: confirma la venta dentro de RSL Helper. " : "No se pudo enviar. ") + (r.salida || r.error || "").split("\n").slice(-3).join(" ");
+  };
+  document.querySelector('#tabs button[data-t="limpieza"]').addEventListener("click", limpieza);
+})();

@@ -48,12 +48,15 @@ iframe{width:100%;height:75vh;border:1px solid var(--linea);border-radius:10px;b
 <header>
   <h1>Optimizador <span>RAID</span> · móvil</h1>
   <nav id="tabs">
+    <button data-t="analizar" class="solo-pc" hidden>Analizar</button>
     <button data-t="inicio" class="on">Inicio</button>
     <button data-t="informe">Informe</button>
     <button data-t="quimera">Quimera</button>
     <button data-t="objetivos">Objetivos</button>
     <button data-t="construir">Construir</button>
     <button data-t="campeones">Campeones</button>
+    <button data-t="metas" class="solo-pc" hidden>Metas</button>
+    <button data-t="limpieza" class="solo-pc" hidden>Limpieza</button>
   </nav>
 </header>
 <main>
@@ -63,7 +66,7 @@ iframe{width:100%;height:75vh;border:1px solid var(--linea);border-radius:10px;b
     <div id="datos" class="sub">Todavía no has cargado datos.</div>
     <label for="zip">Cargar raid_movil.zip</label>
     <input id="zip" type="file" accept=".zip,application/zip,application/x-zip-compressed,application/octet-stream">
-    <button id="instalar" class="p" hidden>Instalar la app en este teléfono</button>
+    <button id="instalar" class="p" hidden>Instalar la app</button>
     <div class="sub" id="aviso-ios" hidden>En iPhone: instálala desde <b>Safari</b> → botón Compartir → «Añadir a pantalla de inicio». Para elegir el archivo desde Drive, instala la app <b>Google Drive</b> y actívala en Archivos (Explorar → ⋯ → Editar → Google Drive).</div>
     <div class="estado" id="est-carga"></div>
   </div>
@@ -131,8 +134,48 @@ iframe{width:100%;height:75vh;border:1px solid var(--linea);border-radius:10px;b
   </div>
   <div id="b-res"></div>
 </section>
+<section id="analizar">
+  <div class="card">
+    <h2>Analizar mi cuenta</h2>
+    <div class="sub" id="pc-estado">Comprobando…</div>
+    <button class="p" id="pc-analizar">Analizar mi cuenta</button>
+    <div class="sub">Lee tu cuenta de RSL Helper (abierto, con tu cuenta cargada), calcula todos los modos y crea el Excel y el archivo del móvil. Tarda 1-3 minutos.</div>
+  </div>
+  <div class="card"><pre id="pc-log" style="white-space:pre-wrap;font:12px/1.4 ui-monospace,Consolas,monospace;max-height:60vh;overflow:auto;margin:0"></pre></div>
+</section>
+
+<section id="metas">
+  <div class="card">
+    <h2>Nueva meta</h2>
+    <div class="sub">Pon una meta y juega (a mano o con la Multi-Battle del juego). Después de cada intento la app mira la batalla que grabó RSL Helper, te dice si la has conseguido y, si no, por qué y qué cambiar. La app no lanza batallas.</div>
+    <label for="m-modo">Modo</label><select id="m-modo"></select>
+    <label for="m-tipo">Meta</label>
+    <select id="m-tipo"><option value="maximo">Máximo daño: superar mi récord una y otra vez</option><option value="danio">Daño mínimo</option><option value="victoria">Ganar la fase</option><option value="turnos">Ganar en como mucho N turnos</option></select>
+    <label for="m-valor">Valor (daño: 5000M o 5000000000; turnos: 20; en «máximo daño» déjalo vacío: usa tu récord)</label><input id="m-valor" placeholder="5000M">
+    <button class="p" id="m-crear">Crear meta</button>
+    <div class="estado" id="m-est"></div>
+  </div>
+  <div id="m-res"></div>
+</section>
+
+<section id="limpieza">
+  <div class="card">
+    <h2>Limpieza</h2>
+    <div class="sub">Propuestas de venta. Marca <b>SI</b> lo que quieras vender y <b>NO</b> lo que quieras conservar; «Enviar a RSL Helper» solo manda lo aprobado y tú confirmas la venta en RSL Helper. Nunca propone piezas equipadas ni bloqueadas.</div>
+    <input id="l-txt" placeholder="Filtrar (set, pieza, motivo…)" autocomplete="off">
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">
+      <button class="s" id="l-guardar">Guardar aprobaciones</button>
+      <button class="s" id="l-enviar">Enviar lo aprobado a RSL Helper</button>
+    </div>
+    <div class="estado" id="l-est"></div>
+  </div>
+  <div id="l-res"></div>
+</section>
+
 <datalist id="lista-camps"></datalist>
 </main>
+<script src="pc.js" onerror="window.RAID_PC=false"></script>
 <script src="app.js"></script>
+<script src="pc_app.js"></script>
 </body>
 </html>

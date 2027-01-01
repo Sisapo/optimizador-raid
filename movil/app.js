@@ -80,7 +80,7 @@ $("#zip").onchange = async (ev) => {
   const f = ev.target.files[0];
   if (f) cargar(await f.arrayBuffer(), true);
 };
-leerZip().then((b) => b && cargar(b, false));
+if (!window.RAID_PC) leerZip().then((b) => b && cargar(b, false));
 
 // ---------------------------------------------------------------- instalar
 let aviso = null;
@@ -212,7 +212,7 @@ $("#c-ir").onclick = async () => {
     h += `<table><tr><th>Stat</th><th class="num">Ahora</th><th class="num">Con el plan</th></tr>`;
     Object.keys(p.antes).forEach((s) => h += `<tr><td>${STAT_ES[s] || s}</td><td class="num">${FMT(p.antes[s])}</td><td class="num">${FMT(p.despues[s])}</td></tr>`);
     h += `</table></div><div class="card"><table><tr><th>Pieza</th><th>Set · principal · secundarias</th><th>De dónde</th></tr>`;
-    p.piezas.forEach((x) => h += `<tr><td>${ESC(x.ranura)}</td><td>${ESC(x.set)} · <b>${ESC(x.principal)}</b><div class="sub">${ESC(x.subs)} · ${ESC(x.rango)}</div></td><td>${x.origen.startsWith("quitar") ? `<span class="no">${ESC(x.origen)}</span>` : ESC(x.origen)}</td></tr>`);
+    p.piezas.forEach((x) => h += `<tr data-id="${x.id ?? ""}" data-origen="${ESC(x.origen)}"><td>${ESC(x.ranura)}</td><td>${ESC(x.set)} · <b>${ESC(x.principal)}</b><div class="sub">${ESC(x.subs)} · ${ESC(x.rango)}</div></td><td>${x.origen.startsWith("quitar") ? `<span class="no">${ESC(x.origen)}</span>` : ESC(x.origen)}</td></tr>`);
     h += `</table><div class="sub">La app no equipa nada: cambia las piezas tú en el juego. Si quitas piezas a otro, guarda antes su equipo en el juego.</div></div>`;
     $("#c-res").innerHTML = h;
     $("#c-est").textContent = "";
@@ -230,4 +230,4 @@ function buscar() {
 $("#b-txt").oninput = buscar;
 
 // ---------------------------------------------------------------- sin conexión
-if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
+if (!window.RAID_PC && "serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");

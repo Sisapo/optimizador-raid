@@ -25,6 +25,7 @@ La app **se actualiza sola** cada vez que la abres.
 
 Al terminar se abre la carpeta **`informes`** con:
 - un **Excel** con todo (empieza por **Resumen**, **Progreso** —dónde vas en cada parte del juego y con qué equipo pasar la siguiente fase— y **Plan_Cuenta** —en qué campeones invertir primero—);
+- una **app de escritorio** con ventana (icono «Optimizador RAID»): analizar, metas que sigues intento a intento hasta conseguirlas, limpieza con aprobación y planes de equipo;
 - una app para el **móvil** (Android y iPhone) con tus propios datos: https://sisapo.github.io/optimizador-raid/movil/ — la app del PC deja `raid_movil.zip` en tu Google Drive y la cargas desde el teléfono (pasos en MANUAL.md → «Versión de móvil»).
 
 **Consejo:** en RSL Helper activa la **grabación de batallas** (modo *live*). Así la app ve tus equipos reales y sus resultados.

@@ -1,0 +1,360 @@
+"""Optimizador RAID · aplicación de escritorio.
+
+Abre una ventana (Edge o Chrome en modo aplicación) con la misma interfaz que la versión de móvil, pero el cálculo
+lo hace el Python del PC y tiene pestañas que solo existen en el PC:
+  - Analizar : lanza el análisis completo (lee RSL Helper, calcula, crea el Excel y el zip del móvil).
+  - Metas    : «consigue X en este modo»; sigue tus intentos en vivo hasta lograrlo y dice qué cambiar.
+  - Limpieza : apruebas o rechazas cada propuesta aquí mismo y envías a RSL Helper solo lo aprobado.
+  - Construir: cada pieza del plan se puede enseñar en RSL Helper para encontrarla al equipar.
+La app no juega, no equipa y no vende sin tu SI: tú haces cada acción en el juego o en RSL Helper.
+"""
+import glob
+import json
+import os
+import shutil
+import socket
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import webbrowser
+import zipfile
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+
+BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+MOVIL = os.path.join(BASE, "movil")
+ZIP = os.path.join(BASE, "informes", "raid_movil.zip")
+
+# El worker de la web llama al Python del PC en vez de a Pyodide
+WORKER_PC = r'''
+self.onmessage = async (ev) => {
+  const { id, cmd, fn, args } = ev.data;
+  try {
+    const r = await fetch('/api', {method: 'POST', body: JSON.stringify({cmd, fn, args})});
+    const j = await r.json();
+    self.postMessage(j.ok ? { id, ok: true, data: j.data } : { id, ok: false, error: j.error });
+  } catch (e) { self.postMessage({ id, ok: false, error: String(e) }); }
+};'''
+
+ESTADO = {"cargado": None, "analisis": None}
+BLOQUEO = threading.Lock()
+
+
+# ---------------------------------------------------------------------------------------------- datos
+def _cuenta_carpeta():
+    """cuentas/<cuenta> de la última cuenta leída (o la única que haya)."""
+    try:
+        with open(os.path.join(BASE, "datos", "cuenta.json"), encoding="utf-8") as f:
+            c = json.load(f).get("_cuenta") or {}
+        ident = str(c.get("id") or c.get("name") or "")
+        if ident and os.path.isdir(os.path.join(BASE, "cuentas", ident)):
+            return os.path.join(BASE, "cuentas", ident)
+    except (OSError, ValueError):
+        pass
+    cs = sorted(glob.glob(os.path.join(BASE, "cuentas", "*", "configuracion.xlsx")), key=os.path.getmtime)
+    return os.path.dirname(cs[-1]) if cs else None
+
+
+def cargar_datos():
+    """Descomprime el último raid_movil.zip y prepara la cuenta (igual que el móvil, con el Python del PC)."""
+    if not os.path.exists(ZIP):
+        raise FileNotFoundError("Aún no hay análisis: pulsa «Analizar mi cuenta»")
+    destino = os.path.join(tempfile.gettempdir(), "optimizador_raid_escritorio")
+    shutil.rmtree(destino, ignore_errors=True)
+    zipfile.ZipFile(ZIP).extractall(destino)
+    from . import movil
+    movil.preparar(destino)
+    with open(os.path.join(destino, "meta.json"), encoding="utf-8") as f:
+        meta = json.load(f)
+    inf = os.path.join(destino, "informe.html")
+    informe = open(inf, encoding="utf-8").read() if os.path.exists(inf) else ""
+    ESTADO["cargado"] = os.path.getmtime(ZIP)
+    return json.dumps({"meta": meta, "informe": informe, "resumen": json.loads(movil.resumen())}, ensure_ascii=False)
+
+
+# ---------------------------------------------------------------------------------------------- análisis
+class Analisis:
+    def __init__(self):
+        self.lineas, self.fin, self.codigo = [], False, None
+        env = dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONUNBUFFERED="1")
+        flags = 0x08000000 if os.name == "nt" else 0  # CREATE_NO_WINDOW: sin ventana negra
+        self.p = subprocess.Popen([sys.executable, "-u", os.path.join(BASE, "optimizador.py"), "todo",
+                                   "--sin-asistente"], cwd=BASE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                  stdin=subprocess.DEVNULL, env=env, creationflags=flags)
+        threading.Thread(target=self._leer, daemon=True).start()
+
+    def _leer(self):
+        for b in iter(self.p.stdout.readline, b""):
+            self.lineas.append(b.decode("utf-8", errors="replace").rstrip())
+        self.codigo = self.p.wait()
+        self.fin = True
+
+
+# ---------------------------------------------------------------------------------------------- limpieza
+def _limpieza_ruta():
+    c = _cuenta_carpeta()
+    return os.path.join(c, "limpieza.xlsx") if c else None
+
+
+def limpieza_leer():
+    import openpyxl
+    ruta = _limpieza_ruta()
+    if not ruta or not os.path.exists(ruta):
+        return {"filas": [], "aviso": "Todavía no hay propuestas de limpieza: analiza tu cuenta primero"}
+    ws = openpyxl.load_workbook(ruta, read_only=True)["Limpieza"]
+    filas = []
+    for n, r in enumerate(ws.iter_rows(min_row=2, values_only=True), start=2):
+        if not r or not r[0]:
+            continue
+        filas.append({"fila": n, "clave": r[0], "tipo": r[1], "elemento": r[2], "donde": r[3], "motivo": r[4],
+                      "plata": r[5], "aprobar": (str(r[6]).strip().upper() if r[6] else "")})
+    return {"filas": filas}
+
+
+def limpieza_guardar(cambios):
+    """cambios: {fila: "SI"|"NO"|""}. Solo toca la columna Aprobar (G)."""
+    import openpyxl
+    ruta = _limpieza_ruta()
+    try:
+        wb = openpyxl.load_workbook(ruta)
+    except PermissionError:
+        raise RuntimeError("Cierra limpieza.xlsx en Excel y vuelve a intentarlo")
+    ws = wb["Limpieza"]
+    for fila, v in cambios.items():
+        v = str(v or "").strip().upper()
+        ws.cell(row=int(fila), column=7).value = v if v in ("SI", "NO") else None
+    try:
+        wb.save(ruta)
+    except PermissionError:
+        raise RuntimeError("Cierra limpieza.xlsx en Excel y vuelve a intentarlo")
+    return True
+
+
+# ---------------------------------------------------------------------------------------------- metas
+def _codigo_de_fase():
+    from . import datosjuego
+    ruta = datosjuego.buscar_rslsim(None)
+    dj = datosjuego.DatosJuego(ruta) if ruta else None
+    cache = {}
+
+    def f(fase):
+        if fase not in cache:
+            cache[fase] = dj.info_fase(fase)["codigo"] if dj and fase else None
+        return cache[fase]
+    return f
+
+
+def metas_estado():
+    from . import metas, fuente_rsl, movil
+    carpeta = _cuenta_carpeta()
+    if not carpeta:
+        return {"metas": [], "aviso": "Analiza tu cuenta primero"}
+    lista = metas.cargar(carpeta)
+    try:
+        bats = fuente_rsl.batallas_recientes(limite=80)
+        aviso = None
+    except Exception as ex:
+        bats, aviso = [], "No puedo leer las batallas de RSL Helper: %s" % ex
+    E = movil._E
+    if E.get("conf"):  # récords apuntados a mano (Batallas_Manuales) también cuentan como intentos anteriores
+        for bm in getattr(E["conf"], "batallas_manuales", []) or []:
+            bats.append({"StartedAt": str(bm.get("fecha") or "")[:10], "codigo": bm.get("codigo"),
+                         "TotalDamage": bm.get("danio") or 0, "Result": "win", "equipo": [], "manual": True})
+    nombre_de = dict(E["cuenta"].nombre_de) if E.get("cuenta") else {}
+    por_id = E.get("por_id") or {}
+
+    def consejos(modo, ids):
+        out = []
+        if not E.get("cuenta"):
+            return out
+        nombres = [por_id[i].nombre for i in ids if i in por_id]
+        if not nombres:
+            return out
+        try:
+            for o in json.loads(movil.objetivos(nombres, modo)):
+                if o.get("cumple") is False:
+                    out.append("%s: %s %s (ahora %s)" % (o["campeon"], o.get("stat"), o.get("objetivo"),
+                                                         o.get("actual")))
+        except StopIteration:
+            pass
+        if modo.upper().startswith("QUIMERA"):
+            dif = 6 if "ULTRA" in modo.upper() else 5
+            lg = json.loads(movil.logros(nombres, dif))
+            faltan = [x for x in lg["logros"] if x["estado"] == "NO"]
+            if faltan:
+                out.append("Logros sin cubrir con este equipo: %d (mira la pestaña Quimera → ¿Quién puede sustituir?)"
+                           % len(faltan))
+            out += lg.get("avisos") or []
+        return out[:12]
+
+    with BLOQUEO:
+        res = metas.evaluar(lista, bats, _codigo_de_fase(), nombre_de, consejos)
+    cambio = False
+    for m, r in zip(lista, res):
+        if r.get("conseguida") and not m.get("conseguida"):
+            m["conseguida"] = r["conseguida"]
+            cambio = True
+    if cambio:
+        metas.guardar(carpeta, lista)
+    return {"metas": res, "aviso": aviso, "tipos": metas.TIPOS}
+
+
+# ---------------------------------------------------------------------------------------------- servidor
+class Manejador(SimpleHTTPRequestHandler):
+    def __init__(self, *a, **k):
+        super().__init__(*a, directory=MOVIL, **k)
+
+    def log_message(self, *a):
+        pass
+
+    def _json(self, obj, codigo=200):
+        b = json.dumps(obj, ensure_ascii=False, default=str).encode("utf-8")
+        self.send_response(codigo)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(b)
+
+    def end_headers(self):
+        self.send_header("Cache-Control", "no-store")
+        super().end_headers()
+
+    def do_GET(self):
+        ruta = self.path.split("?")[0]
+        if ruta == "/worker.js":
+            b = WORKER_PC.encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "text/javascript")
+            self.end_headers()
+            self.wfile.write(b)
+            return
+        if ruta == "/sw.js":  # en el PC no hace falta trabajar sin conexión
+            self.send_response(404)
+            self.end_headers()
+            return
+        if ruta == "/pc.js":
+            b = b"window.RAID_PC = true;"
+            self.send_response(200)
+            self.send_header("Content-Type", "text/javascript")
+            self.end_headers()
+            self.wfile.write(b)
+            return
+        if ruta == "/pc/estado":
+            from . import rsl_vivo
+            from . import __version__ as ver
+            a = ESTADO["analisis"]
+            return self._json({"version": ver, "rsl_vivo": rsl_vivo.disponible(),
+                               "zip": time.strftime("%d/%m/%Y %H:%M", time.localtime(os.path.getmtime(ZIP)))
+                               if os.path.exists(ZIP) else None,
+                               "analizando": bool(a and not a.fin)})
+        if ruta == "/pc/analisis":
+            a = ESTADO["analisis"]
+            desde = int((self.path.split("desde=") + ["0"])[1].split("&")[0] or 0)
+            if not a:
+                return self._json({"lineas": [], "fin": True, "codigo": None})
+            return self._json({"lineas": a.lineas[desde:], "total": len(a.lineas), "fin": a.fin, "codigo": a.codigo})
+        if ruta == "/pc/limpieza":
+            try:
+                return self._json(limpieza_leer())
+            except Exception as ex:
+                return self._json({"filas": [], "aviso": str(ex)})
+        if ruta == "/pc/metas":
+            try:
+                return self._json(metas_estado())
+            except Exception as ex:
+                return self._json({"metas": [], "aviso": "Error: %s" % ex})
+        return super().do_GET()
+
+    def do_POST(self):
+        n = int(self.headers.get("Content-Length") or 0)
+        try:
+            d = json.loads(self.rfile.read(n) or b"{}")
+        except ValueError:
+            d = {}
+        ruta = self.path.split("?")[0]
+        try:
+            if ruta == "/api":
+                with BLOQUEO:
+                    if d.get("cmd") == "cargar":
+                        return self._json({"ok": True, "data": cargar_datos()})
+                    from . import movil
+                    fn = d.get("fn")
+                    if fn not in ("resumen", "logros", "sustitutos", "objetivos", "construir"):
+                        return self._json({"ok": False, "error": "función no permitida"})
+                    return self._json({"ok": True, "data": getattr(movil, fn)(*(d.get("args") or []))})
+            if ruta == "/pc/analizar":
+                a = ESTADO["analisis"]
+                if a and not a.fin:
+                    return self._json({"ok": False, "error": "Ya hay un análisis en marcha"})
+                ESTADO["analisis"] = Analisis()
+                return self._json({"ok": True})
+            if ruta == "/pc/limpieza":
+                limpieza_guardar(d.get("cambios") or {})
+                return self._json({"ok": True})
+            if ruta == "/pc/vender":
+                r = subprocess.run([sys.executable, os.path.join(BASE, "optimizador.py"), "vender"], cwd=BASE,
+                                   capture_output=True, text=True, encoding="utf-8", errors="replace",
+                                   stdin=subprocess.DEVNULL, timeout=120,
+                                   env=dict(os.environ, PYTHONIOENCODING="utf-8"),
+                                   creationflags=0x08000000 if os.name == "nt" else 0)
+                return self._json({"ok": r.returncode == 0, "salida": (r.stdout + r.stderr)[-3000:]})
+            if ruta == "/pc/ver_pieza":
+                from . import rsl_vivo
+                rsl_vivo.ver_pieza(int(d["id"]))
+                return self._json({"ok": True})
+            if ruta == "/pc/meta":
+                from . import metas
+                carpeta = _cuenta_carpeta()
+                if d.get("borrar"):
+                    metas.borrar(carpeta, d["borrar"])
+                else:
+                    metas.nueva(carpeta, d["modo"], d["tipo"], d.get("valor"), d.get("nombre_modo"))
+                return self._json({"ok": True})
+        except Exception as ex:
+            return self._json({"ok": False, "error": str(ex)})
+        self._json({"ok": False, "error": "ruta desconocida"}, 404)
+
+
+def _puerto_libre():
+    s = socket.socket()
+    s.bind(("127.0.0.1", 0))
+    p = s.getsockname()[1]
+    s.close()
+    return p
+
+
+def _abrir_ventana(url):
+    """Ventana de aplicación (sin barra del navegador) con Edge o Chrome; si no, el navegador normal."""
+    cands = []
+    if os.name == "nt":
+        for base in (os.environ.get("ProgramFiles(x86)", ""), os.environ.get("ProgramFiles", ""),
+                     os.environ.get("LOCALAPPDATA", "")):
+            cands += [os.path.join(base, "Microsoft", "Edge", "Application", "msedge.exe"),
+                      os.path.join(base, "Google", "Chrome", "Application", "chrome.exe")]
+    else:
+        cands += [shutil.which(x) or "" for x in ("google-chrome", "chromium", "microsoft-edge")]
+    perfil = os.path.join(tempfile.gettempdir(), "optimizador_raid_ventana")
+    for exe in cands:
+        if exe and os.path.exists(exe):
+            subprocess.Popen([exe, "--app=" + url, "--user-data-dir=" + perfil, "--window-size=1200,900",
+                              "--no-first-run", "--no-default-browser-check"])
+            return
+    webbrowser.open(url)
+
+
+def main(abrir=True, puerto=None):
+    puerto = puerto or _puerto_libre()
+    srv = ThreadingHTTPServer(("127.0.0.1", puerto), Manejador)
+    url = "http://127.0.0.1:%d/index.html" % puerto
+    print("Optimizador RAID abierto en %s (cierra esta ventana para salir)" % url)
+    if abrir:
+        threading.Timer(0.5, _abrir_ventana, [url]).start()
+    try:
+        srv.serve_forever()
+    except KeyboardInterrupt:
+        pass
+
+
+if __name__ == "__main__":
+    main()

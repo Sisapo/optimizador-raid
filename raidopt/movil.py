@@ -330,6 +330,6 @@ def _plan_json(p):
             origen = "quitar a " + str(nombre_de.get(a["_portador"], "otro campeón"))
         else:
             origen = "inventario"
-        out["piezas"].append({"ranura": RANURA_ES.get(ran, ran), "set": nset, "principal": prin, "subs": subs,
+        out["piezas"].append({"id": a.get("id"), "ranura": RANURA_ES.get(ran, ran), "set": nset, "principal": prin, "subs": subs,
                               "rango": rango, "origen": origen})
     return out

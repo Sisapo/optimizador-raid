@@ -380,7 +380,27 @@ def construir(carpeta_datos, carpeta_rsl=None, ruta_sim=None):
         ids_art = {a["id"] for a in artefactos}
         por_ranuras = {c["ID"]: [c[k] for k in ranuras_db if c.get(k) and c[k] in ids_art] for c in champs}
         por_ranuras = {cid: lst for cid, lst in por_ranuras.items() if lst}
-    if por_ranuras:
+    # 1.º En vivo desde RSL Helper (ArtifactByHeroID): es lo que llevan ahora mismo, sin retrasos de su base de datos
+    por_vivo, vivo_info = {}, None
+    try:
+        from . import rsl_vivo
+        puerto = int(os.environ.get("RAIDOPT_RSL_PUERTO") or rsl_vivo.PUERTO)
+        if rsl_vivo.disponible(puerto):
+            v = rsl_vivo.sincronizar(puerto)
+            if v.get("player") and str(v["player"]) != str(player):
+                vivo_info = "RSL Helper en vivo tiene abierta otra cuenta (%s): se usa su base de datos" % v["player"]
+            elif v.get("equipo"):
+                ids_art = {a["id"] for a in artefactos}
+                por_vivo = {h: [i for _, i in sorted(r.items()) if i in ids_art] for h, r in v["equipo"].items()}
+                por_vivo = {h: l for h, l in por_vivo.items() if l}
+                vivo_info = "Equipo puesto leído en vivo de RSL Helper: %d campeones" % len(por_vivo)
+    except Exception as ex:  # sin RSL Helper abierto o sin su canal: se sigue con la base de datos
+        vivo_info = "Sin conexión en vivo con RSL Helper (%s): se usa su base de datos" % ex
+    if vivo_info:
+        print("  " + vivo_info)
+    if por_vivo:
+        por_campeon = por_vivo
+    elif por_ranuras:
         por_campeon = por_ranuras
     else:
         # Algunas versiones de RSL Helper dejan las ranuras a 0 (visto el 01/01/2027): se usa el dueño (cID) de cada
@@ -487,3 +507,26 @@ def construir(carpeta_datos, carpeta_rsl=None, ruta_sim=None):
     with open(os.path.join(carpeta_datos, "estatico.json"), "w", encoding="utf-8") as f:
         json.dump(estatico, f, ensure_ascii=False)
     return len(heroes), len(artefactos)
+
+
+def batallas_recientes(carpeta_rsl=None, limite=60):
+    """Últimas batallas grabadas por RSL Helper, leídas en el momento (para seguir las metas intento a intento)."""
+    carpeta_rsl = carpeta_rsl or carpeta_por_defecto()
+    dbs = sorted(glob.glob(os.path.join(carpeta_rsl, "*_RSLHelper.db")), key=os.path.getmtime)
+    if not dbs:
+        return []
+    player = os.path.basename(dbs[-1]).split("_RSLHelper.db")[0]
+    tmp = os.path.join(tempfile.gettempdir(), "optimizador_rsl_metas.db")
+    shutil.copy2(dbs[-1], tmp)
+    con = sqlite3.connect("file:%s?mode=ro" % tmp, uri=True)
+    try:
+        cb = [r[1] for r in con.execute("pragma table_info(BattleLogs)")]
+        filas = [dict(zip(cb, r)) for r in con.execute(
+            "select * from BattleLogs order by StartedAt desc limit %d" % int(limite))]
+    except sqlite3.Error:
+        filas = []
+    finally:
+        con.close()
+    return [dict({k: b.get(k) for k in ("BattleId", "StartedAt", "ContentKind", "StageId", "Element", "Difficulty",
+                                        "BossTurns", "TeamTurns", "TotalDamage", "Result", "DurationMs")},
+                 **_registro_valido(b, carpeta_rsl, player)) for b in filas]

@@ -280,6 +280,19 @@ Todo se ajusta en `cuentas/<tu_cuenta>/configuracion.xlsx` (texto azul = editabl
 | Raid Toolkit | Sin versiones desde febrero de 2024 | No recomendado |
 | HellHades Artifact Extractor | Sube los datos a la web de HellHades, no deja archivo local | No sirve como fuente |
 
+## App de escritorio (ventana)
+
+Abre la app con el icono **Optimizador RAID** del escritorio (lo crea `instalar.bat`) o con `abrir_app.bat`. Se abre una ventana con las mismas pestañas que el móvil (Informe, Quimera, Objetivos, Construir, Campeones) y tres más que solo existen en el PC. El Excel se sigue creando en cada análisis. Deja abierta la ventana negra mientras uses la app: es la que calcula.
+
+- **Analizar:** lee tu cuenta de RSL Helper (ábrelo con tu cuenta cargada), calcula todos los modos y actualiza las pestañas, el Excel y el zip del móvil.
+- **Metas:** pones un objetivo y la app sigue tus intentos hasta conseguirlo.
+  - Tipos: **Máximo daño** (el listón es tu récord, incluidos los de Batallas_Manuales; cada vez que lo superas, el récord nuevo pasa a ser la meta), **Daño mínimo**, **Ganar la fase** y **Ganar en ≤ N turnos**.
+  - Tras cada batalla que grabe RSL Helper, la app dice si la has conseguido y, si no, por qué (quién murió, cuánto hizo cada uno) y qué cambiar (estadísticas que faltan, logros sin cubrir). Se refresca sola cada 20 segundos.
+  - La app **no lanza batallas**: juegas tú o usas la Multi-Battle del propio juego.
+- **Limpieza:** marca SI o NO en cada propuesta, guarda y pulsa «Enviar lo aprobado a RSL Helper». La venta la confirmas tú dentro de RSL Helper.
+- **Construir:** cada pieza que hay que mover tiene el botón «Ver en RSL Helper». Enseña esa pieza en su Gear Inspector para que la encuentres; no la mueve ni la vende.
+- **Equipo puesto en vivo:** con RSL Helper abierto y su canal local activo (se abre con el Sellfile Creator de RSL Helper, puerto 8080), la app lee lo que lleva cada campeón **ahora mismo** (`ArtifactByHeroID`). Si no lo encuentra, usa la base de datos de RSL Helper y te lo dice al analizar.
+
 ## Versión de móvil (Android y iPhone)
 
 Es una web instalable que está en la carpeta `movil/` del repositorio y se publica en **https://sisapo.github.io/optimizador-raid/movil/**. Lleva dentro la misma app de Python (Pyodide): calcula igual que el PC y, una vez cargada, funciona sin conexión.
