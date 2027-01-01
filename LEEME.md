@@ -22,6 +22,10 @@ La app **se actualiza sola** cada vez que la abres. Para desinstalarla: Configur
 3. Doble clic en **`instalar.bat`**: instala lo necesario y crea el icono «Optimizador RAID» en el escritorio.
 </details>
 
+## Guía visual (PDF)
+
+[Guía en español](docs/guia_visual/Guia_Optimizador_RAID_ES.pdf) · [Guide in English](docs/guia_visual/Guide_Optimizador_RAID_EN.pdf)
+
 ## Uso
 
 | Quiero… | Haz doble clic en |
