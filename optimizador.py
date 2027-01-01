@@ -28,6 +28,23 @@ DATOS = os.path.join(BASE, "datos")
 SALIDA = os.path.join(BASE, "informes")
 
 
+def _danio_de_nota(nota, miembros):
+    """Daño de cada campeón copiado en la nota de Batallas_Manuales («Titus 2.947,9 M, Wixwell 84,3 M…», de la
+    pantalla Team Performance). Solo el texto antes de «Curación». {id: daño}; vacío si no hay cifras."""
+    import re
+    texto = re.split(r"(?i)curaci[oó]n", nota)[0]
+    out = {}
+    for i, nombre in miembros:
+        toks = [nombre] + [t for t in re.split(r"[\s'-]+", nombre) if len(t) >= 4 and t.lower() not in ("the", "lord", "lady")]
+        for t in toks:
+            m = re.search(r"(?i)\b%s\b\s+([\d.]+(?:,\d+)?)\s*(mil M|B|M)\b" % re.escape(t), texto)
+            if m:
+                n = float(m.group(1).replace(".", "").replace(",", "."))
+                out[i] = n * (1e9 if m.group(2) in ("B", "mil M") else 1e6)
+                break
+    return out if len(out) >= 2 else {}
+
+
 def extraer():
     """Lee la cuenta (solo lectura): RSL Helper o, si no lo usas, un archivo de exportación (Gestal, Xtender…)."""
     aj = _ajustes_guardados()
@@ -270,11 +287,13 @@ def analizar(interactivo):
             (ids.append(h["id"]) if h else no.append(nom))
         if no:
             print("  [AVISO] Batallas_Manuales %s: no encuentro %s" % (bm["fecha"], ", ".join(no)))
+        reparto = _danio_de_nota(bm.get("nota") or "", [(i, nombre_de.get(i, "")) for i in ids])
         cuenta.raw.setdefault("_batallas_rsl", []).append({
             "BattleId": "manual-%s-%s" % (bm["fecha"], bm["codigo"]), "StartedAt": bm["fecha"] + "T23:59:59",
             "TotalDamage": bm["danio"], "Result": "manual", "codigo": bm["codigo"],
             "fase_nombre": "%s (anotada a mano)" % nombres_modo.get(bm["codigo"], bm["codigo"]),
-            "equipo": [{"id": i, "tipo": None, "stats": None, "habilidades": []} for i in ids]})
+            "equipo": [dict({"id": i, "tipo": None, "stats": None, "habilidades": []},
+                            **({"danio": reparto[i]} if i in reparto else {})) for i in ids]})
     # RSL Helper solo guarda las 20 últimas batallas: la app acumula la última reliquia vista de cada campeón
     ruta_rv = os.path.join(carpeta, "reliquias_vistas.json")
     try:

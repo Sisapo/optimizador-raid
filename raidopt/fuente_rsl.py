@@ -165,6 +165,11 @@ def leer_registro_batalla(nombre, carpeta_rsl, player):
             enem_stats.append({"tipo": h.get("typeId"), "nivel": h.get("lvl"), "HP": h.get("maxHp"),
                                "RES": st.get("res"), "PREC": st.get("acc"), "VEL": st.get("spd"),
                                "jefe": bool(h.get("boss"))})
+    if minimo and curva:
+        # Cuando caen las 16 cabezas que sigue RSL Helper, el daño a las nuevas ya no se ve: la curva se corta en el
+        # último turno en que subió (más allá sería falsa: plana mientras en el juego sigue subiendo)
+        tope = max(p[2] for p in curva)
+        curva = curva[:next(i for i, p in enumerate(curva) if p[2] >= tope) + 1]
     return {"equipo": equipo, "danio_otros": danio_id.get("otros", 0), "enemigos_stats": enem_stats,
             "region": ultimo.get("regionTypeId"), "terminada": bool(ultimo.get("finished")),
             "fase_archivo": ultimo.get("stageId"), "danio_minimo": minimo, "rivales": rivales, "curva": curva}
