@@ -470,7 +470,8 @@ def _hoja_quimera(wb, extras):
             r += 1
         r += 1
         real = b.get("real") or {}
-        _celda(ws, r, 1, "%s (%s)" % ("TU EQUIPO" if b["fijo"] else "EQUIPO QUE PROPONE LA APP", b["origen"]), bold=True)
+        detalle = str(b["origen"] or "").split(" — ", 1)[-1]
+        _celda(ws, r, 1, "%s · %s" % ("TU EQUIPO" if b["fijo"] else "EQUIPO QUE PROPONE LA APP", detalle), bold=True)
         if real:
             _celda(ws, r, 5, "Mejor partida grabada con este equipo: %s de daño (%s, %s turnos del jefe)" % (
                 "{:,.0f}".format(real["total"]).replace(",", "."), real["fecha"], real.get("turnos_jefe")))
