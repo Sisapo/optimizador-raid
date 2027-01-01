@@ -255,8 +255,8 @@ def construir_html(lang):
     h.append("""<div class="pag"><h2>%s</h2>%s<img class="cap" src="%s"></div>""" % (
         t["s3"], li(t["analizar"]), img("pc_analizar.png")))
     # Metas + Construir
-    h.append("""<div class="pag"><h2>%s</h2>%s<img class="cap" src="%s" style="max-height:95mm;object-fit:cover;object-position:top">
-      <h2>%s</h2>%s<img class="cap" src="%s" style="max-height:80mm;object-fit:cover;object-position:top"></div>""" % (
+    h.append("""<div class="pag"><h2>%s</h2>%s<img class="cap" src="%s" style="max-height:75mm;object-fit:cover;object-position:top">
+      <h2>%s</h2>%s<img class="cap" src="%s" style="max-height:70mm;object-fit:cover;object-position:top"></div>""" % (
         t["s4"], li(t["metas"]), img("pc_metas.png"), t["s5"], li(t["construir"]), img("pc_construir.png")))
     # Quimera + Limpieza
     h.append("""<div class="pag"><h2>%s</h2><p>%s</p><img class="cap" src="%s" style="max-height:100mm;object-fit:cover;object-position:top">
