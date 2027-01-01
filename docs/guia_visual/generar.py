@@ -17,6 +17,7 @@ from raidopt import __version__ as VERSION  # noqa: E402
 URL_SETUP = "https://github.com/Sisapo/optimizador-raid/releases/latest/download/OptimizadorRAID-Setup.exe"
 URL_MOVIL = "https://sisapo.github.io/optimizador-raid/movil/"
 URL_REPO = "https://github.com/Sisapo/optimizador-raid"
+URL_GUIA = "https://sisapo.github.io/optimizador-raid/guia/"
 
 
 def img(nombre):
@@ -107,7 +108,7 @@ TEXTOS = {
             ("Un JSON de Gestal/Xtender no funciona", "Copia el mensaje de la comprobación y abre una incidencia en GitHub."),
         ],
         "enlaces": "Enlaces",
-        "l_setup": "Instalador", "l_movil": "Versión móvil", "l_repo": "Código, manual e incidencias",
+        "l_setup": "Instalador", "l_movil": "Versión móvil", "l_repo": "Código, manual e incidencias", "l_guia": "Esta guía, siempre actualizada",
         "pie": "Optimizador RAID es gratuito y de código abierto. No está afiliado a Plarium.",
     },
     "en": {
@@ -182,7 +183,7 @@ TEXTOS = {
             ("A Gestal/Xtender JSON doesn't work", "Copy the check message and open an issue on GitHub."),
         ],
         "enlaces": "Links",
-        "l_setup": "Installer", "l_movil": "Mobile version", "l_repo": "Code, manual and issues",
+        "l_setup": "Installer", "l_movil": "Mobile version", "l_repo": "Code, manual and issues", "l_guia": "This guide, always up to date",
         "pie": "Optimizador RAID is free and open source. It is not affiliated with Plarium. The app's screens are in Spanish.",
     },
 }
@@ -265,10 +266,11 @@ def construir_html(lang):
       <figure><img src="%s">%s</figure><figure><img src="%s">%s</figure><figure><img src="%s">%s</figure></div>
       <h2 style="margin-top:14px">%s</h2><table>%s</table>
       <h2 style="margin-top:14px">%s</h2><ul><li>%s: <a href="%s">%s</a></li><li>%s: <a href="%s">%s</a></li>
-      <li>%s: <a href="%s">%s</a></li></ul><div class="pie">%s · %s %s</div></div>""" % (
+      <li>%s: <a href="%s">%s</a></li><li>%s: <a href="%s">%s</a></li></ul><div class="pie">%s · %s %s</div></div>""" % (
         t["s8"], img("m_inicio.png"), t["cap_inicio"], img("m_informe.png"), t["cap_informe"], img("m_objetivos.png"),
         t["cap_obj"], t["s9"], "".join("<tr><td>%s</td><td>%s</td></tr>" % f for f in t["faq"]), t["enlaces"],
         t["l_setup"], URL_SETUP, URL_SETUP, t["l_movil"], URL_MOVIL, URL_MOVIL, t["l_repo"], URL_REPO, URL_REPO,
+        t["l_guia"], URL_GUIA, URL_GUIA,
         t["pie"], t["version"], VERSION))
     h.append("</body></html>")
     return "".join(h)

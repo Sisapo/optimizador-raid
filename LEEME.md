@@ -24,7 +24,9 @@ La app **se actualiza sola** cada vez que la abres. Para desinstalarla: Configur
 
 ## Guía visual (PDF)
 
-[Guía en español](docs/guia_visual/Guia_Optimizador_RAID_ES.pdf) · [Guide in English](docs/guia_visual/Guide_Optimizador_RAID_EN.pdf)
+Enlace fijo para compartir (siempre la última versión): **https://sisapo.github.io/optimizador-raid/guia/**
+
+[Guía en español](https://sisapo.github.io/optimizador-raid/docs/guia_visual/Guia_Optimizador_RAID_ES.pdf) · [Guide in English](https://sisapo.github.io/optimizador-raid/docs/guia_visual/Guide_Optimizador_RAID_EN.pdf)
 
 ## Uso
 
