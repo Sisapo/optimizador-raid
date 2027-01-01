@@ -7,6 +7,7 @@
   const post = (u, d) => fetch(u, { method: "POST", body: JSON.stringify(d || {}) }).then((r) => r.json());
   document.querySelectorAll(".solo-pc").forEach((b) => b.hidden = false);
   document.title = "Optimizador RAID";
+  document.querySelectorAll("header h1, header .t, header .titulo").forEach((h) => h.innerHTML = h.innerHTML.replace("móvil", "escritorio"));
   // En el PC los datos vienen del último análisis, no de un zip elegido a mano
   const zipIn = $("#zip"); if (zipIn) { zipIn.hidden = true; const l = document.querySelector('label[for="zip"]'); if (l) l.hidden = true; }
   const iosAv = $("#aviso-ios"); if (iosAv) iosAv.hidden = true;

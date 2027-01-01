@@ -306,9 +306,10 @@ Es una web instalable que está en la carpeta `movil/` del repositorio y se publ
    - La busca sola en cualquier idioma y letra de unidad (G:, H:…), y en Mac en `~/Library/CloudStorage`.
    - Con varias cuentas de Drive conectadas usa la primera y te dice las demás. Para elegir otra, pon su carpeta en `Ajustes → carpeta_movil`.
    - Sin Drive para ordenador: sube tú `informes/raid_movil.zip` a Drive (o a iCloud, o mándatelo), y el paso 3 es igual.
-3. **Android:** abre la dirección de arriba en Chrome → «Cargar raid_movil.zip» → Drive → el archivo. Instálala con el botón «Instalar la app» o con el menú de Chrome → «Instalar aplicación».
-4. **iPhone / iPad:** ábrela en **Safari** → «Cargar raid_movil.zip» → Explorar. Para ver Drive ahí, instala la app Google Drive y actívala en Archivos (Explorar → ⋯ → Editar → Google Drive). Instálala con Compartir → «Añadir a pantalla de inicio».
-5. Cada vez que ejecutes la app en el PC, el zip de Drive se actualiza. En el móvil vuelve a pulsar «Cargar» para ver lo nuevo.
+3. **En el móvil (Android o iPhone):** abre la dirección de arriba (Chrome en Android, **Safari** en iPhone) → **«Conectar con Google Drive»** → eliges tu cuenta de Google → eliges **raid_movil.zip** en el selector de Google. La app solo puede leer ese archivo (permiso `drive.file`), nada más de tu Drive.
+4. **Cada vez que analices en el PC**, pulsa **«Actualizar desde Drive»** en el móvil: descarga la versión nueva del mismo archivo.
+5. **Sin conectar Drive**, también vale «Cargar raid_movil.zip» y elegirlo a mano (en iPhone, para ver Drive en Archivos, instala la app Google Drive y actívala en Explorar → ⋯ → Editar).
+6. **Instalarla como app:** Android, botón «Instalar la app» o menú de Chrome → «Instalar aplicación»; iPhone, Compartir → «Añadir a pantalla de inicio». La app instalada tiene su propio almacenamiento: la primera vez vuelve a conectar Drive.
 
 La primera carga descarga el motor de Python (unos 10 MB) y después queda guardado. En móviles con poca memoria tarda más.
 
