@@ -451,14 +451,12 @@ def actualizar_ahora(srv):
     if cambiado:
         puerto = srv.server_address[1]
 
-        def reiniciar():
+        ESTADO["reiniciar"] = puerto   # main() arranca la versión nueva en cuanto se pare este servidor
+
+        def parar():
             time.sleep(1.0)
             srv.shutdown()
-            srv.server_close()
-            subprocess.Popen([sys.executable, "-m", "raidopt.escritorio", "--sin-actualizar", "--sin-ventana",
-                              "--puerto", str(puerto)], cwd=BASE,
-                             creationflags=0x08000000 if os.name == "nt" else 0)
-        threading.Thread(target=reiniciar, daemon=True).start()
+        threading.Thread(target=parar, daemon=True).start()
     return {"ok": True, "actualizado": cambiado, "salida": texto or ("Actualizada" if cambiado else "Ya está al día")}
 
 
@@ -521,6 +519,11 @@ def main(abrir=True, puerto=None, actualizar=True):
         srv.serve_forever()
     except KeyboardInterrupt:
         pass
+    srv.server_close()
+    if ESTADO.get("reiniciar"):  # tras «Buscar actualizaciones ahora»: la versión nueva en la misma dirección
+        subprocess.Popen([sys.executable, "-m", "raidopt.escritorio", "--sin-actualizar", "--sin-ventana",
+                          "--puerto", str(ESTADO["reiniciar"])], cwd=BASE,
+                         creationflags=0x08000000 if os.name == "nt" else 0)
 
 
 if __name__ == "__main__":
