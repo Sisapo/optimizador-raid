@@ -180,9 +180,31 @@ def ver_pieza(id_artefacto, puerto=PUERTO):
     return True
 
 
-def disponible(puerto=PUERTO):
+CANDIDATOS = (8080, 8765, 8081, 8090, 8888, 9090, 9099, 8000)
+
+
+def _abierto(puerto):
     try:
-        socket.create_connection(("127.0.0.1", int(puerto)), timeout=1).close()
+        socket.create_connection(("127.0.0.1", int(puerto)), timeout=0.5).close()
         return True
     except OSError:
         return False
+
+
+def buscar_puerto(preferido=None):
+    """Puerto del canal de RSL Helper: el de Ajustes/entorno si lo hay; si no, el primero de los habituales que
+    acepte una conexión WebSocket. None si RSL Helper no tiene el canal abierto."""
+    cands = ([int(preferido)] if preferido else []) + [p for p in CANDIDATOS if p != preferido]
+    for p in cands:
+        if not _abierto(p):
+            continue
+        try:
+            Conexion(p, espera=1.5).cerrar()
+            return p
+        except (OSError, ErrorVivo):
+            continue
+    return None
+
+
+def disponible(puerto=None):
+    return buscar_puerto(puerto or os.environ.get("RAIDOPT_RSL_PUERTO")) is not None

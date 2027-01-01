@@ -248,7 +248,8 @@ class Manejador(SimpleHTTPRequestHandler):
             from . import rsl_vivo
             from . import __version__ as ver
             a = ESTADO["analisis"]
-            return self._json({"version": ver, "rsl_vivo": rsl_vivo.disponible(),
+            pv = rsl_vivo.buscar_puerto(os.environ.get("RAIDOPT_RSL_PUERTO"))
+            return self._json({"version": ver, "rsl_vivo": pv is not None, "rsl_puerto": pv,
                                "zip": time.strftime("%d/%m/%Y %H:%M", time.localtime(os.path.getmtime(ZIP)))
                                if os.path.exists(ZIP) else None,
                                "analizando": bool(a and not a.fin)})
@@ -307,7 +308,10 @@ class Manejador(SimpleHTTPRequestHandler):
                 return self._json({"ok": abrir_carpeta(d.get("que"))})
             if ruta == "/pc/ver_pieza":
                 from . import rsl_vivo
-                rsl_vivo.ver_pieza(int(d["id"]))
+                pv = rsl_vivo.buscar_puerto(os.environ.get("RAIDOPT_RSL_PUERTO"))
+                if not pv:
+                    return self._json({"ok": False, "error": "RSL Helper no tiene su canal abierto"})
+                rsl_vivo.ver_pieza(int(d["id"]), pv)
                 return self._json({"ok": True})
             if ruta == "/pc/meta":
                 from . import metas

@@ -33,7 +33,7 @@
     try {
       const e = await get("/pc/estado");
       $("#pc-estado").innerHTML = `Versión ${ESC(e.version)} · último análisis: <b>${ESC(e.zip || "ninguno")}</b> · RSL Helper en vivo: ` +
-        (e.rsl_vivo ? "<span class='si'>conectado</span>" : "<span class='nc'>no (se usa su base de datos)</span>");
+        (e.rsl_vivo ? `<span class="si">conectado (puerto ${e.rsl_puerto})</span>` : "<span class='nc'>no (se usa su base de datos)</span>");
       $("#pc-analizar").disabled = e.analizando;
       return e;
     } catch (x) { $("#pc-estado").textContent = "La app de escritorio no responde: ¿cerraste su ventana negra?"; }

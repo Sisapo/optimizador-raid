@@ -384,8 +384,11 @@ def construir(carpeta_datos, carpeta_rsl=None, ruta_sim=None):
     por_vivo, vivo_info = {}, None
     try:
         from . import rsl_vivo
-        puerto = int(os.environ.get("RAIDOPT_RSL_PUERTO") or rsl_vivo.PUERTO)
-        if rsl_vivo.disponible(puerto):
+        puerto = rsl_vivo.buscar_puerto(os.environ.get("RAIDOPT_RSL_PUERTO"))
+        if not puerto:
+            vivo_info = ("RSL Helper en vivo: su canal local no está abierto (ábrelo con el Sellfile Creator de RSL "
+                         "Helper, botón del robot); se usa su base de datos")
+        else:
             v = rsl_vivo.sincronizar(puerto)
             if v.get("player") and str(v["player"]) != str(player):
                 vivo_info = "RSL Helper en vivo tiene abierta otra cuenta (%s): se usa su base de datos" % v["player"]
