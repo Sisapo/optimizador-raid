@@ -491,6 +491,14 @@ def analizar(interactivo):
     except Exception as ex:
         print("  [AVISO] Afinado no disponible: %s" % ex)
     cuenta.raw["_afinado"] = afin
+    try:   # fusión en curso o próxima (lista de RSL Helper)
+        from raidopt import fusiones
+        from raidopt.rslhelper import carpeta_por_defecto as _cpd2
+        cuenta.raw["_fusiones"] = fusiones.planificar(_rutas_rsl_guardadas()[0] or _cpd2(),
+                                                      [c.nombre for c in cuenta.campeones])
+        extras["fusiones"] = cuenta.raw["_fusiones"]
+    except Exception as ex:
+        print("  [AVISO] Fusiones no disponibles: %s" % ex)
     extras["afinado"] = afin
     cuenta.raw["_mercy"] = extras["mercy"]   # para el móvil y la ventana
     cuenta.raw["_mercy_fecha"] = getattr(rsl, "fecha_db", None) if rsl is not None else None

@@ -72,11 +72,37 @@ async function cargar(buf, guardar) {
     $("#ifr").srcdoc = d.informe || "<p style='font-family:sans-serif'>Este archivo no trae informe.</p>";
     prepararFormularios();
     pintarMercy();
+    pintarFusion();
     est.textContent = "Listo.";
   } catch (e) {
     est.textContent = "No se pudo cargar: " + e.message.split("\n").slice(-2).join(" ");
   }
 }
+// ---------------------------------------------------------------- Fusión (lista de RSL Helper)
+function pintarFusion() {
+  const d = (R && R.fusiones) || {};
+  const card = $("#fusion-card");
+  if (!card) return;
+  const fs = d.fusiones || [];
+  card.hidden = !fs.length && !d.aviso;
+  let h = d.aviso ? `<div class="sub">${ESC(d.aviso)}</div>` : "";
+  fs.forEach((f) => {
+    h += `<div><b>${ESC(f.campeon)}</b> · ${ESC(f.tipo)} · ${ESC(f.inicio)} → ${ESC(f.fin)} · <span class="${f.estado === "terminada" ? "nc" : "si"}">${ESC(f.estado)}</span>` +
+      (f.ya_lo_tienes ? ` · <span class="sub">ya lo tienes</span>` : "") + `</div>`;
+    const ver = f.estado === "terminada" ? [] : f.fuentes.filter((x) => x.estado !== "pasada");
+    if (ver.length) {
+      h += `<table><tr><th>Fuente</th><th>Fechas</th><th class="num">Da</th><th></th></tr>`;
+      ver.forEach((x) => h += `<tr><td>${ESC(x.nombre)}<div class="sub">${ESC(x.tipo)}${x.auto ? " · se puede granjear en auto" : ""}</div></td>` +
+        `<td class="sub">${ESC(x.inicio.slice(5))} → ${ESC(x.fin.slice(5))}</td><td class="num">${x.recompensa}</td>` +
+        `<td class="${x.estado === "en curso" ? "si" : "nc"}">${ESC(x.estado)}</td></tr>`);
+      h += `</table>`;
+    }
+    if (f.estado !== "terminada") h += `<div class="sub">Quedan ${f.pendientes} fuentes (${f.recompensa_pendiente} de recompensa).</div>`;
+  });
+  h += `<div class="sub">Datos de la lista de fusiones de RSL Helper${d.fecha_datos ? " (" + ESC(d.fecha_datos) + ")" : ""}. Horas en UTC.</div>`;
+  $("#fusion").innerHTML = h;
+}
+
 // ---------------------------------------------------------------- Mercy (contadores de RSL Helper)
 const FRAG_ES = { Ancient: "Antiguo", Void: "Vacío", Sacred: "Sagrado", Primal: "Primigenio", Prism: "Prisma", Remnant: "Remanente" };
 const RAR_ES = { Epic: "Épico", Legendary: "Legendario", Mythic: "Mítico" };

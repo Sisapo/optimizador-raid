@@ -312,7 +312,8 @@ Es una web instalable que está en la carpeta `movil/` del repositorio y se publ
 4. **Cada vez que analices en el PC**, pulsa **«Actualizar desde Drive»** en el móvil: descarga la versión nueva del mismo archivo.
 5. **Sin conectar Drive**, también vale «Cargar raid_movil.zip» y elegirlo a mano (en iPhone, para ver Drive en Archivos, instala la app Google Drive y actívala en Explorar → ⋯ → Editar).
 6. **Mercy de fragmentos** (Inicio, en el móvil y en la ventana): tiradas desde el último épico/legendario/mítico de cada fragmento (contadores de RSL Helper), probabilidad de la próxima tirada y la tirada en la que llega el garantizado. Reglas de la comunidad: Antiguo/Vacío épico +2 % tras 20, legendario +5 % tras 200; Sagrado +2 % tras 12; Primigenio legendario +1 % tras 75 y mítico +10 % tras 200. Editables en la hoja Mercy de tu configuración.
-7. **Instalarla como app:** Android, botón «Instalar la app» o menú de Chrome → «Instalar aplicación»; iPhone, Compartir → «Añadir a pantalla de inicio». La app instalada tiene su propio almacenamiento: la primera vez vuelve a conectar Drive.
+7. **Fusión** (Inicio): la fusión en curso o la próxima según la lista de RSL Helper (`fusions.json`): tipo, fechas, cada torneo o evento que da fragmentos o puntos, su estado (pasado, en curso, próximo), si se puede granjear en automático y si ya tienes al campeón. Si RSL Helper no trae ninguna en curso, avisa y enseña la última que conoce.
+8. **Instalarla como app:** Android, botón «Instalar la app» o menú de Chrome → «Instalar aplicación»; iPhone, Compartir → «Añadir a pantalla de inicio». La app instalada tiene su propio almacenamiento: la primera vez vuelve a conectar Drive.
 
 La primera carga descarga el motor de Python (unos 10 MB) y después queda guardado. En móviles con poca memoria tarda más.
 
