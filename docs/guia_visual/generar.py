@@ -61,7 +61,7 @@ TEXTOS = {
         "pasos": [
             ("Descarga", "Descarga <b>OptimizadorRAID-Setup.exe</b> (código QR de la portada o enlace de abajo)."),
             ("Instala", "Ábrelo y pulsa <b>Siguiente</b> hasta el final. Trae todo lo necesario: no hace falta instalar Python ni ser administrador."),
-            ("Abre", "Abre <b>Optimizador RAID</b> desde el icono del escritorio. La app se actualiza sola cada vez que la abres."),
+            ("Abre", "Abre <b>Optimizador RAID</b> desde el icono del escritorio. Se actualiza sola una vez al día; para hacerlo al momento, botón <b>Buscar actualizaciones ahora</b> en Analizar."),
         ],
         "smartscreen": "Si Windows dice «Windows protegió su PC»: pulsa <b>Más información → Ejecutar de todas formas</b>. Sale porque el instalador no está firmado con un certificado de pago.",
         "s3": "Analizar tu cuenta",
@@ -136,7 +136,7 @@ TEXTOS = {
         "pasos": [
             ("Download", "Download <b>OptimizadorRAID-Setup.exe</b> (QR code on the cover or link below)."),
             ("Install", "Open it and click <b>Next</b> until it finishes. Everything is included: no Python, no admin rights needed."),
-            ("Open", "Open <b>Optimizador RAID</b> from the desktop icon. It updates itself every time you open it."),
+            ("Open", "Open <b>Optimizador RAID</b> from the desktop icon. It updates itself once a day; to do it right away, press <b>Buscar actualizaciones ahora</b> (check for updates now) in Analizar."),
         ],
         "smartscreen": "If Windows says «Windows protected your PC»: click <b>More info → Run anyway</b>. It appears because the installer isn't signed with a paid certificate.",
         "s3": "Analyse your account",

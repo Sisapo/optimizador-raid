@@ -65,6 +65,26 @@
     sondeo = setInterval(seguir, 1000);
   };
 
+  // ------------------------------------------------------------ Actualizar ahora (como actualizar.bat)
+  $("#pc-actualizar").onclick = async () => {
+    const b = $("#pc-actualizar"), est = $("#pc-act-est");
+    b.disabled = true; est.textContent = "Buscando versión nueva en GitHub…";
+    try {
+      const antes = (await get("/pc/estado")).version;
+      const r = await post("/pc/actualizar");
+      if (!r.ok) { est.textContent = r.error; b.disabled = false; return; }
+      est.textContent = r.salida;
+      if (!r.actualizado) { b.disabled = false; return; }
+      est.textContent = r.salida + " · Reiniciando la app…";
+      for (let i = 0; i < 60; i++) {   // espera a que vuelva con la versión nueva y recarga la ventana
+        await new Promise((ok) => setTimeout(ok, 1000));
+        try { const e = await get("/pc/estado"); if (e.version !== antes) { location.reload(); return; } } catch (x) {}
+      }
+      est.textContent = "Actualizada. Cierra y vuelve a abrir la app si no se recarga sola.";
+    } catch (x) { est.textContent = "No se pudo comprobar: " + x.message; }
+    b.disabled = false;
+  };
+
   // ------------------------------------------------------------ Archivo de Gestal / Xtender / RaidExtractor
   function pintarImport(r) {
     const el = $("#pc-json-est");

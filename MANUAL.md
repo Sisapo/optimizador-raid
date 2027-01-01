@@ -284,7 +284,7 @@ Todo se ajusta en `cuentas/<tu_cuenta>/configuracion.xlsx` (texto azul = editabl
 
 Abre la app con el icono **Optimizador RAID** del escritorio (lo crea `instalar.bat`) o con `abrir_app.bat`. Se abre una ventana con las mismas pestañas que el móvil (Informe, Quimera, Objetivos, Construir, Campeones) y tres más que solo existen en el PC. El Excel se sigue creando en cada análisis. Deja abierta la ventana negra mientras uses la app: es la que calcula.
 
-- **Analizar:** lee tu cuenta de RSL Helper (ábrelo con tu cuenta cargada), calcula todos los modos y actualiza las pestañas, el Excel y el zip del móvil.
+- **Analizar:** lee tu cuenta de RSL Helper (ábrelo con tu cuenta cargada), calcula todos los modos y actualiza las pestañas, el Excel y el zip del móvil. **Buscar actualizaciones ahora** hace lo mismo que `actualizar.bat` sin esperar a la comprobación diaria: si hay versión nueva, la descarga, reinicia la app y recarga la ventana.
 - **Metas:** pones un objetivo y la app sigue tus intentos hasta conseguirlo.
   - Tipos: **Máximo daño** (el listón es tu récord, incluidos los de Batallas_Manuales; cada vez que lo superas, el récord nuevo pasa a ser la meta), **Daño mínimo**, **Ganar la fase** y **Ganar en ≤ N turnos**.
   - Tras cada batalla que grabe RSL Helper, la app dice si la has conseguido y, si no, por qué (quién murió, cuánto hizo cada uno) y qué cambiar (estadísticas que faltan, logros sin cubrir). Se refresca sola cada 20 segundos.

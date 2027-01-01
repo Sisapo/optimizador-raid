@@ -9,6 +9,7 @@ lo hace el Python del PC y tiene pestañas que solo existen en el PC:
 La app no juega, no equipa y no vende sin tu SI: tú haces cada acción en el juego o en RSL Helper.
 """
 import glob
+import io
 import json
 import os
 import shutil
@@ -337,6 +338,8 @@ class Manejador(SimpleHTTPRequestHandler):
                 return self._json({"ok": r.returncode == 0, "salida": (r.stdout + r.stderr)[-3000:]})
             if ruta == "/pc/importar":
                 return self._json(importar_guardar(d.get("nombre") or "cuenta.json", d.get("datos") or ""))
+            if ruta == "/pc/actualizar":
+                return self._json(actualizar_ahora(self.server))
             if ruta == "/pc/abrir":
                 return self._json({"ok": abrir_carpeta(d.get("que"))})
             if ruta == "/pc/ver_pieza":
@@ -425,6 +428,40 @@ def _actualizar_al_abrir():
         return False
 
 
+def actualizar_ahora(srv):
+    """Botón «Buscar actualizaciones ahora»: lo mismo que actualizar.bat (sin esperar a la comprobación diaria).
+    Si hay versión nueva, la app se reinicia sola en la misma dirección y la ventana se recarga."""
+    import contextlib
+    from . import actualizaciones
+    a = ESTADO["analisis"]
+    if a and not a.fin:
+        return {"ok": False, "error": "Espera a que termine el análisis"}
+    salida = io.StringIO()
+    with contextlib.redirect_stdout(salida):
+        try:
+            sys.path.insert(0, BASE)
+            import optimizador
+            aj = optimizador._ajustes_guardados()
+        except Exception:
+            aj = {}
+        aj = dict(aj, actualizar_automaticamente="SI")
+        cambiado = bool(actualizaciones.actualizar(BASE, os.path.join(BASE, "datos"), aj, auto=False,
+                                                   preguntar=lambda _texto: "SI"))
+    texto = salida.getvalue().strip()
+    if cambiado:
+        puerto = srv.server_address[1]
+
+        def reiniciar():
+            time.sleep(1.0)
+            srv.shutdown()
+            srv.server_close()
+            subprocess.Popen([sys.executable, "-m", "raidopt.escritorio", "--sin-actualizar", "--sin-ventana",
+                              "--puerto", str(puerto)], cwd=BASE,
+                             creationflags=0x08000000 if os.name == "nt" else 0)
+        threading.Thread(target=reiniciar, daemon=True).start()
+    return {"ok": True, "actualizado": cambiado, "salida": texto or ("Actualizada" if cambiado else "Ya está al día")}
+
+
 def _puerto_libre():
     s = socket.socket()
     s.bind(("127.0.0.1", 0))
@@ -463,14 +500,23 @@ def main(abrir=True, puerto=None, actualizar=True):
         subprocess.Popen([sys.executable, "-m", "raidopt.escritorio", "--sin-actualizar"], cwd=BASE)
         return
     puerto = puerto or _puerto_libre()
-    srv = ThreadingHTTPServer(("127.0.0.1", puerto), Manejador)
+    srv = None
+    for _ in range(40):  # al reiniciar tras actualizar, el puerto tarda un momento en quedar libre
+        try:
+            srv = ThreadingHTTPServer(("127.0.0.1", puerto), Manejador)
+            break
+        except OSError:
+            time.sleep(0.5)
+    if srv is None:
+        srv = ThreadingHTTPServer(("127.0.0.1", _puerto_libre()), Manejador)
+        puerto = srv.server_address[1]
     with open(ARCHIVO_PUERTO, "w") as f:
         f.write(str(puerto))
     url = "http://127.0.0.1:%d/index.html" % puerto
     print("Optimizador RAID abierto en %s" % url)
     if abrir:
         threading.Timer(0.5, _abrir_ventana, [url]).start()
-        threading.Thread(target=_vigilar, args=(srv,), daemon=True).start()
+    threading.Thread(target=_vigilar, args=(srv,), daemon=True).start()
     try:
         srv.serve_forever()
     except KeyboardInterrupt:
@@ -479,4 +525,5 @@ def main(abrir=True, puerto=None, actualizar=True):
 
 if __name__ == "__main__":
     os.chdir(BASE)
-    main(actualizar="--sin-actualizar" not in sys.argv)
+    _p = int(sys.argv[sys.argv.index("--puerto") + 1]) if "--puerto" in sys.argv else None
+    main(abrir="--sin-ventana" not in sys.argv, puerto=_p, actualizar="--sin-actualizar" not in sys.argv)
