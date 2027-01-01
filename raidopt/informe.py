@@ -512,7 +512,9 @@ def _hoja_quimera(wb, extras):
             if real:
                 _celda(ws, r, 4, real["reparto"].get(c.id, 0), "0.0%")
                 if c.id in b.get("protegidos", ()):
-                    _celda(ws, r, 5, "Hace al menos el 15 % del daño: no se propone cambiarlo")
+                    _celda(ws, r, 5, "Hace al menos el 15 % del daño: no se propone cambiarlo"
+                           if real["reparto"].get(c.id, 0) >= 0.15 else
+                           "Imprescindible (Ajustes → quimera_imprescindibles): no se propone cambiarlo")
             r += 1
         if real:
             _celda(ws, r, 1, "(Veneno, Quemadura y golpes en el turno del jefe)")
