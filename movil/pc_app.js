@@ -15,8 +15,18 @@
     "<h2 style='color:var(--txt)'>Versión de escritorio</h2><p>Analiza tu cuenta en la pestaña <b>Analizar</b>. El resto de pestañas usan el último análisis. " +
     "En <b>Metas</b> pones un objetivo y la app sigue tus intentos hasta conseguirlo; en <b>Limpieza</b> apruebas lo que se vende.</p>" +
     "<p>La app no juega, no equipa y no vende sin tu SI. Para repetir batallas usa la Multi-Battle del propio juego.</p>");
-  const recargar = () => cargar(new ArrayBuffer(8), false).then(llenarModos);
+  const recargar = () => cargar(new ArrayBuffer(8), false).then(() => {
+    llenarModos();
+    if (!R) document.querySelector('#tabs button[data-t="analizar"]').click();  // sin análisis todavía: empieza aquí
+  });
   recargar();
+  // Latido: mientras la ventana esté abierta la app sigue en marcha; al cerrarla, se cierra sola
+  const latir = () => fetch("/pc/latido").catch(() => {});
+  latir(); setInterval(latir, 10000);
+  document.querySelectorAll("[data-abrir]").forEach((b) => b.onclick = async () => {
+    const r = await post("/pc/abrir", { que: b.dataset.abrir });
+    if (!r.ok) b.textContent = "No existe todavía";
+  });
 
   // ------------------------------------------------------------ estado y análisis
   async function estado() {

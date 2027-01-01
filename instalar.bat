@@ -1,7 +1,9 @@
 @echo off
 chcp 65001 >nul
+set "PY=python"
+if exist "%~dp0python\python.exe" set "PY=%~dp0python\python.exe"
 echo Instalando dependencias...
-python -m pip install -r "%~dp0requirements.txt"
+"%PY%" -m pip install -r "%~dp0requirements.txt"
 if errorlevel 1 (echo. & echo No se encontro Python. Instalalo desde python.org marcando "Add Python to PATH". & pause & exit /b 1)
 echo.
 echo Creando el acceso directo "Optimizador RAID" en el escritorio...

@@ -4,14 +4,23 @@ Te dice **qué equipo llevar en cada modo de RAID: Shadow Legends, qué equipami
 
 Es de **solo lectura**: no juega, no toca el juego y no vende nada sin que tú lo apruebes.
 
-## Instalación (una sola vez)
+## Instalación (un solo paso)
+
+1. **Descarga el instalador:** [**OptimizadorRAID-Setup.exe**](https://github.com/Sisapo/optimizador-raid/releases/latest/download/OptimizadorRAID-Setup.exe)
+2. Ábrelo y pulsa **Siguiente** hasta terminar. Trae todo lo necesario: **no hace falta instalar Python** ni permisos de administrador.
+   - Si Windows avisa «Windows protegió su PC»: pulsa **Más información → Ejecutar de todas formas** (el instalador no está firmado con certificado de pago).
+3. Abre **Optimizador RAID** desde el icono del escritorio y pulsa **Analizar mi cuenta**.
+
+Para leer tu cuenta necesitas **RSL Helper** abierto con tu cuenta. **¿No usas RSL Helper?** Exporta tu cuenta a JSON con **Gestal Raid Extractor**, **Xtender** o **RaidExtractor** y déjala en la carpeta **importar** (botón «Carpeta importar» de la app).
+
+La app **se actualiza sola** cada vez que la abres. Para desinstalarla: Configuración de Windows → Aplicaciones → Optimizador RAID. Tus datos (carpetas `cuentas` e `informes`) no se borran.
+
+<details><summary>Instalación manual (sin instalador, para quien ya tiene Python)</summary>
 
 1. Instala **Python** desde [python.org](https://www.python.org/downloads/) y marca **«Add Python to PATH»**.
-2. Instala **RSL Helper** y abre tu cuenta en él (es de donde la app lee tus datos).
-3. Descarga la app: botón verde **Code → Download ZIP** en esta página, y descomprímela donde quieras.
-4. Haz doble clic en **`instalar.bat`**.
-
-La app **se actualiza sola** cada vez que la abres.
+2. Botón verde **Code → Download ZIP** en esta página, y descomprímela donde quieras.
+3. Doble clic en **`instalar.bat`**: instala lo necesario y crea el icono «Optimizador RAID» en el escritorio.
+</details>
 
 ## Uso
 

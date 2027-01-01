@@ -37,7 +37,8 @@ self.onmessage = async (ev) => {
   } catch (e) { self.postMessage({ id, ok: false, error: String(e) }); }
 };'''
 
-ESTADO = {"cargado": None, "analisis": None}
+ESTADO = {"cargado": None, "analisis": None, "latido": None, "inicio": time.time()}
+ARCHIVO_PUERTO = os.path.join(tempfile.gettempdir(), "optimizador_raid_puerto.txt")
 BLOQUEO = threading.Lock()
 
 
@@ -240,6 +241,9 @@ class Manejador(SimpleHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(b)
             return
+        if ruta == "/pc/latido":  # la ventana avisa de que sigue abierta; sin latidos, la app se cierra sola
+            ESTADO["latido"] = time.time()
+            return self._json({"ok": True})
         if ruta == "/pc/estado":
             from . import rsl_vivo
             from . import __version__ as ver
@@ -299,6 +303,8 @@ class Manejador(SimpleHTTPRequestHandler):
                                    env=dict(os.environ, PYTHONIOENCODING="utf-8"),
                                    creationflags=0x08000000 if os.name == "nt" else 0)
                 return self._json({"ok": r.returncode == 0, "salida": (r.stdout + r.stderr)[-3000:]})
+            if ruta == "/pc/abrir":
+                return self._json({"ok": abrir_carpeta(d.get("que"))})
             if ruta == "/pc/ver_pieza":
                 from . import rsl_vivo
                 rsl_vivo.ver_pieza(int(d["id"]))
@@ -314,6 +320,72 @@ class Manejador(SimpleHTTPRequestHandler):
         except Exception as ex:
             return self._json({"ok": False, "error": str(ex)})
         self._json({"ok": False, "error": "ruta desconocida"}, 404)
+
+
+def abrir_carpeta(que):
+    """Abre en el Explorador la carpeta importar / informes / tu cuenta, o el último Excel."""
+    if que == "excel":
+        xs = sorted(glob.glob(os.path.join(BASE, "informes", "Informe_RAID_*.xlsx")), key=os.path.getmtime)
+        ruta = xs[-1] if xs else None
+    elif que == "cuenta":
+        ruta = _cuenta_carpeta()
+    elif que in ("importar", "informes"):
+        ruta = os.path.join(BASE, que)
+        os.makedirs(ruta, exist_ok=True)
+    else:
+        ruta = None
+    if not ruta or not os.path.exists(ruta):
+        return False
+    if os.name == "nt":
+        os.startfile(ruta)
+    else:
+        subprocess.Popen(["xdg-open", ruta])
+    return True
+
+
+def _vigilar(srv):
+    """Cierra la app cuando ya no hay ninguna ventana abierta (sin latidos) y no hay un análisis en marcha."""
+    while True:
+        time.sleep(10)
+        a = ESTADO["analisis"]
+        if a and not a.fin:
+            continue
+        ult = ESTADO["latido"]
+        if (ult is None and time.time() - ESTADO["inicio"] > 180) or (ult and time.time() - ult > 45):
+            try:
+                os.remove(ARCHIVO_PUERTO)
+            except OSError:
+                pass
+            srv.shutdown()
+            return
+
+
+def _ya_abierta():
+    """Si la app ya está abierta, devuelve su dirección (para no abrir dos servidores)."""
+    try:
+        with open(ARCHIVO_PUERTO) as f:
+            puerto = int(f.read().strip())
+        import urllib.request
+        urllib.request.urlopen("http://127.0.0.1:%d/pc/latido" % puerto, timeout=2).read()
+        return "http://127.0.0.1:%d/index.html" % puerto
+    except Exception:
+        return None
+
+
+def _actualizar_al_abrir():
+    """Actualización automática (como los .bat). Devuelve True si ha cambiado algo."""
+    try:
+        from . import actualizaciones
+        aj = {}
+        try:
+            sys.path.insert(0, BASE)
+            import optimizador
+            aj = optimizador._ajustes_guardados()
+        except Exception:
+            pass
+        return bool(actualizaciones.actualizar(BASE, os.path.join(BASE, "datos"), aj, auto=True))
+    except Exception:
+        return False
 
 
 def _puerto_libre():
@@ -343,13 +415,25 @@ def _abrir_ventana(url):
     webbrowser.open(url)
 
 
-def main(abrir=True, puerto=None):
+def main(abrir=True, puerto=None, actualizar=True):
+    url = _ya_abierta()
+    if url:
+        if abrir:
+            _abrir_ventana(url)
+        return
+    if actualizar and _actualizar_al_abrir():
+        # Versión nueva descargada: se vuelve a arrancar para usarla
+        subprocess.Popen([sys.executable, "-m", "raidopt.escritorio", "--sin-actualizar"], cwd=BASE)
+        return
     puerto = puerto or _puerto_libre()
     srv = ThreadingHTTPServer(("127.0.0.1", puerto), Manejador)
+    with open(ARCHIVO_PUERTO, "w") as f:
+        f.write(str(puerto))
     url = "http://127.0.0.1:%d/index.html" % puerto
-    print("Optimizador RAID abierto en %s (cierra esta ventana para salir)" % url)
+    print("Optimizador RAID abierto en %s" % url)
     if abrir:
         threading.Timer(0.5, _abrir_ventana, [url]).start()
+        threading.Thread(target=_vigilar, args=(srv,), daemon=True).start()
     try:
         srv.serve_forever()
     except KeyboardInterrupt:
@@ -357,4 +441,5 @@ def main(abrir=True, puerto=None):
 
 
 if __name__ == "__main__":
-    main()
+    os.chdir(BASE)
+    main(actualizar="--sin-actualizar" not in sys.argv)

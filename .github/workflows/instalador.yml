@@ -1,0 +1,64 @@
+# Crea el instalador de Windows (OptimizadorRAID-Setup.exe) con su propio Python dentro y lo publica como
+# «Release» en GitHub cada vez que cambia la versión (raidopt/__init__.py). También se puede lanzar a mano.
+name: Instalador de Windows
+
+on:
+  push:
+    branches: [main]
+    paths: ["raidopt/__init__.py", "instalador/**", ".github/workflows/instalador.yml", "requirements.txt"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  instalador:
+    runs-on: windows-latest
+    env:
+      PY_VERSION: "3.12.8"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Versión de la app
+        id: ver
+        shell: pwsh
+        run: |
+          $v = (Select-String -Path raidopt/__init__.py -Pattern '__version__ = "(.+)"').Matches[0].Groups[1].Value
+          "version=$v" >> $env:GITHUB_OUTPUT
+
+      - name: Preparar la app y su Python
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          New-Item -ItemType Directory paquete | Out-Null
+          # Código de la app (lo mismo que descarga el actualizador automático)
+          git archive --format=zip -o app.zip HEAD
+          Expand-Archive app.zip -DestinationPath paquete
+          Remove-Item -Recurse -Force paquete/.github, paquete/pruebas -ErrorAction SilentlyContinue
+          # Python «embeddable» oficial, con site-packages y pip para que la app pueda actualizar sus dependencias
+          Invoke-WebRequest "https://www.python.org/ftp/python/$env:PY_VERSION/python-$env:PY_VERSION-embed-amd64.zip" -OutFile py.zip
+          Expand-Archive py.zip -DestinationPath paquete/python
+          $pth = Get-ChildItem paquete/python -Filter "python*._pth" | Select-Object -First 1
+          Set-Content $pth.FullName "python312.zip`r`n.`r`nLib\site-packages`r`n..`r`nimport site"
+          Invoke-WebRequest "https://bootstrap.pypa.io/get-pip.py" -OutFile get-pip.py
+          paquete/python/python.exe get-pip.py --no-warn-script-location
+          paquete/python/python.exe -m pip install --no-warn-script-location -r requirements.txt
+          # Comprobación: la app arranca con este Python
+          paquete/python/python.exe -c "import sys; sys.path.insert(0, 'paquete'); import raidopt, raidopt.escritorio, openpyxl, websocket; print('OK', raidopt.__version__)"
+
+      - name: Compilar el instalador
+        shell: pwsh
+        run: |
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DVersion=${{ steps.ver.outputs.version }}" instalador\optimizador.iss
+
+      - name: Publicar en Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.ver.outputs.version }}
+          name: Optimizador RAID ${{ steps.ver.outputs.version }}
+          make_latest: true
+          body: |
+            **Descarga `OptimizadorRAID-Setup.exe`, ábrelo y sigue el asistente.** Trae todo lo necesario (no hace falta instalar Python).
+            Si Windows avisa «Windows protegió su PC», pulsa «Más información» → «Ejecutar de todas formas» (el instalador no está firmado).
+            La app se actualiza sola al abrirla.
+          files: salida/OptimizadorRAID-Setup.exe
