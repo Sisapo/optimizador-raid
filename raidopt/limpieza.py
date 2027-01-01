@@ -46,7 +46,7 @@ def candidatos(cuenta, conf, inventario, formaciones, rsl=None):
     # ---- artefactos
     for x in inventario:
         a = x["artefacto"]
-        if a.get("_portador") or a["id"] in art_bloq:
+        if a.get("_portador") or a["id"] in art_bloq or x.get("en_plan"):   # las piezas de tus planes no se venden
             continue
         nset, prin, subs, rango = desc_artefacto(a, cuenta)
         motivo = None

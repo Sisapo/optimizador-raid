@@ -407,11 +407,34 @@ def analizar(interactivo):
     for p in planes_construir:
         print("  Construir %s: %s" % (p["fila"]["campeon"], p.get("error") or (
             "VIDA %d, VEL %d%s" % (p["stats"]["HP"], p["stats"]["VEL"], "" if p["cumple"] else " (NO llega a los mínimos)"))))
+    # Piezas que usan tus planes (Construir y Equipamiento): no se venden y se proponen subir a +16
+    en_planes = {}
+    for p in planes_construir:
+        for a in p.get("piezas") or []:
+            en_planes.setdefault(a.get("id"), "el plan de %s (Construir)" % p["fila"]["campeon"])
+    for r in eqp or []:
+        if r.get("cambia"):
+            for mv in r.get("movimientos") or []:
+                en_planes.setdefault(mv["artefacto"].get("id"), "la propuesta de equipo de %s (%s)" % (
+                    r["campeon"].nombre, r["modo"]["nombre"] if isinstance(r.get("modo"), dict) else r.get("modo")))
+    subir = {}
+    for f in forms:
+        if f.get("fijo"):
+            for c in f["equipo"]:
+                subir.setdefault(c.id, "tu equipo de %s" % f["modo"]["nombre"])
+    # Campo de Pruebas (rotación que apuntas en la hoja Campo_Pruebas)
+    from raidopt import pruebas
+    try:
+        campo = pruebas.analizar(cuenta, conf)
+    except Exception as ex:
+        print("  [AVISO] Campo de Pruebas no disponible: %s" % ex)
+        campo = None
     extras = {
+        "campo_pruebas": campo,
         "construir": planes_construir, "quimera": bloques_q, "objetivos": filas_obj,
         "cambios": cambios,
         "danio": historial.registrar_batalla(carpeta, cuenta.raw, cuenta.tipos_heroe),
-        "inventario": artefactos.revisar_inventario(cuenta, conf.reglas_art),
+        "inventario": artefactos.revisar_inventario(cuenta, conf.reglas_art, en_planes, subir),
         "mercy": artefactos.mercy(rsl.mercy if rsl is not None and rsl.ok else [], conf.mercy),
         "calibracion": calibracion,
         "rsl": rsl if rsl is not None and rsl.ok else None,

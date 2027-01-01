@@ -171,6 +171,17 @@ Después propone cambios de 1 o 2 campeones que suman logros sin perder quién r
 
 Los atacantes salen del daño real de tus partidas si las hay. Si no las hay, salen del daño que estima la app, sin contar a quien protege o resucita al equipo; el segundo atacante solo cuenta si pega al menos la mitad que el primero. Los planes automáticos se hacen solo para la dificultad de Quimera que juegas. Si tienes varias copias de un campeón, la app usa la más trabajada. Con `Ajustes → construir_quimera = SI`, los de tu equipo fijo de Quimera que no llegan a su PREC o van sin equipar reciben un plan pieza a pieza en la hoja `Construir`. Ese plan nunca les baja la VEL que ya tienen. Se hace para cada equipo fijo de Quimera, incluidos los de `_LOGROS`, y los cinco de un mismo equipo nunca se reparten la misma pieza. Con `Ajustes → construir_quimera_de_todos = SI`, el plan puede quitar piezas a cualquiera menos a sus compañeros de equipo: guardas en el juego el equipo de los demás y lo cambias antes de jugar.
 
+**Campo de Pruebas (hoja `Campo_Pruebas`).** Es la mazmorra rotativa de la actualización 11.70.
+- **Cómo es:** cada rotación dura unas 4 semanas y tiene 9 parejas de jefes que ya existen, repetidas 3 veces con más dificultad. Los campeones del grupo principal de la rotación multiplican la puntuación x9 y los del secundario x1,5 (guía de HellHades, servidor de pruebas).
+- **Qué apuntas tú:** los grupos y las parejas de jefes, en la hoja `Campo_Pruebas` de tu configuración. No vienen en los datos del juego de RSL Helper.
+- **Qué hace la app:** para cada pareja busca el equipo con más campeones de los grupos, siempre que aguante y pegue al menos el 60 % de lo que daría tu mejor equipo sin multiplicadores. Usa los requisitos que la app ya tiene para esos jefes: por ejemplo, Rey Escarabajo = Doom Tower · Borgoth.
+- **Resultado:** te dice qué falta para cada pareja y qué campeones de los grupos no tienes.
+
+**Subir y vender equipo (`Artefactos_Revision` y `limpieza.xlsx`).**
+- Las piezas que usa algún plan (hoja Construir o propuestas de Equipamiento) nunca se proponen vender. Si no están a +16, salen como MEJORAR, con el plan que las usa.
+- Las piezas de 5★ o más que llevan los campeones de tus equipos fijos por debajo de +16 salen como MEJORAR.
+- La venta sigue igual: tú apruebas con SI en `limpieza.xlsx` y `vender_aprobados_rslhelper.bat` solo se lo pasa a RSL Helper.
+
 **Campeones sin equipar.** La app solo propone (en equipos y sustituciones) campeones con los 6 artefactos principales puestos; ajuste `piezas_minimas_propuesta`. Los de tus equipos se analizan siempre.
 
 **Construir un campeón.** Hoja `Construir` de tu configuración: campeón, stats a maximizar por orden, mínimos medidos en la zona del modo (`PREC>=410`, o `VEL>Androc` = más rápido que ese campeón en la misma zona) , modos o campeones cuyas piezas no se tocan y, si quieres, un set obligatorio (`Protection` = las 9 piezas de ese set). El informe (hoja `Construir`) da el mejor equipo con todo tu inventario y las piezas de los demás, pieza a pieza y de quién sale cada una. Viene con Pelops en Protection de 9 piezas: más rápido que Androc, PREC 410 y máxima VIDA y RES, sin tocar tu equipo de Hydra Pesadilla.

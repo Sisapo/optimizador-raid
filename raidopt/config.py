@@ -400,7 +400,8 @@ REGLAS_LIMPIEZA = [
     ("dias_obsoleto", 180, "Artefacto libre que nadie ha equipado en estos días (dato de RSL Helper) = obsoleto"),
 ]
 CUENTA_HOJAS = ("GranSalon_Niveles", "Bonos_Zona", "Guardianes", "Reliquias", "Ajustes_Campeon", "Equipos_Fijos",
-                "Batallas_Manuales", "Piedras", "Stats_Juego", "Talentos", "Construir", "Automatico")
+                "Batallas_Manuales", "Piedras", "Stats_Juego", "Talentos", "Construir", "Automatico",
+                "Campo_Pruebas")
 
 
 def _cabecera(ws, titulos, anchos):
@@ -490,6 +491,27 @@ def _hoja_automatico(wb, filas=None):
             value="Lo que tienes puesto en el automático del juego (Abrir con, prioridades y habilidades desactivadas). "
                   "La app no lo cambia en el juego: lo muestra junto a cada equipo en Formaciones y en el informe para el "
                   "móvil. Habilidades: A1, A2, A3, A4… (A4 = Metamorph u otra cuarta habilidad).").font = Font(name=F, italic=True)
+    return ws
+
+
+CAMPO_PRUEBAS = [
+    ("EJEMPLO PRINCIPAL", "Vallaryn", "", "Campeones del grupo PRINCIPAL de la rotación (x9): uno por fila"),
+    ("EJEMPLO SECUNDARIO", "Pelops the Victor", "", "Grupo SECUNDARIO (x1,5): el principal de la rotación anterior"),
+    ("EJEMPLO JEFES", "Sand Devil", "Scarab King", "Cada pareja de jefes de la rotación (9 por rotación)"),
+]
+
+
+def _hoja_campo_pruebas(wb, filas=None):
+    ws = wb.create_sheet("Campo_Pruebas")
+    _cabecera(ws, ["Tipo (PRINCIPAL, SECUNDARIO o JEFES)", "Campeón o jefe 1", "Jefe 2", "Nota"], [30, 28, 24, 80])
+    lista = CAMPO_PRUEBAS if filas is None else filas
+    for r, x in enumerate(lista, 2):
+        _fila(ws, r, x)
+    ws.cell(row=len(lista) + 3, column=1,
+            value="Campo de Pruebas (Champion Proving Grounds): apunta los campeones de los grupos de la rotación "
+                  "actual y las parejas de jefes, tal como los ves en el juego. Quita «EJEMPLO » para que cuenten. "
+                  "La app propone, para cada pareja, el equipo con más campeones de los grupos que aguante.").font = \
+        Font(name=F, italic=True)
     return ws
 
 
@@ -614,6 +636,9 @@ def asegurar_hojas(ruta):
     if "Automatico" not in wb.sheetnames:
         _hoja_automatico(wb)
         nuevas.append("Automatico")
+    if "Campo_Pruebas" not in wb.sheetnames:
+        _hoja_campo_pruebas(wb)
+        nuevas.append("Campo_Pruebas")
     elif not wb["Construir"].cell(row=1, column=6).value:
         c6 = wb["Construir"].cell(row=1, column=6, value="Set obligatorio (nombre en inglés, ej. Protection = las 9 piezas de ese set)")
         c6.font, c6.fill = NEGRITA, CAB
@@ -1095,6 +1120,19 @@ class Config:
                 self.automatico.append({"modo": str(r[0]).strip().upper(), "campeon": str(r[1]).strip(),
                                         "abrir": str(r[2] or "").strip(), "p": [str(x).strip() for x in r[3:6] if x],
                                         "no_usar": str(r[6] or "").strip(), "nota": str(r[7] or "").strip()})
+        self.campo_pruebas = {"principal": [], "secundario": [], "jefes": []}
+        if "Campo_Pruebas" in wb.sheetnames:
+            for r in filas("Campo_Pruebas"):
+                r = list(r) + [None] * 4
+                tipo = str(r[0] or "").strip().upper()
+                if not r[1] or tipo.startswith(("EJEMPLO", "CAMPO DE PRUEBAS")):
+                    continue
+                if tipo.startswith("PRIN"):
+                    self.campo_pruebas["principal"].append(str(r[1]).strip())
+                elif tipo.startswith("SEC"):
+                    self.campo_pruebas["secundario"].append(str(r[1]).strip())
+                elif tipo.startswith("JEF") and r[2]:
+                    self.campo_pruebas["jefes"].append((str(r[1]).strip(), str(r[2]).strip()))
         self.construir = []
         if "Construir" in wb.sheetnames:
             lista = lambda x: [t.strip() for t in str(x or "").replace(",", ";").split(";") if t.strip()]

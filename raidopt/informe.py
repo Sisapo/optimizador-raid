@@ -298,6 +298,7 @@ def _hojas_extra(wb, cuenta, extras):
     _hoja_duplicados(wb, cuenta)
     _hoja_datos_juego(wb, cuenta)
     _hoja_quimera(wb, extras)
+    _hoja_campo_pruebas(wb, extras)
     _hoja_objetivos(wb, extras)
     _hoja_construir(wb, cuenta, extras)
     _hoja_arena(wb, extras)
@@ -544,6 +545,49 @@ def _hoja_quimera(wb, extras):
             r += 1
         r += 2
     ws.freeze_panes = "A2"
+
+
+def _hoja_campo_pruebas(wb, extras):
+    """Campo de Pruebas: equipo por pareja de jefes con el máximo de campeones de los grupos de la rotación."""
+    cp = extras.get("campo_pruebas")
+    if not cp:
+        return
+    ws = wb.create_sheet("Campo_Pruebas")
+    for col, w in zip("ABCDE", (34, 62, 12, 14, 80)):
+        ws.column_dimensions[col].width = w
+    r = 1
+    _celda(ws, r, 1, "Campo de Pruebas: los campeones del grupo PRINCIPAL multiplican la puntuación x9 y los del "
+           "SECUNDARIO x1,5 (guía de HellHades, servidor de pruebas). Grupos y jefes: hoja Campo_Pruebas de tu "
+           "configuración.", bold=True)
+    r += 2
+    _cab(ws, r, ["Jefes", "Equipo propuesto (multiplicador)", "Aguante/daño", "Sin grupos", "Avisos"])
+    r += 1
+    for x in cp["resultados"]:
+        _celda(ws, r, 1, " + ".join(x["jefes"]))
+        if x.get("error"):
+            _celda(ws, r, 2, x["error"], fill=ROJO)
+            r += 1
+            continue
+        _celda(ws, r, 2, ", ".join("%s (x%s)" % (c.nombre, ("%g" % x["mult"][c.id]).replace(".", ","))
+                                   for c in x["equipo"]))
+        _celda(ws, r, 3, x["ratio"], "0%")
+        _celda(ws, r, 4, ", ".join(c.nombre for c in x["referencia"]))
+        _celda(ws, r, 5, "; ".join(x["faltan"]) or "—", fill=ROJO if x["faltan"] else None)
+        r += 1
+    r += 1
+    _celda(ws, r, 1, "Aguante/daño: puntuación de la app para esos jefes comparada con el mejor equipo de tu cuenta sin "
+           "multiplicadores (columna «Sin grupos»); se exige al menos el 60 %. Modos usados para cada jefe: los de la "
+           "app (p. ej. Rey Escarabajo = Doom Tower · Borgoth).")
+    ws.cell(row=r, column=1).font = Font(name=F, italic=True)
+    if cp["no_tiene"]:
+        r += 2
+        _celda(ws, r, 1, "De los grupos no tienes (o están por debajo del nivel mínimo):", bold=True)
+        r += 1
+        for g, n in cp["no_tiene"]:
+            _celda(ws, r, 1, g)
+            _celda(ws, r, 2, n)
+            r += 1
+    ws.freeze_panes = "A4"
 
 
 def _hoja_objetivos(wb, extras):

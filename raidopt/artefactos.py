@@ -45,8 +45,13 @@ def _dias_desde(fecha):
         return None
 
 
-def revisar_inventario(cuenta, reglas):
+def revisar_inventario(cuenta, reglas, en_planes=None, subir_equipados=None):
+    """en_planes: {id de artefacto: texto} de las piezas que usa algún plan (Construir, Equipamiento): no se venden y,
+    si no están a +16, se proponen MEJORAR. subir_equipados: {id de campeón: texto} de los campeones de tus equipos
+    fijos: sus piezas de 5★ o más por debajo de +16 se proponen MEJORAR."""
     nombre_de = cuenta.nombre_de
+    en_planes = en_planes or {}
+    subir_equipados = subir_equipados or {}
     out = []
     for a in cuenta.artefactos.values():
         ranura = a.get("kind")
@@ -56,7 +61,14 @@ def revisar_inventario(cuenta, reglas):
         prin = _clave(a.get("primaryBonus") or {})
         punt = puntuar(a, reglas)
         vel_sub = any(_clave(b) == "VEL" for b in a.get("secondaryBonuses") or [])
-        if a.get("_portador"):
+        if a.get("id") in en_planes and nivel < 16:
+            decision, motivo = "MEJORAR", "Súbelo a +16: lo usa %s" % en_planes[a["id"]]
+        elif a.get("id") in en_planes:
+            decision, motivo = "GUARDAR", "Lo usa %s" % en_planes[a["id"]]
+        elif a.get("_portador") in subir_equipados and nivel < 16 and rango >= 5 and ranura not in ACCESORIOS:
+            decision, motivo = "MEJORAR", "Equipado en %s (%s) a +%d: súbelo a +16" % (
+                nombre_de.get(a["_portador"], "un campeón"), subir_equipados[a["_portador"]], nivel)
+        elif a.get("_portador"):
             decision, motivo = "GUARDAR", "Equipado en " + nombre_de.get(a["_portador"], "un campeón")
         elif _dias_desde(a.get("_ultimo_uso")) is not None and _dias_desde(a["_ultimo_uso"]) <= reglas.get("dias_uso_reciente", 30):
             decision, motivo = "GUARDAR", ("Usado hace %d días (RSL Helper): puede estar en un equipo guardado del "
@@ -74,7 +86,7 @@ def revisar_inventario(cuenta, reglas):
         else:
             decision, motivo = "VENDER", "Secundarias flojas (%.0f)" % punt
         out.append({"artefacto": a, "ranura": ranura, "rango": rango, "nivel": nivel, "principal": prin,
-                    "puntuacion": punt, "decision": decision, "motivo": motivo,
+                    "puntuacion": punt, "decision": decision, "motivo": motivo, "en_plan": a.get("id") in en_planes,
                     "accesorio": ranura in ACCESORIOS})
     return out
 
