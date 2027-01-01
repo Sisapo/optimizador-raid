@@ -200,12 +200,21 @@ $("#q-ir").onclick = async () => {
       d.logros.filter((x) => x.forma === forma).forEach((x) => {
         const est = x.estado === "SI" ? `<span class="si">✔${x.aprox ? " aprox." : ""}</span>` :
           x.estado === "NO" ? `<span class="no">✘</span>` : `<span class="nc">?</span>`;
-        h += `<tr><td>${est}</td><td>${ESC(x.texto)}<div class="sub">${ESC(x.estado === "NO" ? "Falta: " + x.necesita : (x.quien || x.necesita))}</div></td></tr>`;
+        const hecho = x.conseguido === true ? ` <span class="si">· conseguido</span>` : x.conseguido === false && x.estado === "SI" ? ` <span class="nc">· no conseguido en tu última partida</span>` : "";
+        const caja = window.RAID_PC ? `<br><label class="sub" style="display:inline-flex;gap:4px;align-items:center"><input type="checkbox" class="q-hecho" data-l="${ESC(forma + " " + x.n)}"${x.conseguido ? " checked" : ""} style="width:auto">conseguido</label>` : "";
+        h += `<tr><td>${est}${caja}</td><td><b>${ESC(x.juego || "")}</b> ${ESC(x.texto)}${hecho}<div class="sub">${ESC(x.estado === "NO" ? "Falta: " + x.necesita : (x.quien || x.necesita))}</div></td></tr>`;
       });
       h += "</table></div>";
     }
-    h += `<div class="sub">«Cubierto» = alguien del equipo tiene lo que pide el logro; si el perjuicio no entra (PREC) o no se usa a tiempo, no se completa. «?» = no se puede comprobar por habilidades.</div>`;
+    h += `<div class="sub">«Cubierto» = alguien del equipo tiene lo que pide el logro; si el perjuicio no entra (PREC) o no se usa a tiempo, no se completa. «?» = no se puede comprobar por habilidades. «#1 Fácil»… es como lo llama el juego (Ram Form Trials #1, Easy…).</div>`;
+    if (window.RAID_PC) h += `<div class="card"><button class="p" id="q-guardar">Guardar los logros conseguidos en mi última partida</button><div class="sub">Marca los que salen en «Completed Trials» del resultado del juego. La app los compara con lo que predijo.</div><div class="estado" id="q-g-est"></div></div>`;
     $("#q-res").innerHTML = h;
+    const g = $("#q-guardar");
+    if (g) g.onclick = async () => {
+      const logros = [...document.querySelectorAll(".q-hecho:checked")].map((x) => x.dataset.l);
+      const r = await fetch("/pc/quimera_conseguidos", { method: "POST", body: JSON.stringify({ dif: parseInt($("#q-dif").value), equipo: d.equipo, logros }) }).then((x) => x.json());
+      $("#q-g-est").textContent = r.ok ? `Guardado (${logros.length} logros). Se verá en el próximo análisis.` : r.error;
+    };
     $("#q-est").textContent = "";
   } catch (e) { $("#q-est").textContent = "Error: " + e.message.split("\n").pop(); }
 };

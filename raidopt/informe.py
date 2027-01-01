@@ -521,16 +521,22 @@ def _hoja_quimera(wb, extras):
             _celda(ws, r, 4, real.get("otros", 0), "0.0%")
             r += 1
         r += 1
-        _cab(ws, r, ["Forma", "Nº", "Logro", "¿Lo cubre?", "Quién lo cubre", "Qué hace falta"])
+        hecho = (b.get("ctx") or {}).get("conseguidos")
+        _cab(ws, r, ["Forma", "Nº (juego)", "Logro", "¿Lo cubre?", "Quién lo cubre", "Qué hace falta",
+                     "Conseguido" + (" (%s)" % hecho.get("fecha") if hecho else "")])
         r += 1
         for x in b["logros"]:
             est = {"SI": "SÍ", "NO": "NO", "?": "no comprobable"}[x["estado"]]
             if x.get("aprox") and x["estado"] == "SI":
                 est = "SÍ (aprox.)"
-            for col, v in enumerate([x["forma"], x["n"], x["texto"], est, x["quien"], x["necesita"]], 1):
+            cons = "" if x.get("conseguido") is None else ("SÍ" if x["conseguido"] else "no")
+            for col, v in enumerate([x["forma"], "%d · %s" % (x["n"], x.get("juego", "")), x["texto"], est, x["quien"],
+                                     x["necesita"], cons], 1):
                 cc = _celda(ws, r, col, v)
                 if col == 4:
                     cc.fill = VERDE if x["estado"] == "SI" else (ROJO if x["estado"] == "NO" else SUB)
+                if col == 7 and cons == "SÍ":
+                    cc.fill = VERDE
             r += 1
         _celda(ws, r, 1, "Cubiertos: %d de 25 comprobables (vaciar el Duelo y sobrevivir 3 turnos dependen de cómo se "
                "juegue). «Cubierto» = alguien del equipo tiene lo que pide; si el perjuicio no entra (PREC) o no se "

@@ -319,6 +319,7 @@ def contexto(cuenta, dj, dif=None):
     rot = (fase // 10000) % 10 if fase else None
     afin, afin_def = ROTACION.get(rot, (None, None))
     ctx = {"fase": fase, "fecha_fase": fecha, "dif": dif, "afinidad": afin, "afinidad_definitiva": afin_def, "formas": {},
+           "conseguidos": conseguidos(cuenta, dif),
            "fuente": "datos del juego (RSL Helper)" if dj else "copia de la app (sin datos del juego)"}
     fase_dif = (fase - fase % 10 + dif) if fase else None
     jefe = None
@@ -387,6 +388,24 @@ def afinidad_contra(c_af, jefe_af):
 
 
 # ------------------------------------------------------------------------------------------- evaluación
+NIVEL_JUEGO = ("Fácil", "Normal", "Difícil")
+
+
+def etiqueta_juego(n):
+    """Cómo lo llama el juego: los 9 logros de cada forma van en 3 grupos («Trials #1…#3») de 3 niveles
+    (Easy/Normal/Hard) en el mismo orden. Comprobado el 01/01/2027: los 8 logros que conseguiste (Ram #1 Easy/Normal,
+    Lion #1 Easy, Lion #2 Easy/Normal/Hard, Viper #1 Easy, Viper #3 Easy) son 1, 2, 1, 4, 5, 6, 1 y 7 de la lista."""
+    return "#%d %s" % ((n - 1) // 3 + 1, NIVEL_JUEGO[(n - 1) % 3])
+
+
+def conseguidos(cuenta, dif):
+    """Logros conseguidos que apuntaste (o se apuntaron) de tu última Quimera de esa dificultad."""
+    c = cuenta.raw.get("_quimera_conseguidos") or {}
+    if int(c.get("dif") or 0) != int(dif):
+        return None
+    return c
+
+
 def evaluar(eq, ctx):
     """Logros de cada forma: lista de dicts (forma, n, texto, estado 'SI'/'NO'/'?', quien, falta)."""
     out = []
@@ -396,9 +415,11 @@ def evaluar(eq, ctx):
         T = res[forma]
         r = fn(T, ctx["dif"])
         quien = _quien(lg, T)
-        out.append({"forma": forma, "n": n, "texto": texto_logro(lg, ctx["dif"]),
+        hecho = ctx.get("conseguidos")
+        out.append({"forma": forma, "n": n, "juego": etiqueta_juego(n), "texto": texto_logro(lg, ctx["dif"]),
                     "estado": "?" if r is None else ("SI" if r else "NO"), "quien": quien, "necesita": falta,
-                    "aprox": (forma, n) in APROX})
+                    "aprox": (forma, n) in APROX,
+                    "conseguido": (("%s %d" % (forma, n)) in hecho["logros"]) if hecho else None})
     return out
 
 
@@ -544,6 +565,17 @@ def danio_real(cuenta, eq, dif):
         if r and (mejor is None or r["total"] > mejor["total"]):
             mejor = r
     return mejor
+
+
+def cargar_conseguidos(cuenta, carpeta):
+    """Lee cuentas/<cuenta>/quimera_conseguidos.json (logros conseguidos en tu última Quimera, del resultado del juego)."""
+    ruta = os.path.join(carpeta, "quimera_conseguidos.json")
+    try:
+        with open(ruta, encoding="utf-8") as fh:
+            cuenta.raw["_quimera_conseguidos"] = json.load(fh)
+    except (OSError, ValueError):
+        cuenta.raw["_quimera_conseguidos"] = None
+    return cuenta.raw["_quimera_conseguidos"]
 
 
 def recordar_fase(cuenta, carpeta):

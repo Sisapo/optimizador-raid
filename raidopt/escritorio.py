@@ -340,6 +340,14 @@ class Manejador(SimpleHTTPRequestHandler):
                 return self._json(importar_guardar(d.get("nombre") or "cuenta.json", d.get("datos") or ""))
             if ruta == "/pc/actualizar":
                 return self._json(actualizar_ahora(self.server))
+            if ruta == "/pc/quimera_conseguidos":
+                carpeta = _cuenta_carpeta()
+                datos = {"fecha": time.strftime("%Y-%m-%d"), "dif": int(d.get("dif") or 6),
+                         "equipo": d.get("equipo") or [], "logros": d.get("logros") or [],
+                         "fuente": "marcados en la app (Completed Trials del resultado del juego)"}
+                with open(os.path.join(carpeta, "quimera_conseguidos.json"), "w", encoding="utf-8") as f:
+                    json.dump(datos, f, ensure_ascii=False)
+                return self._json({"ok": True})
             if ruta == "/pc/abrir":
                 return self._json({"ok": abrir_carpeta(d.get("que"))})
             if ruta == "/pc/ver_pieza":

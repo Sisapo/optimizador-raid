@@ -194,6 +194,7 @@ def analizar(interactivo):
     try:
         from raidopt import quimera as _q
         _q.recordar_fase(cuenta, carpeta)
+        _q.cargar_conseguidos(cuenta, carpeta)
     except Exception:
         pass
     rsl, calibracion = None, []
