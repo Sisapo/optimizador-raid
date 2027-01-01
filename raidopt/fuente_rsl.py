@@ -375,10 +375,30 @@ def construir(carpeta_datos, carpeta_rsl=None, ruta_sim=None):
     # Las ranuras de la tabla Champs son lo que lleva el campeón ahora. El dueño (cID) de cada artefacto puede ir
     # retrasado tras cambiar piezas en el juego (RSL Helper no siempre lo reescribe): con ranuras, mandan ellas
     ranuras_db = ("Weapon", "Helmet", "Shield", "Glouves", "Chest", "Shoes", "Ring", "Amulett", "Banner")
+    por_ranuras = {}
     if champs and all(k in champs[0] for k in ranuras_db):
         ids_art = {a["id"] for a in artefactos}
         por_ranuras = {c["ID"]: [c[k] for k in ranuras_db if c.get(k) and c[k] in ids_art] for c in champs}
-        por_campeon = {cid: lst for cid, lst in por_ranuras.items() if lst}
+        por_ranuras = {cid: lst for cid, lst in por_ranuras.items() if lst}
+    if por_ranuras:
+        por_campeon = por_ranuras
+    else:
+        # Algunas versiones de RSL Helper dejan las ranuras a 0 (visto el 01/01/2027): se usa el dueño (cID) de cada
+        # artefacto. Si un campeón aparece con dos piezas en la misma ranura (dueño retrasado), se queda la usada
+        # más recientemente y, a igualdad, la de más nivel
+        art_por_id_ = {a["id"]: a for a in artefactos}
+        limpio = {}
+        for cid, lst in por_campeon.items():
+            por_tipo = {}
+            for i in lst:
+                a = art_por_id_.get(i)
+                if not a:
+                    continue
+                clave = (str(a.get("_ultimo_uso") or ""), a.get("level") or 0)
+                if a["kind"] not in por_tipo or clave > por_tipo[a["kind"]][0]:
+                    por_tipo[a["kind"]] = (clave, i)
+            limpio[cid] = [v[1] for v in por_tipo.values()]
+        por_campeon = limpio
 
     # ---- campeones
     heroes = []
