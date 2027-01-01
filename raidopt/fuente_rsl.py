@@ -107,6 +107,7 @@ def leer_registro_batalla(nombre, carpeta_rsl, player):
     danio_id, propios, enemigos_id = {}, set(), set()
     # Curva de daño: daño acumulado por turno (turno del contador del juego), para comparar el ritmo con tu récord
     curva, acum = [], 0
+    rec_prev = None
     for ln in lineas:
         try:
             d = json.loads(ln)
@@ -121,6 +122,18 @@ def leer_registro_batalla(nombre, carpeta_rsl, player):
             for h in t.get("heroes") or []:
                 (propios if t.get("isPlayer") else enemigos_id).add(h.get("id"))
         prod = (d.get("cast") or {}).get("producer")
+        ev_linea = 0
+        for e in d.get("events") or []:
+            if e.get("k") == "dmg" and e.get("t") in enemigos_id and e.get("t") not in propios:
+                ev_linea += e.get("v") or 0
+        rec_linea = sum(h.get("dmgTaken") or 0 for t in d.get("teams") or [] if not t.get("isPlayer")
+                        for h in t.get("heroes") or [])
+        if rec_prev is not None and rec_linea - rec_prev > ev_linea:
+            # Daño que RSL Helper no apunta como golpe (Veneno, Quemadura de VIDA y otros al empezar un turno): va a
+            # «otros» para que el reparto cuadre con el daño total (comprobado: Quimera 01/01/2027)
+            danio_id["otros"] = danio_id.get("otros", 0) + (rec_linea - rec_prev - ev_linea)
+        if rec_linea:
+            rec_prev = rec_linea
         for e in d.get("events") or []:
             if e.get("k") == "skill" and e.get("producer") is not None:
                 prod = e["producer"]
