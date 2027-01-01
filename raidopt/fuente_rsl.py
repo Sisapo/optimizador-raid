@@ -96,6 +96,8 @@ def leer_registro_batalla(nombre, carpeta_rsl, player):
     # en el turno del enemigo (Veneno, Quemadura, contraataques…) van a «otros». La suma cuadra con el daño
     # recibido que graba RSL Helper (comprobado: Quimera 31/12/2026, 109.452.538 de 109.453.137)
     danio_id, propios, enemigos_id = {}, set(), set()
+    # Curva de daño: daño acumulado por turno (turno del contador del juego), para comparar el ritmo con tu récord
+    curva, acum = [], 0
     for ln in lineas:
         try:
             d = json.loads(ln)
@@ -116,6 +118,12 @@ def leer_registro_batalla(nombre, carpeta_rsl, player):
             elif e.get("k") == "dmg" and e.get("t") in enemigos_id and e.get("t") not in propios:
                 clave = prod if prod in propios else "otros"
                 danio_id[clave] = danio_id.get(clave, 0) + (e.get("v") or 0)
+                acum += e.get("v") or 0
+        recibido = sum(h.get("dmgTaken") or 0 for t in d.get("teams") or [] if not t.get("isPlayer")
+                       for h in t.get("heroes") or [])
+        turno = d.get("turn") or 0
+        if turno and (not curva or turno - curva[-1][0] >= 5 or d.get("finished")):
+            curva.append([turno, d.get("bossTurns") or 0, max(recibido, acum)])
     if not ultimo:
         return {}
     stats_por_id = {}
@@ -145,7 +153,7 @@ def leer_registro_batalla(nombre, carpeta_rsl, player):
                for h in sorted(enemigos, key=lambda x: x.get("slot") or 0)][:6] if len(enemigos) <= 6 else []
     return {"equipo": equipo, "danio_otros": danio_id.get("otros", 0),
             "region": ultimo.get("regionTypeId"), "terminada": bool(ultimo.get("finished")),
-            "fase_archivo": ultimo.get("stageId"), "danio_minimo": minimo, "rivales": rivales}
+            "fase_archivo": ultimo.get("stageId"), "danio_minimo": minimo, "rivales": rivales, "curva": curva}
 
 
 def reliquias_de_batallas(carpeta_rsl, player, d):

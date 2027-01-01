@@ -142,6 +142,13 @@
       h += `<div class="${ok ? "si" : "no"}">${ESC(m.estado)}</div>`;
       if (!ok && fijo) h += `<div class="sub">Equipo preparado: ${ESC(fijo.equipo.join(", "))}. Para repetir, usa la Multi-Battle del juego y vuelve aquí.</div>`;
       if (m.records && m.records.length) h += `<div class="sub">Récords: ${m.records.map((r) => `${ESC(r.fecha)} ${M(r.nuevo)}`).join(" · ")}</div>`;
+      if (m.ritmo && m.ritmo.puntos && m.ritmo.puntos.length) {
+        h += `<div class="sub">Ritmo por turno (el contador de turnos del juego). Referencia: ${ESC(m.ritmo.referencia)}.` +
+          (m.ritmo.record_sin_curva ? " Tu récord está anotado a mano y no tiene curva: la referencia mejorará cuando RSL Helper grabe una batalla mejor." : "") + `</div>`;
+        h += `<table><tr><th class="num">Turno</th><th class="num">Referencia</th><th class="num">Último intento</th></tr>`;
+        m.ritmo.puntos.forEach((p) => h += `<tr><td class="num">${p.turno}</td><td class="num">${M(p.record)}</td><td class="num">${p.ultimo == null ? "" : (p.ultimo >= p.record ? "<span class='si'>" : "<span class='no'>") + M(p.ultimo) + "</span>"}</td></tr>`);
+        h += `</table>`;
+      }
       if (m.motivos && m.motivos.length) h += `<ul>${m.motivos.map((x) => `<li>${ESC(x)}</li>`).join("")}</ul>`;
       if (m.ultimos && m.ultimos.length) {
         h += `<table><tr><th>Intento</th><th>Resultado</th><th class="num">Daño</th><th class="num">Turnos</th></tr>`;

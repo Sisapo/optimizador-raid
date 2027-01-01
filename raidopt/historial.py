@@ -119,12 +119,16 @@ def registrar_batalla(carpeta_cuenta, volcado, tipos=None):
                 "fase": b.get("StageId"), "inicio": b.get("StartedAt"),
                 "ids": [h["id"] for h in b.get("equipo") or []],
                 "zona": (b.get("fase_nombre") or "").split(" · ")[0]}
+        if b.get("curva"):  # daño por turno: el ritmo de tu récord sigue disponible cuando RSL Helper ya no la tenga
+            fila["curva"] = b["curva"]
         if b.get("rivales"):
             fila["rivales"] = ", ".join(_nombre_tipo(tipos or {}, r.get("tipo")) for r in b["rivales"])
         if b.get("BattleId") in por_id:
             ant = por_id[b["BattleId"]]
             if not fila["ids"] and ant.get("ids"):   # no perder un equipo que ya se conocía
                 fila["ids"], fila["equipos"] = ant["ids"], ant.get("equipos", "")
+            if not fila.get("curva") and ant.get("curva"):
+                fila["curva"] = ant["curva"]
             if not fila.get("rivales") and ant.get("rivales"):
                 fila["rivales"] = ant["rivales"]
             ant.update(fila)   # completa datos de versiones anteriores
@@ -151,6 +155,6 @@ def batallas_guardadas(carpeta_cuenta):
             continue
         out.append({"BattleId": h["id_batalla"], "StartedAt": h.get("inicio") or h.get("fecha"),
                     "StageId": h.get("fase"), "TotalDamage": h.get("danio"), "TeamTurns": h.get("turnos"),
-                    "Result": h.get("resultado"), "equipo": [{"id": i, "tipo": None, "stats": None, "habilidades": []}
-                                                             for i in h.get("ids") or []]})
+                    "Result": h.get("resultado"), "curva": h.get("curva") or [],
+                    "equipo": [{"id": i, "tipo": None, "stats": None, "habilidades": []} for i in h.get("ids") or []]})
     return out

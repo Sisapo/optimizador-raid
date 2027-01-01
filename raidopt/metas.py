@@ -98,7 +98,7 @@ def evaluar(metas, batallas, codigo_de_fase, nombre_de, consejos=None):
                 "equipo": [{"nombre": nombre_de.get(e.get("id"), "#%s" % e.get("id")), "muerto": bool(e.get("muerto")),
                             "danio": e.get("danio") or 0, "parte": round(100.0 * (e.get("danio") or 0) / total)}
                            for e in eq],
-                "ids": [e.get("id") for e in eq]})
+                "ids": [e.get("id") for e in eq], "curva": b.get("curva") or [], "total_real": b.get("TotalDamage") or 0})
         if m["tipo"] == "maximo":
             res = _maximo(m, previas, filas, consejos)
             out.append(res)
@@ -158,6 +158,7 @@ def _maximo(m, previas, filas, consejos):
             liston = f["danio"]
     res = dict(m, intentos=len(filas), ultimos=filas[-10:][::-1], valor=liston, record_inicial=inicial,
                records=records[::-1], conseguida=None)
+    res["ritmo"] = ritmo(previas, filas, liston)
     if not filas:
         res["estado"] = "Récord a batir: %s. Juega un intento (RSL Helper debe grabar la batalla)" % _m(liston)
         return res
@@ -184,6 +185,51 @@ def _maximo(m, previas, filas, consejos):
             motivos.append("(no se pudieron calcular los cambios: %s)" % ex)
     res["motivos"] = motivos
     return res
+
+
+PUNTOS = (50, 100, 150, 200, 300, 400, 500, 600, 800, 1000)
+
+
+def _en_turno(curva, turno):
+    """Daño acumulado en ese turno (interpolado); None si la batalla no llegó a ese turno."""
+    if not curva or curva[-1][0] < turno:
+        return None
+    ant = (0, 0, 0)
+    for p in curva:
+        if p[0] >= turno:
+            if p[0] == ant[0]:
+                return p[2]
+            return ant[2] + (p[2] - ant[2]) * (turno - ant[0]) / float(p[0] - ant[0])
+        ant = p
+    return None
+
+
+def ritmo(previas, filas, record):
+    """Ritmo de referencia por turno (el contador de turnos del juego) y el del último intento, para decidir en la
+    batalla si sigues o abandonas. La referencia es tu mejor batalla GRABADA con curva (RSL Helper): un récord
+    anotado a mano no tiene curva y no se inventa (escalarlo daría cifras falsas). Cuando grabes una batalla mejor,
+    pasa a ser la referencia."""
+    cands = [(b.get("TotalDamage") or 0, b.get("curva"), str(b.get("StartedAt") or "")[:10]) for b in previas
+             if b.get("curva")]
+    cands += [(f.get("total_real") or f["danio"], f.get("curva"), f["fecha"][:10]) for f in filas if f.get("curva")]
+    cands = [c for c in cands if c[1] and c[1][-1][2] > 0]
+    if not cands:
+        return None
+    tot, curva, fecha = max(cands, key=lambda c: c[0])
+    fin = curva[-1][2]
+    esc = tot / float(fin) if fin else 1.0  # RSL Helper deja de seguir cabezas nuevas: se lleva al total real
+    ult = filas[-1]["curva"] if filas and filas[-1].get("curva") else None
+    ult_tot = filas[-1].get("total_real") if filas else None
+    esc_ult = (ult_tot / float(ult[-1][2])) if ult and ult[-1][2] and ult_tot else 1.0
+    puntos = []
+    for t in PUNTOS:
+        r = _en_turno(curva, t)
+        if r is None:
+            continue
+        u = _en_turno(ult, t) if ult else None
+        puntos.append({"turno": t, "record": r * esc, "ultimo": u * esc_ult if u is not None else None})
+    return {"puntos": puntos, "referencia": "tu mejor batalla grabada (%s, %s)" % (fecha, _m(tot)),
+            "record_sin_curva": bool(record and record > tot)}
 
 
 def _m(x):
