@@ -13,6 +13,8 @@ el caso del set Escudo) lo que pide. Que esté cubierto no garantiza completarlo
 (PREC), del orden de turnos y de cómo se juegue. Los que no se pueden comprobar por habilidades (vaciar la barra de
 Duelo, sobrevivir 3 turnos) se dicen aparte, como hace RSL Helper («NOT CHECKABLE»).
 """
+import json
+import os
 import re
 from itertools import combinations
 
@@ -304,17 +306,19 @@ def resumen_equipo(eq, inmune):
 def contexto(cuenta, dj, dif=None):
     """Afinidad, dificultad, inmunidades y RES/PREC/VEL de cada forma según la última Quimera grabada (o la dificultad
     pedida). Devuelve dict con 'fase', 'afinidad', 'afinidad_definitiva', 'dif', 'formas' {forma: {...}}."""
-    fase = None
+    fase, fecha = None, None
     for b in sorted(cuenta.raw.get("_batallas_rsl") or [], key=lambda x: str(x.get("StartedAt") or "")):
         s = int(b.get("StageId") or 0)
         if 13010000 <= s < 13050000 and (s // 1000) % 10 == 9:
-            fase = s
+            fase, fecha = s, str(b.get("StartedAt") or "")[:10]
+    if not fase and cuenta.raw.get("_quimera_fase"):   # RSL Helper solo guarda las 20 últimas batallas
+        fase, fecha = cuenta.raw["_quimera_fase"].get("fase"), cuenta.raw["_quimera_fase"].get("fecha")
     if dif is None and fase:
         dif = fase % 10
     dif = int(dif or 6)
     rot = (fase // 10000) % 10 if fase else None
     afin, afin_def = ROTACION.get(rot, (None, None))
-    ctx = {"fase": fase, "dif": dif, "afinidad": afin, "afinidad_definitiva": afin_def, "formas": {},
+    ctx = {"fase": fase, "fecha_fase": fecha, "dif": dif, "afinidad": afin, "afinidad_definitiva": afin_def, "formas": {},
            "fuente": "datos del juego (RSL Helper)" if dj else "copia de la app (sin datos del juego)"}
     fase_dif = (fase - fase % 10 + dif) if fase else None
     jefe = None
@@ -540,6 +544,36 @@ def danio_real(cuenta, eq, dif):
         if r and (mejor is None or r["total"] > mejor["total"]):
             mejor = r
     return mejor
+
+
+def recordar_fase(cuenta, carpeta):
+    """Guarda (o recupera) la última Quimera grabada en la carpeta de la cuenta: RSL Helper solo conserva las 20
+    últimas batallas y sin ella no se sabe la afinidad de la semana."""
+    ruta = os.path.join(carpeta, "quimera.json")
+    ultima = None
+    for b in cuenta.raw.get("_batallas_rsl") or []:
+        s = int(b.get("StageId") or 0)
+        if 13010000 <= s < 13050000 and (s // 1000) % 10 == 9:
+            f = str(b.get("StartedAt") or "")[:10]
+            if ultima is None or f >= ultima["fecha"]:
+                ultima = {"fase": s, "fecha": f}
+    guardada = None
+    if os.path.exists(ruta):
+        try:
+            with open(ruta, encoding="utf-8") as fh:
+                guardada = json.load(fh)
+        except (OSError, ValueError):
+            guardada = None
+    if ultima and (not guardada or ultima["fecha"] >= str(guardada.get("fecha") or "")):
+        try:
+            with open(ruta, "w", encoding="utf-8") as fh:
+                json.dump(ultima, fh)
+        except OSError:
+            pass
+        guardada = ultima
+    if guardada:
+        cuenta.raw["_quimera_fase"] = guardada
+    return guardada
 
 
 def analizar(cuenta, conf, dj, formaciones, log=print):

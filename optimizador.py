@@ -174,6 +174,11 @@ def analizar(interactivo):
     print("Cargando cuenta…")
     cuenta = modelo.cargar(DATOS, conf)
     print("  %d campeones válidos, %d artefactos" % (len(cuenta.campeones), len(cuenta.artefactos)))
+    try:
+        from raidopt import quimera as _q
+        _q.recordar_fase(cuenta, carpeta)
+    except Exception:
+        pass
     rsl, calibracion = None, []
     if cuenta.raw.get("_fuente") != "RSL Helper":
         print("  Fuente: %s (sin RSL Helper: no hay calibración, récords ni batallas grabadas)." % cuenta.raw.get("_fuente"))
@@ -431,6 +436,13 @@ def analizar(interactivo):
     htm = os.path.join(SALIDA, "Informe_RAID_%s_movil.html" % nombre)
     informe.generar_excel(xlsx, cuenta, conf, forms, eqp, extras)
     informe.generar_html(htm, cuenta, conf, forms, eqp, extras)
+    if conf.ajustes.get("exportar_movil", "SI").upper() == "SI":
+        try:
+            from raidopt import movil
+            from raidopt import __version__ as _ver
+            movil.exportar(BASE, DATOS, ruta_conf, htm, cuenta, forms, conf, _ver)
+        except Exception as ex:   # no debe tumbar la ejecución
+            print("  [AVISO] No se pudo preparar el archivo para el móvil: %s" % ex)
     print("\nListo en %.0f s." % (time.time() - t0))
     print("  Excel : " + xlsx)
     print("  Móvil : " + htm + "  (cópialo al móvil o súbelo a tu nube)")

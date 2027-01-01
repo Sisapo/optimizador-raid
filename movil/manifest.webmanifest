@@ -1,0 +1,16 @@
+{
+  "name": "Optimizador RAID",
+  "short_name": "RAID Opt",
+  "description": "Equipos, logros de Quimera, objetivos de estadísticas y planes de piezas de tu cuenta de RAID: Shadow Legends",
+  "lang": "es",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#14161c",
+  "theme_color": "#14161c",
+  "icons": [
+    {"src": "icono-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "icono-512.png", "sizes": "512x512", "type": "image/png"},
+    {"src": "icono-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}

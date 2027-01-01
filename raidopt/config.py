@@ -248,6 +248,10 @@ AJUSTES = [
     ("construir_quimera_de_todos", "NO", "SI: esos planes pueden quitar piezas a cualquier campeón menos a sus "
      "compañeros de equipo (guardas el equipo de los demás en el juego y lo cambias antes de jugar). NO: no tocan "
      "las piezas de tus otros equipos fijos"),
+    ("exportar_movil", "SI", "SI: al terminar crea informes/raid_movil.zip para la web del móvil y lo copia a tu "
+     "Google Drive (Google Drive para ordenador)"),
+    ("carpeta_movil", "AUTO", "Carpeta donde copiar raid_movil.zip. AUTO: busca «Mi unidad»/«My Drive» de Google Drive "
+     "para ordenador"),
     ("piezas_minimas_propuesta", 6, "Artefactos principales equipados (arma, casco, escudo, guantes, pechera, botas; máx. 6) para que la app proponga a un campeón en un equipo o como sustituto. Los de tus equipos se analizan siempre"),
     ("optimizar_equipamiento", "SI", "SI = proponer cambios de artefactos para alcanzar las stats"),
     ("usar_artefactos_de_otros", "SI", "SI = se pueden mover artefactos que lleva otro campeón no prioritario"),

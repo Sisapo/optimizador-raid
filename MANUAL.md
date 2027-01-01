@@ -269,6 +269,24 @@ Todo se ajusta en `cuentas/<tu_cuenta>/configuracion.xlsx` (texto azul = editabl
 | Raid Toolkit | Sin versiones desde febrero de 2024 | No recomendado |
 | HellHades Artifact Extractor | Sube los datos a la web de HellHades, no deja archivo local | No sirve como fuente |
 
+## Versión de móvil (Android y iPhone)
+
+Es una web instalable que está en la carpeta `movil/` del repositorio y se publica en **https://sisapo.github.io/optimizador-raid/movil/**. Lleva dentro la misma app de Python (Pyodide): calcula igual que el PC y, una vez cargada, funciona sin conexión.
+
+- **De dónde salen los datos.** Al terminar cada análisis, la app del PC crea `informes/raid_movil.zip` y lo copia a tu Google Drive si tienes Google Drive para ordenador. La carpeta la busca sola, o la pones en `Ajustes → carpeta_movil`. El zip lleva:
+  - tu cuenta tal como la leyó la app, tu configuración y el informe para el móvil;
+  - la calibración con RSL Helper y las formaciones calculadas;
+  - el código de la app.
+- **En el móvil.** Pulsa «Cargar raid_movil.zip», elige Drive y el archivo. Se guarda en el teléfono para las siguientes veces. Pestañas:
+  - **Informe:** el informe de la última ejecución.
+  - **Quimera:** logros de cualquier equipo de 5 y quién sustituye a cada uno.
+  - **Objetivos:** estadísticas que necesita cada miembro en el modo que elijas.
+  - **Construir:** plan pieza a pieza para un campeón, con mínimos; por defecto sin bajarle la VEL.
+  - **Campeones:** buscador con estadísticas.
+- **Instalar.** En Android, menú de Chrome → «Instalar aplicación». En iPhone, Safari → Compartir → «Añadir a pantalla de inicio».
+- **Lo que no hace.** No lee el juego en el móvil: Gestal Mobile tampoco lo hace, sincroniza desde su app de PC. Leerlo en el móvil exigiría root o interceptar el tráfico del juego, va contra las normas de Plarium y puede costar un baneo. Tampoco juega ni equipa nada.
+- La app recuerda tu última Quimera en `cuentas/<cuenta>/quimera.json`. Así sabe la afinidad de la semana aunque la batalla ya haya salido de las 20 que guarda RSL Helper.
+
 ## Probar sin RSL Helper
 
 `python pruebas\generar_datos_prueba.py` y después `solo_analizar.bat`. **Sobrescribe la carpeta `datos`**: hazlo solo antes de leer tu cuenta real.
