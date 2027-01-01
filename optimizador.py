@@ -398,7 +398,8 @@ def analizar(interactivo):
                     break
         else:
             real = objetivos.reparto_real(cuenta, f["equipo"], f["modo"]["codigo"])
-            if cod.startswith(("HYDRA", "CB_", "DT_", "DOOM")) and fases_calc.get(f["modo"]["codigo"]):
+            jefe = objetivos.jefe_real(cuenta, f["modo"]["codigo"])   # stats reales de tu última batalla
+            if jefe is None and cod.startswith(("HYDRA", "CB_", "DT_", "DOOM")) and fases_calc.get(f["modo"]["codigo"]):
                 fc = fases_calc[f["modo"]["codigo"]]
                 jefe = {"PREC": fc.get("prec_max"), "PREC_txt": fc.get("etiqueta")}
         for c in f["equipo"]:

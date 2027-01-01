@@ -151,7 +151,21 @@ def leer_registro_batalla(nombre, carpeta_rsl, player):
     # Rivales (en Arena son campeones de otro jugador; se guardan su tipo y nivel, no más)
     rivales = [{"tipo": h.get("typeId"), "nivel": h.get("lvl"), "muerto": bool(h.get("dead"))}
                for h in sorted(enemigos, key=lambda x: x.get("slot") or 0)][:6] if len(enemigos) <= 6 else []
-    return {"equipo": equipo, "danio_otros": danio_id.get("otros", 0),
+    # Stats REALES de los enemigos en esta batalla (con los modificadores de la semana/temporada que rslSim.dat no
+    # trae): la PREC y la RES que pide cada modo se miden contra ellas
+    enem_stats, vistos = [], set()
+    for t in (con_stats or {}).get("teams") or []:
+        if t.get("isPlayer"):
+            continue
+        for h in t.get("heroes") or []:
+            st = h.get("stats") or {}
+            if not st or h.get("typeId") in vistos:
+                continue
+            vistos.add(h.get("typeId"))
+            enem_stats.append({"tipo": h.get("typeId"), "nivel": h.get("lvl"), "HP": h.get("maxHp"),
+                               "RES": st.get("res"), "PREC": st.get("acc"), "VEL": st.get("spd"),
+                               "jefe": bool(h.get("boss"))})
+    return {"equipo": equipo, "danio_otros": danio_id.get("otros", 0), "enemigos_stats": enem_stats,
             "region": ultimo.get("regionTypeId"), "terminada": bool(ultimo.get("finished")),
             "fase_archivo": ultimo.get("stageId"), "danio_minimo": minimo, "rivales": rivales, "curva": curva}
 
@@ -206,6 +220,15 @@ def _registro_valido(b, carpeta_rsl, player):
     if r and r.get("fase_archivo") not in (None, b.get("StageId")):
         return {"equipo": [], "aviso": "registro de RSL Helper dañado (archivo de otra batalla)"}
     return r
+
+
+def _con_nombres(b, tipos, txt):
+    """Pone el nombre (datos del juego) a cada enemigo con stats de la batalla."""
+    for e in b.get("enemigos_stats") or []:
+        t = tipos.get(e.get("tipo"))
+        if t:
+            e["nombre"] = txt(t.get("Name", {}))
+    return b
 
 
 def cargar_sim(ruta):
@@ -508,10 +531,11 @@ def construir(carpeta_datos, carpeta_rsl=None, ruta_sim=None):
                                            "DCRIT": p.get("snap_cdmg"), "PREC": p.get("snap_acc"),
                                            "RES": p.get("snap_res")}} for p in presets_rsl],
                "_reliquias_rsl": list(reliquias_de_batallas(carpeta_rsl, player, d).values()),
-               "_batallas_rsl": [dict({k: b.get(k) for k in ("BattleId", "StartedAt", "ContentKind", "StageId",
-                                                             "Element", "Difficulty", "BossTurns", "TeamTurns",
-                                                             "TotalDamage", "Result", "DurationMs")},
-                                      **_registro_valido(b, carpeta_rsl, player))
+               "_batallas_rsl": [_con_nombres(dict({k: b.get(k) for k in ("BattleId", "StartedAt", "ContentKind",
+                                                                           "StageId", "Element", "Difficulty",
+                                                                           "BossTurns", "TeamTurns", "TotalDamage",
+                                                                           "Result", "DurationMs")},
+                                                    **_registro_valido(b, carpeta_rsl, player)), tipos, txt)
                                  for b in batallas]}
     with open(os.path.join(carpeta_datos, "cuenta.json"), "w", encoding="utf-8") as f:
         json.dump(volcado, f, ensure_ascii=False)

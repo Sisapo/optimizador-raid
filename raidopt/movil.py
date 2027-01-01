@@ -274,6 +274,8 @@ def objetivos(nombres, codigo):
     if codigo.upper().startswith("QUIMERA"):
         dif = 6 if "ULTRA" in codigo.upper() else 5 if "PESADILLA" in codigo.upper() else None
         jefe = O.jefe_quimera(Q.contexto(_E["cuenta"], _E["dj"], dif))
+    if jefe is None:
+        jefe = O.jefe_real(_E["cuenta"], codigo)
     real = O.reparto_real(_E["cuenta"], eq, codigo)
     out = []
     for c in eq:

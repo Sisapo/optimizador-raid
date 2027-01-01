@@ -92,6 +92,11 @@ def objetivos(c, equipo, modo, conf, jefe=None, real=None):
             fila("PREC", jefe["PREC_pedida"], "Pone perjuicios que se resisten. RES de la Quimera: %s (+%d de margen). "
                  "El Carnero devuelve los perjuicios que se le pueden quitar" % (
                      ", ".join("%s %d" % kv for kv in rf.items()), jefe["margen"]))
+        elif jefe and jefe.get("RES_jefes"):
+            fila("PREC", max(jefe["PREC_pedida"], int(modo.get("prec") or 0)),
+                 "Pone perjuicios que se resisten. RES real de los jefes en tu batalla del %s: %s (+%d de margen)%s" % (
+                     jefe.get("fecha"), ", ".join("%s %d" % kv for kv in jefe["RES_jefes"].items()), jefe["margen"],
+                     " · mínimo del modo %s" % modo["prec"] if modo.get("prec") else ""))
         elif modo.get("prec"):
             fila("PREC", int(modo["prec"]), "Pone perjuicios que se resisten (PREC mínima del modo, hoja Modos)")
     elif getattr(c, "prec_solo_sin_escudo", False):
@@ -147,6 +152,26 @@ def objetivos(c, equipo, modo, conf, jefe=None, real=None):
     elif modo.get("res"):
         fila("RES", int(modo["res"]), "RES mínima del modo (hoja Modos)")
     return out
+
+
+def jefe_real(cuenta, codigo):
+    """RES y PREC REALES de los jefes en tu última batalla grabada de ese modo (RSL Helper guarda sus stats con los
+    modificadores de la semana; los datos del juego de rslSim.dat pueden ir retrasados). None si no hay batalla."""
+    from .datosjuego import MARGEN_PREC
+    bats = [b for b in cuenta.raw.get("_batallas_rsl") or []
+            if str(b.get("codigo") or "").upper() == codigo.upper() and b.get("enemigos_stats")]
+    if not bats:
+        return None
+    b = max(bats, key=lambda x: str(x.get("StartedAt") or ""))
+    jefes = [e for e in b["enemigos_stats"] if e.get("jefe")] or b["enemigos_stats"]
+    res = {(e.get("nombre") or "#%s" % e.get("tipo")): e["RES"] for e in jefes if e.get("RES")}
+    prec = {(e.get("nombre") or "#%s" % e.get("tipo")): e["PREC"] for e in jefes if e.get("PREC")}
+    if not res:
+        return None
+    return {"RES_jefes": res, "margen": MARGEN_PREC, "PREC_pedida": max(res.values()) + MARGEN_PREC,
+            "PREC": max(prec.values()) if prec else None, "PREC_res": max(prec.values()) if prec else None,
+            "PREC_txt": ", ".join("%s %d" % kv for kv in prec.items()),
+            "fecha": str(b.get("StartedAt") or "")[:10]}
 
 
 def jefe_quimera(ctx):
