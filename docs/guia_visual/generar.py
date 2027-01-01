@@ -77,6 +77,7 @@ TEXTOS = {
             "Elige el modo y la meta: <b>Máximo daño</b> (tu récord es el listón y sube cada vez que lo superas), daño mínimo, ganar la fase o ganar en N turnos.",
             "Juega (a mano o con la Multi-Battle del juego). Tras cada batalla la app dice si lo has conseguido y, si no, quién murió, cuánto hizo cada uno y qué estadísticas o logros faltan.",
             "<b>Ritmo por turno</b>: tabla con el daño de tu mejor batalla en los turnos 50, 100, 200… para saber a mitad de combate si sigues o abandonas.",
+            "<b>Afinado de velocidad</b> (pestaña Objetivos): de tu última batalla grabada, cuántos turnos tiene cada campeón por turno del jefe, en cuántos ataques tenía Inmortal, Bloquear daño o escudo, el primer golpe sin protección y quién murió. Así ves si tu equipo inmortal de Clan Boss está bien afinado.",
         ],
         "s5": "Construir: el plan pieza a pieza",
         "construir": [
@@ -153,6 +154,7 @@ TEXTOS = {
             "Pick the mode and the goal: <b>Max damage</b> (your record is the bar and it rises every time you beat it), minimum damage, win the stage or win in N turns.",
             "Play (by hand or with the game's Multi-Battle). After each battle the app tells you whether you made it and, if not, who died, how much each one did and which stats or trials are missing.",
             "<b>Pace per turn</b>: a table with your best battle's damage at turns 50, 100, 200… so you know mid-fight whether to keep going or quit.",
+            "<b>Speed tune check</b> (Objetivos tab): from your last recorded battle, how many turns each champion gets per boss turn, how many boss attacks they faced with Unkillable, Block Damage or a shield, the first unprotected hit and who died. Tells you whether your unkillable Clan Boss team is tuned right.",
         ],
         "s5": "Build (Construir): the gear plan",
         "construir": [

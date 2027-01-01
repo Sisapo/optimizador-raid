@@ -70,6 +70,15 @@ def _habilidad(sk, nombre):
     return s
 
 
+def ruta_registro(nombre, carpeta_rsl, player):
+    """Ruta del archivo de registro de una batalla (battlelogs/<cuenta>/…) o None si ya no está."""
+    if not nombre:
+        return None
+    ruta = nombre if os.path.exists(str(nombre)) else os.path.join(
+        os.path.dirname(os.path.abspath(carpeta_rsl)), "battlelogs", player, os.path.basename(str(nombre).replace("\\", "/")))
+    return ruta if os.path.exists(ruta) else None
+
+
 def leer_registro_batalla(nombre, carpeta_rsl, player):
     """Equipo y stats reales en combate de una batalla grabada por RSL Helper (battlelogs/<cuenta>/*.jsonl.z).
     Devuelve {} si el archivo no está. Cada héroe: id (= id del campeón), tipo, stats en batalla (con zona,
@@ -539,7 +548,7 @@ def construir(carpeta_datos, carpeta_rsl=None, ruta_sim=None):
                "_batallas_rsl": [_con_nombres(dict({k: b.get(k) for k in ("BattleId", "StartedAt", "ContentKind",
                                                                            "StageId", "Element", "Difficulty",
                                                                            "BossTurns", "TeamTurns", "TotalDamage",
-                                                                           "Result", "DurationMs")},
+                                                                           "Result", "DurationMs", "FileName")},
                                                     **_registro_valido(b, carpeta_rsl, player)), tipos, txt)
                                  for b in batallas]}
     with open(os.path.join(carpeta_datos, "cuenta.json"), "w", encoding="utf-8") as f:
@@ -568,5 +577,5 @@ def batallas_recientes(carpeta_rsl=None, limite=60):
     finally:
         con.close()
     return [dict({k: b.get(k) for k in ("BattleId", "StartedAt", "ContentKind", "StageId", "Element", "Difficulty",
-                                        "BossTurns", "TeamTurns", "TotalDamage", "Result", "DurationMs")},
+                                        "BossTurns", "TeamTurns", "TotalDamage", "Result", "DurationMs", "FileName")},
                  **_registro_valido(b, carpeta_rsl, player)) for b in filas]

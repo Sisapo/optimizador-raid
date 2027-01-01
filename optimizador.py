@@ -461,6 +461,37 @@ def analizar(interactivo):
         "datos_juego": dj, "fases_calc": fases_calc,
         "progreso": {"tabla": tabla_progreso, "formaciones": forms_auto}, "formaciones_modos": forms, "reliquias_vistas": reliquias_vistas, "piedras": conf.piedras, "cofres": conf.cofres,
     }
+    # Afinado: qué pasó de verdad en tu última batalla grabada de cada modo (turnos por turno del jefe, protección)
+    afin = {}
+    try:
+        from raidopt import afinado, fuente_rsl as _fr
+        from raidopt.rslhelper import carpeta_por_defecto as _cpd
+        carpeta_rsl = _rutas_rsl_guardadas()[0] or _cpd()
+        player = (vol.get("_cuenta") or {}).get("id")
+        hab = {}
+        if dj is not None:
+            hab = {i: ((h.get("Name") or {}).get("DefaultValue") or (h.get("Name") or {}).get("LocalizedValue"))
+                   for i, h in getattr(dj, "habilidades", {}).items() if isinstance(h, dict)}
+        por_modo = {}
+        for b in cuenta.raw.get("_batallas_rsl") or []:
+            if b.get("codigo") and b.get("FileName") and str(b.get("StartedAt") or "") > str(por_modo.get(b["codigo"], {}).get("StartedAt") or ""):
+                por_modo[b["codigo"]] = b
+        for cod, b in por_modo.items():
+            ruta = _fr.ruta_registro(b["FileName"], os.path.join(carpeta_rsl, "x"), player) or _fr.ruta_registro(
+                b["FileName"], carpeta_rsl, player)
+            if not ruta:
+                continue
+            r = afinado.analizar(ruta, nombre_de, hab)
+            if not r.get("error"):
+                afin[cod] = {"fecha": str(b.get("StartedAt") or "")[:16].replace("T", " "), "texto": afinado.texto(r),
+                             "campeones": r["campeones"], "primera_rotura": r.get("primera_rotura"),
+                             "muertes": r["muertes"]}
+        if afin:
+            print("  Afinado de tu última batalla: %s" % ", ".join(sorted(afin)))
+    except Exception as ex:
+        print("  [AVISO] Afinado no disponible: %s" % ex)
+    cuenta.raw["_afinado"] = afin
+    extras["afinado"] = afin
     cuenta.raw["_mercy"] = extras["mercy"]   # para el móvil y la ventana
     cuenta.raw["_mercy_fecha"] = getattr(rsl, "fecha_db", None) if rsl is not None else None
     ruta_limpieza = os.path.join(carpeta, "limpieza.xlsx")

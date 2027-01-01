@@ -183,6 +183,28 @@ def _hojas_extra(wb, cuenta, extras):
         ws.conditional_formatting.add("I2:I%d" % max(2, n_inv), CellIsRule(operator="equal", formula=['"%s"' % txt], fill=fill))
     ws.freeze_panes = "B2"
     ws.auto_filter.ref = "A1:J%d" % max(2, n_inv)
+    # ---- Afinado (de la última batalla grabada de cada modo)
+    afin = extras.get("afinado") or {}
+    if afin:
+        ws = wb.create_sheet("Afinado")
+        _cab(ws, 1, ["Modo", "Batalla", "Campeón", "Turnos por turno del jefe", "Mín.", "Máx.",
+                     "Ataques del jefe con protección", "Golpeado sin protección"], [22, 17, 26, 12, 7, 7, 12, 12])
+        r = 2
+        for cod in sorted(afin):
+            a = afin[cod]
+            for c in a["campeones"]:
+                for col, v in enumerate([cod, a["fecha"], c["campeon"], c["turnos_por_turno_jefe"], c["min"], c["max"],
+                                         c["ataques_protegido"], c["ataques_sin_proteccion"]], 1):
+                    _celda(ws, r, col, v)
+                r += 1
+            for t in a["texto"][-3:]:
+                _celda(ws, r, 1, cod)
+                _celda(ws, r, 3, t)
+                r += 1
+            r += 1
+        _celda(ws, r, 1, "Datos reales del registro de RSL Helper de tu última batalla de cada modo (las batallas rápidas "
+                         "no se graban). En un equipo inmortal de Clan Boss nadie debería ser golpeado sin protección.")
+
     # ---- Mercy
     ws = wb.create_sheet("Mercy")
     _cab(ws, 1, ["Fragmento", "Contador RSL Helper", "Rareza", "Tiradas sin esa rareza", "Activa a partir de",

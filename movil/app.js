@@ -216,6 +216,13 @@ $("#o-ir").onclick = async () => {
       });
       h += "</table></div>";
     }
+    try {   // lo que pasó de verdad en tu última batalla grabada de este modo
+      const a = await llamar("afinado", $("#o-modo").value);
+      if (a && a.texto && a.texto.length) {
+        h = `<div class="card"><h2>Tu última batalla (${ESC(a.fecha)}): afinado y protección</h2><ul>${a.texto.map((t) => `<li>${ESC(t)}</li>`).join("")}</ul>` +
+          `<div class="sub">Datos reales del registro de RSL Helper (las batallas rápidas no se graban). «Turnos por turno del jefe»: cuántas veces actúa cada uno entre dos ataques del jefe. En un equipo inmortal nadie debería recibir daño sin protección.</div></div>` + h;
+      }
+    } catch (x) {}
     $("#o-res").innerHTML = h;
     $("#o-est").textContent = "";
   } catch (e) { $("#o-est").textContent = "Error: " + e.message.split("\n").pop(); }
