@@ -49,7 +49,7 @@ TEXTOS = {
             "<b>Piezas pieza a pieza</b>: qué poner a cada campeón para llegar a las estadísticas que pide cada modo, y de quién quitarla.",
             "<b>Metas hasta conseguirlas</b>: «máximo daño en Hydra» y la app sigue cada intento, te dice qué falló y qué cambiar.",
             "<b>Limpieza</b>: qué artefactos sobran. Solo se vende lo que tú apruebas, y la venta la confirmas tú en RSL Helper.",
-            "<b>Móvil</b>: tus resultados en el teléfono, sin conexión, cargados desde tu Google Drive.",
+            "<b>Móvil</b>: tus resultados en el teléfono, sin conexión, cargados desde tu Google Drive, con tu <b>mercy de fragmentos</b> (cuánto falta para el garantizado).",
         ],
         "nohace": "No lanza batallas ni toca el juego. Para repetir combates usa la <b>Multi-Battle del propio juego</b>.",
         "req_t": "Lo que necesitas",
@@ -94,10 +94,11 @@ TEXTOS = {
             "En el PC, instala <b>Google Drive para ordenador</b> con tu cuenta. Tras cada análisis, la app deja <b>raid_movil.zip</b> en tu «Mi unidad».",
             "En el móvil abre la versión web (QR de la portada) → <b>Conectar con Google Drive</b> → tu cuenta → elige <b>raid_movil.zip</b>.",
             "Después de cada análisis en el PC: <b>Actualizar desde Drive</b>. Funciona sin conexión.",
+            "<b>Mercy de fragmentos</b> en Inicio: tiradas desde el último épico/legendario/mítico de cada fragmento, probabilidad de la próxima tirada y en qué tirada llega el garantizado. Míralo antes de abrir fragmentos en el móvil.",
             "Instálala como app: Android, menú de Chrome → «Instalar aplicación»; iPhone, Safari → Compartir → «Añadir a pantalla de inicio».",
             "Privacidad: solo puede leer el archivo que eliges (permiso <code>drive.file</code>). No hay servidores: todo va de tu PC a tu Drive y a tu teléfono.",
         ],
-        "cap_inicio": "Inicio: conectar Drive", "cap_informe": "Informe por modos", "cap_obj": "Estadísticas por campeón",
+        "cap_inicio": "Inicio: conectar Drive", "cap_informe": "Informe por modos", "cap_obj": "Mercy de fragmentos",
         "s9": "Problemas frecuentes",
         "faq": [
             ("«No se pudo leer la cuenta»", "Abre RSL Helper con tu cuenta cargada, o elige tu JSON de Gestal/Xtender en Analizar."),
@@ -124,7 +125,7 @@ TEXTOS = {
             "<b>Piece-by-piece gear</b>: what each champion should wear to reach the stats each mode needs, and who to take it from.",
             "<b>Goals until you get them</b>: «max damage in Hydra» and the app tracks every attempt, tells you what failed and what to change.",
             "<b>Clean-up</b>: which artifacts are surplus. Only what you approve is sold, and you confirm the sale in RSL Helper.",
-            "<b>Mobile</b>: your results on your phone, offline, loaded from your Google Drive.",
+            "<b>Mobile</b>: your results on your phone, offline, loaded from your Google Drive, with your <b>shard mercy</b> (how far you are from the guarantee).",
         ],
         "nohace": "It never launches battles or touches the game. To repeat fights use the game's own <b>Multi-Battle</b>.",
         "req_t": "What you need",
@@ -169,10 +170,11 @@ TEXTOS = {
             "On the PC, install <b>Google Drive for desktop</b> with your account. After each analysis the app drops <b>raid_movil.zip</b> into your «My Drive».",
             "On the phone open the web version (QR on the cover) → <b>Conectar con Google Drive</b> → your account → pick <b>raid_movil.zip</b>.",
             "After each analysis on the PC: <b>Actualizar desde Drive</b> (update from Drive). Works offline.",
+            "<b>Shard mercy</b> on the Home tab: pulls since your last epic/legendary/mythical of each shard, chance of the next pull and the pull where it becomes guaranteed. Check it before opening shards on your phone.",
             "Install it as an app: Android, Chrome menu → «Install app»; iPhone, Safari → Share → «Add to Home Screen».",
             "Privacy: it can only read the file you pick (<code>drive.file</code> permission). No servers: everything goes from your PC to your Drive to your phone.",
         ],
-        "cap_inicio": "Home: connect Drive", "cap_informe": "Report by mode", "cap_obj": "Stats per champion",
+        "cap_inicio": "Home: connect Drive", "cap_informe": "Report by mode", "cap_obj": "Shard mercy",
         "s9": "Troubleshooting",
         "faq": [
             ("«No se pudo leer la cuenta» (couldn't read account)", "Open RSL Helper with your account loaded, or pick your Gestal/Xtender JSON in Analizar."),
@@ -267,7 +269,7 @@ def construir_html(lang):
       <h2 style="margin-top:14px">%s</h2><table>%s</table>
       <h2 style="margin-top:14px">%s</h2><ul><li>%s: <a href="%s">%s</a></li><li>%s: <a href="%s">%s</a></li>
       <li>%s: <a href="%s">%s</a></li><li>%s: <a href="%s">%s</a></li></ul><div class="pie">%s · %s %s</div></div>""" % (
-        t["s8"], img("m_inicio.png"), t["cap_inicio"], img("m_informe.png"), t["cap_informe"], img("m_objetivos.png"),
+        t["s8"], img("m_inicio.png"), t["cap_inicio"], img("m_informe.png"), t["cap_informe"], img("m_mercy.png"),
         t["cap_obj"], t["s9"], "".join("<tr><td>%s</td><td>%s</td></tr>" % f for f in t["faq"]), t["enlaces"],
         t["l_setup"], URL_SETUP, URL_SETUP, t["l_movil"], URL_MOVIL, URL_MOVIL, t["l_repo"], URL_REPO, URL_REPO,
         t["l_guia"], URL_GUIA, URL_GUIA,

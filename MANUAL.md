@@ -309,7 +309,8 @@ Es una web instalable que está en la carpeta `movil/` del repositorio y se publ
 3. **En el móvil (Android o iPhone):** abre la dirección de arriba (Chrome en Android, **Safari** en iPhone) → **«Conectar con Google Drive»** → eliges tu cuenta de Google → eliges **raid_movil.zip** en el selector de Google. La app solo puede leer ese archivo (permiso `drive.file`), nada más de tu Drive.
 4. **Cada vez que analices en el PC**, pulsa **«Actualizar desde Drive»** en el móvil: descarga la versión nueva del mismo archivo.
 5. **Sin conectar Drive**, también vale «Cargar raid_movil.zip» y elegirlo a mano (en iPhone, para ver Drive en Archivos, instala la app Google Drive y actívala en Explorar → ⋯ → Editar).
-6. **Instalarla como app:** Android, botón «Instalar la app» o menú de Chrome → «Instalar aplicación»; iPhone, Compartir → «Añadir a pantalla de inicio». La app instalada tiene su propio almacenamiento: la primera vez vuelve a conectar Drive.
+6. **Mercy de fragmentos** (Inicio, en el móvil y en la ventana): tiradas desde el último épico/legendario/mítico de cada fragmento (contadores de RSL Helper), probabilidad de la próxima tirada y la tirada en la que llega el garantizado. Reglas de la comunidad: Antiguo/Vacío épico +2 % tras 20, legendario +5 % tras 200; Sagrado +2 % tras 12; Primigenio legendario +1 % tras 75 y mítico +10 % tras 200. Editables en la hoja Mercy de tu configuración.
+7. **Instalarla como app:** Android, botón «Instalar la app» o menú de Chrome → «Instalar aplicación»; iPhone, Compartir → «Añadir a pantalla de inicio». La app instalada tiene su propio almacenamiento: la primera vez vuelve a conectar Drive.
 
 La primera carga descarga el motor de Python (unos 10 MB) y después queda guardado. En móviles con poca memoria tarda más.
 

@@ -186,8 +186,9 @@ def _hojas_extra(wb, cuenta, extras):
     # ---- Mercy
     ws = wb.create_sheet("Mercy")
     _cab(ws, 1, ["Fragmento", "Contador RSL Helper", "Rareza", "Tiradas sin esa rareza", "Activa a partir de",
-                 "Prob. base %", "Incremento % por tirada", "Prob. actual %", "Tiradas hasta activar"],
-         [12, 26, 11, 12, 12, 10, 12, 12, 12])
+                 "Prob. base %", "Incremento % por tirada", "Prob. actual %", "Tiradas hasta activar",
+                 "Garantizado en la tirada", "Faltan para el garantizado"],
+         [12, 26, 11, 12, 12, 10, 12, 12, 12, 13, 13])
     for r, m in enumerate(extras.get("mercy") or [], 2):
         for col, v in enumerate([m["fragmento"], m["clave"], m["rareza"], m["tiradas"], m["umbral"], m["base"],
                                  m["incremento"]], 1):
@@ -195,6 +196,8 @@ def _hojas_extra(wb, cuenta, extras):
         _celda(ws, r, 8, '=IF(OR(E%d="",G%d=""),F%d,IF(D%d>E%d,MIN(100,F%d+(D%d-E%d)*G%d),F%d))'
                % (r, r, r, r, r, r, r, r, r, r), "0.0")
         _celda(ws, r, 9, '=IF(E%d="","",MAX(0,E%d-D%d))' % (r, r, r), "0")
+        _celda(ws, r, 10, '=IF(OR(E%d="",F%d="",G%d=""),"",E%d+ROUNDUP((100-F%d)/G%d,0))' % (r, r, r, r, r, r), "0")
+        _celda(ws, r, 11, '=IF(J%d="","",MAX(0,J%d-D%d))' % (r, r, r), "0")
     if not extras.get("mercy"):
         _celda(ws, 2, 1, "RSL Helper no tiene contadores de mercy para esta cuenta (sección MercySystem de su .ini).")
     ws.cell(row=len(extras.get("mercy") or []) + 3, column=1,

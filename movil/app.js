@@ -71,10 +71,32 @@ async function cargar(buf, guardar) {
       `Datos del PC: <b>${ESC(d.meta.fecha)}</b> · versión ${ESC(d.meta.version)}`;
     $("#ifr").srcdoc = d.informe || "<p style='font-family:sans-serif'>Este archivo no trae informe.</p>";
     prepararFormularios();
+    pintarMercy();
     est.textContent = "Listo.";
   } catch (e) {
     est.textContent = "No se pudo cargar: " + e.message.split("\n").slice(-2).join(" ");
   }
+}
+// ---------------------------------------------------------------- Mercy (contadores de RSL Helper)
+const FRAG_ES = { Ancient: "Antiguo", Void: "Vacío", Sacred: "Sagrado", Primal: "Primigenio", Prism: "Prisma", Remnant: "Remanente" };
+const RAR_ES = { Epic: "Épico", Legendary: "Legendario", Mythic: "Mítico" };
+function pintarMercy() {
+  const m = (R && R.mercy) || [];
+  const card = $("#mercy-card");
+  if (!card) return;
+  card.hidden = !m.length;
+  if (!m.length) return;
+  let h = `<table><tr><th>Fragmento</th><th class="num">Tiradas</th><th class="num">Próxima</th><th class="num">Garantizado</th></tr>`;
+  m.filter((x) => x.tiradas > 0 || x.garantizado_en).forEach((x) => {
+    const sube = x.prob_siguiente != null && x.base != null && x.prob_siguiente > x.base;
+    h += `<tr><td>${ESC(FRAG_ES[x.fragmento] || x.fragmento)} · ${ESC(RAR_ES[x.rareza] || x.rareza)}</td><td class="num">${x.tiradas}</td>` +
+      `<td class="num">${x.prob_siguiente == null ? "—" : (sube ? "<span class='si'>" : "") + (+x.prob_siguiente).toLocaleString("es-ES", { maximumFractionDigits: 1 }) + " %" + (sube ? "</span>" : "")}</td>` +
+      `<td class="num">${x.garantizado_en == null ? "—" : "en " + x.garantizado_en + " (faltan " + x.faltan_garantizado + ")"}</td></tr>`;
+  });
+  h += `</table><div class="sub">Tiradas desde el último de esa rareza (contadores de RSL Helper${R.mercy_fecha ? ", " + ESC(String(R.mercy_fecha).replace("T", " ")) : ""}). ` +
+    `«Próxima»: probabilidad de la siguiente tirada (sube al activarse la mercy). «Garantizado»: tirada en la que llega al 100 %. ` +
+    `Reglas de la comunidad (Plarium no las publica); sin regla conocida sale «—». Con invocación x2 la probabilidad base se duplica.</div>`;
+  $("#mercy").innerHTML = h;
 }
 $("#zip").onchange = async (ev) => {
   const f = ev.target.files[0];

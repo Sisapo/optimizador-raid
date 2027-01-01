@@ -107,8 +107,24 @@ def mercy(contadores_rsl, tabla):
         frag = FRAGMENTOS_RSL.get(m.group(1).capitalize(), m.group(1).capitalize())
         rareza = RAREZAS_RSL[m.group(2).capitalize()]
         t = tabla.get((frag.lower(), rareza.lower()))
-        out.append({"fragmento": frag, "clave": clave, "rareza": rareza, "tiradas": int(valor),
-                    "umbral": t[0] if t else None, "base": t[1] if t else None, "incremento": t[2] if t else None})
+        from .config import MERCY
+        defecto = next(((x[2], x[3], x[4]) for x in MERCY if (x[0].lower(), x[1].lower()) == (frag.lower(), rareza.lower())),
+                       None)
+        if defecto and (not t or any(v is None for v in t)):   # configuraciones antiguas con la regla a medias
+            t = tuple(a if a is not None else b for a, b in zip(t or (None, None, None), defecto))
+        umbral, base, inc = (t if t else (None, None, None))
+        tir = int(valor)
+        fila = {"fragmento": frag, "clave": clave, "rareza": rareza, "tiradas": tir,
+                "umbral": umbral, "base": base, "incremento": inc, "prob_siguiente": None, "garantizado_en": None,
+                "faltan_mercy": None, "faltan_garantizado": None}
+        if umbral is not None and base is not None and inc:
+            import math
+            sig = tir + 1
+            fila["prob_siguiente"] = min(100.0, base + inc * max(0, sig - umbral))
+            fila["garantizado_en"] = int(umbral + math.ceil((100.0 - base) / inc))
+            fila["faltan_mercy"] = max(0, int(umbral) - tir)
+            fila["faltan_garantizado"] = max(0, fila["garantizado_en"] - tir)
+        out.append(fila)
     orden = list(FRAGMENTOS_RSL.values())
     out.sort(key=lambda x: (orden.index(x["fragmento"]) if x["fragmento"] in orden else 99, x["rareza"]))
     return out

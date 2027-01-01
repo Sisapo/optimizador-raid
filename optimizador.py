@@ -461,6 +461,8 @@ def analizar(interactivo):
         "datos_juego": dj, "fases_calc": fases_calc,
         "progreso": {"tabla": tabla_progreso, "formaciones": forms_auto}, "formaciones_modos": forms, "reliquias_vistas": reliquias_vistas, "piedras": conf.piedras, "cofres": conf.cofres,
     }
+    cuenta.raw["_mercy"] = extras["mercy"]   # para el móvil y la ventana
+    cuenta.raw["_mercy_fecha"] = getattr(rsl, "fecha_db", None) if rsl is not None else None
     ruta_limpieza = os.path.join(carpeta, "limpieza.xlsx")
     try:
         extras["limpieza"] = limpieza.actualizar(

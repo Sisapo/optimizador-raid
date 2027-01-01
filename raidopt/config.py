@@ -379,8 +379,8 @@ MERCY = [  # fragmento, rareza, tiradas sin rareza para activar, prob. base %, i
     ("Void", "Epic", 20, 8, 2, "HellHades / raidshadowlegends.com"),
     ("Void", "Legendary", 200, 0.5, 5, "HellHades / BlueStacks (algunas guías dicen +0,5 %: verificar)"),
     ("Sacred", "Legendary", 12, 6, 2, "BlueStacks / raidshadowlegends.com"),
-    ("Primal", "Legendary", None, 1, None, "HellHades: Primal 1 % legendario; completar mercy"),
-    ("Primal", "Mythic", None, 0.5, None, "HellHades: Primal 0,5 % mítico; completar mercy"),
+    ("Primal", "Legendary", 75, 1, 1, "Ayumilove / GBAtemp (ago-2026): +1 % por tirada tras 75 (Plarium no publica cifras)"),
+    ("Primal", "Mythic", 200, 0.5, 10, "Ayumilove / GBAtemp (ago-2026): +10 % por tirada tras 200 (Plarium no publica cifras)"),
 ]
 REGLAS_ART = [
     ("rango_minimo", 5, "Artefactos libres por debajo de este rango se proponen para vender"),
