@@ -79,8 +79,9 @@ TEXTOS = {
             "<b>Ritmo por turno</b>: tabla con el daño de tu mejor batalla en los turnos 50, 100, 200… para saber a mitad de combate si sigues o abandonas.",
             "<b>Afinado de velocidad</b> (pestaña Objetivos): de tu última batalla grabada, cuántos turnos tiene cada campeón por turno del jefe, en cuántos ataques tenía Inmortal, Bloquear daño o escudo, el primer golpe sin protección y quién murió. Así ves si tu equipo inmortal de Clan Boss está bien afinado.",
         ],
-        "s5": "Construir: el plan pieza a pieza",
+        "s5": "Construir: subir el daño y el plan pieza a pieza",
         "construir": [
+            "<b>Subir el daño de tus equipos</b>: para quien hace el daño en cada modo (Clan Boss, Hydra, Quimera, Doom Tower, mazmorras, Guerras de Facción Difícil…) la app busca las piezas que más suben su daño esperado (stat con la que pega × crítico hasta 100 % × daño crítico), sin bajarle la VEL ni la PREC del modo. En Hydra deja su daño crítico por debajo del señuelo. Enseña el % estimado y la pieza y de quién sale. Compruébalo jugando con Start.",
             "Elige campeón, modo y mínimos (ej.: <code>PCRIT&gt;=100; DCRIT&lt;380</code> o <code>VEL&gt;Androc</code>). La app busca la mejor combinación con TUS piezas.",
             "Dice de dónde sale cada pieza (inventario o qué campeón la lleva). <b>Ver en RSL Helper</b> te enseña esa pieza para encontrarla rápido.",
             "Antes de quitar piezas a otro campeón, <b>guarda su equipo en el juego</b> para devolvérselo luego.",
@@ -157,8 +158,9 @@ TEXTOS = {
             "<b>Pace per turn</b>: a table with your best battle's damage at turns 50, 100, 200… so you know mid-fight whether to keep going or quit.",
             "<b>Speed tune check</b> (Objetivos tab): from your last recorded battle, how many turns each champion gets per boss turn, how many boss attacks they faced with Unkillable, Block Damage or a shield, the first unprotected hit and who died. Tells you whether your unkillable Clan Boss team is tuned right.",
         ],
-        "s5": "Build (Construir): the gear plan",
+        "s5": "Build (Construir): more damage and the gear plan",
         "construir": [
+            "<b>Subir el daño de tus equipos</b> (raise your teams' damage): for whoever deals the damage in each mode (Clan Boss, Hydra, Chimera, Doom Tower, dungeons, Faction Wars Hard…) the app finds the pieces that most raise their expected damage (scaling stat × crit rate up to 100 % × crit damage), without lowering their SPD or the mode's ACC. In Hydra it keeps their crit damage below the decoy's. It shows the estimated % and each piece and who wears it now. Test it playing with Start.",
             "Pick champion, mode and minimums (e.g. <code>PCRIT&gt;=100; DCRIT&lt;380</code> or <code>VEL&gt;Androc</code>). The app finds the best combination from YOUR pieces.",
             "It says where each piece comes from (inventory or which champion wears it). <b>Ver en RSL Helper</b> shows you that piece so you find it fast.",
             "Before taking pieces from another champion, <b>save their gear preset in the game</b> to give it back later.",
@@ -257,8 +259,8 @@ def construir_html(lang):
     h.append("""<div class="pag"><h2>%s</h2>%s<img class="cap" src="%s"></div>""" % (
         t["s3"], li(t["analizar"]), img("pc_analizar.png")))
     # Metas + Construir
-    h.append("""<div class="pag"><h2>%s</h2>%s<img class="cap" src="%s" style="max-height:75mm;object-fit:cover;object-position:top">
-      <h2>%s</h2>%s<img class="cap" src="%s" style="max-height:70mm;object-fit:cover;object-position:top"></div>""" % (
+    h.append("""<div class="pag"><h2>%s</h2>%s<img class="cap" src="%s" style="max-height:68mm;object-fit:cover;object-position:top">
+      <h2>%s</h2>%s<img class="cap" src="%s" style="max-height:52mm;object-fit:cover;object-position:top"></div>""" % (
         t["s4"], li(t["metas"]), img("pc_metas.png"), t["s5"], li(t["construir"]), img("pc_construir.png")))
     # Quimera + Limpieza
     h.append("""<div class="pag"><h2>%s</h2><p>%s</p><img class="cap" src="%s" style="max-height:100mm;object-fit:cover;object-position:top">

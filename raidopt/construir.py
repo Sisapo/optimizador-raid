@@ -20,7 +20,17 @@ def _minimos(txt):
     return out
 
 
-def construir(cuenta, conf, formaciones, ancho=500, por_ranura=25):
+def _maximos(txt):
+    """Topes («DCRIT<380», «DCRIT<=379»): el plan no los pasa (p. ej. el que pega en Hydra, por debajo del señuelo)."""
+    out = {}
+    for x in str(txt or "").replace(",", ";").split(";"):
+        m = re.match(r"^\s*([A-Z]+)\s*<(=?)\s*(\d+)\s*$", x.strip().upper())
+        if m and m.group(1) in STATS:
+            out[m.group(1)] = int(m.group(3)) - (0 if m.group(2) else 1)
+    return out
+
+
+def construir(cuenta, conf, formaciones, ancho=500, por_ranura=25, precios=(0, 1, 2, 4, 7, 12, 20)):
     """Lista de planes, uno por fila de la hoja Construir."""
     from .config import nombre_en
     planes = []
@@ -28,6 +38,7 @@ def construir(cuenta, conf, formaciones, ancho=500, por_ranura=25):
     reservadas = {}
     for fila in getattr(conf, "construir", []):
         nombre, objetivo, minimos, no_tocar = fila["campeon"], fila["objetivo"], _minimos(fila["minimos"]), fila["no_tocar"]
+        maximos = _maximos(fila["minimos"])
         c = next((x for x in cuenta.campeones if nombre_en(x.nombre, [nombre])), None)
         if not c:
             planes.append({"fila": fila, "error": "No está en la cuenta (o está en el almacén / por debajo del nivel mínimo)"})
@@ -62,12 +73,20 @@ def construir(cuenta, conf, formaciones, ancho=500, por_ranura=25):
         pesos = {s: 1.0 / (i + 1) for i, s in enumerate([x for x in objetivo if x in STATS])} or {"HP": 1.0}
         base = c.base
 
+        danio = fila.get("danio")   # {"escala": "ATQ", "crit": True}: maximiza el daño esperado por golpe
+
         def valor_obj(st):
+            if danio:
+                m = st[danio["escala"]] + zona[danio["escala"]]
+                if danio.get("crit"):
+                    m *= 1 + min(100.0, st["PCRIT"] + zona["PCRIT"]) / 100.0 * (st["DCRIT"] + zona["DCRIT"]) / 100.0
+                return m / max(1.0, base[danio["escala"]]) * 100
             return sum(w * (st[s] / max(1.0, base[s]) * 100 if s in ("HP", "ATQ", "DEF") else st[s])
                        for s, w in pesos.items())
 
         def falta(st):
-            return sum(max(0.0, m - st[s] - zona[s]) for s, m in minimos.items())
+            return (sum(max(0.0, m - st[s] - zona[s]) for s, m in minimos.items())
+                    + sum(max(0.0, st[s] + zona[s] - m) for s, m in maximos.items()))
 
         def puntos(v, lam):
             return sum(w * (v[s] / max(1.0, base[s]) * 100 if s in ("HP", "ATQ", "DEF") else v[s])
@@ -103,8 +122,15 @@ def construir(cuenta, conf, formaciones, ancho=500, por_ranura=25):
                     else:
                         aviso_set += ("; " if aviso_set else "") + "no tienes pieza de %s libre para %s" % (fila["set"], r)
         mejor = None   # (artefactos, stats)
+        # punto de partida: lo que ya lleva (las piezas que sigan libres); el plan nunca queda peor que eso
+        ids_libres = {a.get("id") for lst in libres.values() for a, _v in lst}
+        propias = [cuenta.artefactos[i] for i in c.ids_artefactos
+                   if i in cuenta.artefactos and cuenta.artefactos[i].get("id") in ids_libres]
+        if propias:
+            st0, _ = stats_con_artefactos(base, propias, cuenta, c.afinidad, faccion=c.faccion, rareza=c.rareza)
+            st0 = c.con_ajuste(st0)
+            mejor = (propias, st0, (-falta(st0), valor_obj(st0)))
         # Lagrange: cada mínimo vale lam puntos por unidad; se prueban varios precios y se queda la mejor que cumple
-        precios = [0, 1, 2, 4, 7, 12, 20]
         rejilla = [{}]
         for s_ in minimos:
             rejilla = [dict(g, **{s_: p_}) for g in rejilla for p_ in precios]
@@ -156,6 +182,7 @@ def construir(cuenta, conf, formaciones, ancho=500, por_ranura=25):
             reservadas.setdefault(fila.get("grupo"), set()).update(a.get("id") for a in mejor[0])
         planes.append({"fila": fila, "campeon": c, "piezas": mejor[0] if mejor else [], "stats": mejor[1] if mejor else {},
                        "antes": dict(c.stats), "actuales": actuales, "cumple": cumple, "minimos": minimos,
+                       "maximos": maximos,
                        "modo": modo, "referencias": referencias, "aviso_set": aviso_set,
                        "piezas_set": sum(1 for a in (mejor[0] if mejor else []) if set_oblig is not None
                                          and str(a.get("setKind")) == str(set_oblig)), "zona": {k: v for k, v in zona.items() if round(v)}})

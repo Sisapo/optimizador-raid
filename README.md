@@ -38,7 +38,7 @@ Enlace fijo para compartir (siempre la última versión): **https://sisapo.githu
 | Reportar un fallo o proponer una mejora | **`reportar.bat`** |
 
 Al terminar se abre la carpeta **`informes`** con:
-- un **Excel** con todo (empieza por la hoja **Resumen**);
+- un **Excel** con todo (empieza por la hoja **Resumen**), incluida la hoja **Subir_Danio**: las piezas que más suben el daño de quien pega en cada modo (Clan Boss, Hydra, Quimera, Doom Tower, mazmorras, Guerras de Facción Difícil), con el % estimado;
 - una **app de escritorio** con ventana (icono «Optimizador RAID»): analizar, metas que sigues intento a intento hasta conseguirlas, limpieza con aprobación y planes de equipo;
 - una app para el **móvil** (Android y iPhone) con tus propios datos: https://sisapo.github.io/optimizador-raid/movil/ — la app del PC deja `raid_movil.zip` en tu Google Drive y la cargas desde el teléfono (pasos en MANUAL.md → «Versión de móvil»).
 

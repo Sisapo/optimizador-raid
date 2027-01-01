@@ -326,6 +326,7 @@ def _hojas_extra(wb, cuenta, extras):
     _hoja_campo_pruebas(wb, extras)
     _hoja_objetivos(wb, extras)
     _hoja_construir(wb, cuenta, extras)
+    _hoja_subir_danio(wb, cuenta, extras)
     _hoja_arena(wb, extras)
     _hoja_equipos_rsl(wb, cuenta)
     return n_inv
@@ -641,6 +642,98 @@ def _hoja_objetivos(wb, extras):
                 cc.fill = VERDE if o["cumple"] else ROJO
     ws.auto_filter.ref = "A1:H%d" % (len(filas) + 1)
     ws.freeze_panes = "D2"
+
+
+def _hoja_subir_danio(wb, cuenta, extras):
+    """Piezas que más suben el daño de los que pegan en cada modo (subir_danio.py)."""
+    res = extras.get("subir_danio") or []
+    if not res:
+        return
+    from .modelo import RANURAS
+    ws = wb.create_sheet("Subir_Danio")
+    cab = ["Modo", "Campeón", "Parte real del daño", "Escala con", "Crítico cuenta", "Ahora: stat", "Ahora: PCRIT",
+           "Ahora: DCRIT", "Plan: stat", "Plan: PCRIT", "Plan: DCRIT", "Daño estimado", "Piezas que cambian",
+           "Cumple mínimos", "Notas"]
+    _cab(ws, 1, cab, [18, 24, 12, 10, 9, 11, 9, 9, 11, 9, 9, 12, 10, 10, 70])
+    r = 2
+    for x in res:
+        p = x["plan"]
+        zona = p.get("zona") or {}
+        a = {k: v + zona.get(k, 0) for k, v in p["antes"].items()}
+        d = {k: v + zona.get(k, 0) for k, v in p["stats"].items()}
+        esc = x["escala"]
+        cambian = sum(1 for pz in p["piezas"] if p["actuales"].get(pz["kind"], {}).get("id") != pz.get("id"))
+        notas = []
+        if x["senuelo"]:
+            notas.append("Hydra: su DAÑO CRIT se queda por debajo del señuelo (%s)" % "; ".join(
+                "%s<=%d" % kv for kv in (p.get("maximos") or {}).items()))
+        if x["otros_modos"]:
+            notas.append("También pega en: " + ", ".join(x["otros_modos"]))
+        if not x["cumple"]:
+            notas.append("Con tus piezas no llega a todos los mínimos (%s)%s" % ("; ".join(
+                "%s>=%d" % kv for kv in p["minimos"].items()), ": queda más lejos en " + ", ".join(x["peor"])
+                if x.get("peor") else ", pero no queda más lejos que ahora"))
+        if x["ganancia"] < 0.03 and x["cumple"]:
+            notas.append("Su equipo actual ya es el mejor con tus piezas libres")
+        vals = [x["modo"], x["campeon"].nombre, x["parte_real"], esc, "SÍ" if x["crit"] else "NO",
+                round(a.get(esc, 0)), round(a.get("PCRIT", 0)), round(a.get("DCRIT", 0)),
+                round(d.get(esc, 0)), round(d.get("PCRIT", 0)), round(d.get("DCRIT", 0)), None, cambian,
+                "SÍ" if x["cumple"] else "NO", " · ".join(notas)]
+        for col, v in enumerate(vals, 1):
+            cc = _celda(ws, r, col, v)
+            if col == 3:
+                cc.number_format = "0%"
+        # daño esperado por golpe = stat x (1 + min(PCRIT,100) % x DCRIT %) si el crítico cuenta; ganancia = plan/ahora - 1
+        f_a = '(F{r}*IF(E{r}="SÍ",1+MIN(G{r},100)/100*H{r}/100,1))'.format(r=r)
+        f_d = '(I{r}*IF(E{r}="SÍ",1+MIN(J{r},100)/100*K{r}/100,1))'.format(r=r)
+        cc = ws.cell(row=r, column=12, value="=IF(%s=0,0,%s/%s-1)" % (f_a, f_d, f_a))
+        cc.number_format = "+0%;-0%;0%"
+        cc.font = Font(name=F, bold=True)
+        if x["util"]:
+            cc.fill = VERDE
+        r += 1
+    fin = r - 1
+    ws.auto_filter.ref = "A1:O%d" % fin
+    ws.freeze_panes = "C2"
+    r += 1
+    for t in ("Daño estimado = cambio del daño por golpe: stat de escala (en la zona del modo) × (1 + crítico × daño "
+              "crítico) si sus críticos cuentan. No incluye sets de efecto (Cruel, Savage…), mejoras ni perjuicios: "
+              "compruébalo jugando con Start (la Batalla Rápida no queda grabada) y la app lo compara con tu récord.",
+              "Los planes nunca bajan la VEL que tiene en ese modo, respetan la PREC del modo y no tocan tus otros equipos "
+              "fijos. Una pieza no se repite entre planes: tiene prioridad tu equipo fijo. La app no equipa nada."):
+        ws.cell(row=r, column=1, value=t).font = Font(name=F, italic=True)
+        r += 1
+    r += 1
+    nombre_de = {c.id: c.nombre for c in cuenta.campeones}
+    for x in res:
+        p = x["plan"]
+        _celda(ws, r, 1, "%s — %s" % (x["campeon"].nombre, x["nombre_modo"]), bold=True)
+        _celda(ws, r, 3, "mínimos: " + "; ".join(["%s>=%d" % kv for kv in p["minimos"].items()]
+                                                 + ["%s<=%d" % kv for kv in (p.get("maximos") or {}).items()]))
+        r += 1
+        por_ranura = {a["kind"]: a for a in p["piezas"]}
+        for ran in RANURAS:
+            a = por_ranura.get(ran)
+            if a is None:
+                continue
+            nset, prin, subs, rango = desc_artefacto(a, cuenta)
+            act = p["actuales"].get(ran)
+            if act is not None and act.get("id") == a.get("id"):
+                origen = "ya la lleva"
+            elif a.get("_portador"):
+                origen = "quitar a " + nombre_de.get(a["_portador"], "otro campeón")
+            else:
+                origen = "inventario"
+            _celda(ws, r, 1, RANURA_ES.get(ran, ran))
+            _celda(ws, r, 2, nset)
+            _celda(ws, r, 3, prin)
+            _celda(ws, r, 4, rango)
+            cc = _celda(ws, r, 6, origen)
+            if origen.startswith("quitar"):
+                cc.font = Font(name=F, color="C00000")
+            _celda(ws, r, 15, subs)
+            r += 1
+        r += 1
 
 
 def _hoja_construir(wb, cuenta, extras):

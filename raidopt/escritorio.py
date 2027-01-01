@@ -317,7 +317,7 @@ class Manejador(SimpleHTTPRequestHandler):
                         return self._json({"ok": True, "data": cargar_datos()})
                     from . import movil
                     fn = d.get("fn")
-                    if fn not in ("resumen", "logros", "sustitutos", "objetivos", "construir", "afinado"):
+                    if fn not in ("resumen", "logros", "sustitutos", "objetivos", "construir", "afinado", "subir_danio"):
                         return self._json({"ok": False, "error": "función no permitida"})
                     return self._json({"ok": True, "data": getattr(movil, fn)(*(d.get("args") or []))})
             if ruta == "/pc/analizar":

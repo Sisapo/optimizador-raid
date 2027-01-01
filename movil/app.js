@@ -283,6 +283,35 @@ $("#c-ir").onclick = async () => {
   } catch (e) { $("#c-est").textContent = "Error: " + e.message.split("\n").pop(); }
 };
 
+$("#sd-ir").onclick = async () => {
+  if (!R) return;
+  try {
+    const lista = await llamar("subir_danio");
+    if (!lista.length) { $("#sd-res").innerHTML = `<div class="card"><div class="sub">Sin planes: analiza tu cuenta con la versión nueva en el PC.</div></div>`; return; }
+    const pct = (x) => (x >= 0 ? "+" : "") + Math.round(x * 100) + " %";
+    let h = `<div class="card"><h2>Subir el daño</h2><table><tr><th>Modo · campeón</th><th class="num">Daño estimado</th></tr>`;
+    lista.forEach((p, i) => h += `<tr><td><a href="#" data-sd="${i}" style="color:var(--txt);font-weight:600;text-decoration:none">${ESC(p.campeon)}</a><div class="sub">${ESC(p.nombre_modo)}${p.parte_real ? " · hace el " + Math.round(p.parte_real * 100) + " % del daño" : ""}</div></td><td class="num">${p.util ? `<span class="si">${pct(p.ganancia)}</span>` : `<span class="nc">${p.peor && p.peor.length ? "no llega" : "ya está bien"}</span>`}</td></tr>`);
+    h += `</table><div class="sub">Estimación por stats (stat con la que pega × crítico); no incluye sets de efecto, mejoras ni perjuicios. Compruébalo jugando con Start: la Batalla Rápida no queda grabada.</div></div>`;
+    lista.forEach((p, i) => {
+      if (!p.util) return;
+      h += `<div class="card" id="sd-${i}"><h2>${ESC(p.campeon)} · ${ESC(p.nombre_modo)} <span class="si">${pct(p.ganancia)}</span></h2>`;
+      if (p.senuelo) h += `<div class="aviso">Hydra: su daño crítico se queda por debajo del señuelo, para que las cabezas no se lo traguen.</div>`;
+      if (p.otros_modos.length) h += `<div class="sub">También pega en: ${ESC(p.otros_modos.join(", "))}</div>`;
+      h += `<table><tr><th>Stat</th><th class="num">Ahora</th><th class="num">Con el plan</th></tr>`;
+      ["HP", "ATQ", "DEF", "VEL", "RES", "PREC", "PCRIT", "DCRIT"].forEach((s) => h += `<tr><td>${STAT_ES[s] || s}</td><td class="num">${FMT(p.antes[s])}</td><td class="num">${FMT(p.despues[s])}</td></tr>`);
+      h += `</table><table><tr><th>Pieza</th><th>Set · principal · secundarias</th><th>De dónde</th></tr>`;
+      p.piezas.forEach((x) => h += `<tr data-id="${x.id ?? ""}" data-origen="${ESC(x.origen)}"><td>${ESC(x.ranura)}</td><td>${ESC(x.set)} · <b>${ESC(x.principal)}</b><div class="sub">${ESC(x.subs)} · ${ESC(x.rango)}</div></td><td>${x.origen.startsWith("quitar") ? `<span class="no">${ESC(x.origen)}</span>` : ESC(x.origen)}</td></tr>`);
+      h += `</table></div>`;
+    });
+    $("#sd-res").innerHTML = h;
+    document.querySelectorAll("#sd-res a[data-sd]").forEach((a) => a.onclick = (ev) => {
+      ev.preventDefault();
+      const t = document.getElementById("sd-" + a.dataset.sd);
+      if (t) t.scrollIntoView({ behavior: "smooth" });
+    });
+  } catch (e) { $("#c-est").textContent = "Error: " + e.message.split("\n").pop(); }
+};
+
 // ---------------------------------------------------------------- Campeones
 function buscar() {
   if (!R) return;

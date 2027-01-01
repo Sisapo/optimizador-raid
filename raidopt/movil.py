@@ -103,7 +103,16 @@ def datos_pc(cuenta, formaciones):
     return {"campeones": camps, "formaciones": forms, "quimera_fase": cuenta.raw.get("_quimera_fase"),
             "batallas": bats, "mercy": cuenta.raw.get("_mercy") or [], "mercy_fecha": cuenta.raw.get("_mercy_fecha"),
             "afinado": cuenta.raw.get("_afinado") or {}, "fusiones": cuenta.raw.get("_fusiones") or {},
-            "quimera_conseguidos": cuenta.raw.get("_quimera_conseguidos")}
+            "quimera_conseguidos": cuenta.raw.get("_quimera_conseguidos"),
+            "subir_danio": _subir_json(cuenta)}
+
+
+def _subir_json(cuenta):
+    try:
+        from .subir_danio import a_json
+        return a_json(cuenta.raw.get("_subir_danio") or [], cuenta)
+    except Exception:   # no debe impedir la exportación
+        return []
 
 
 def exportar(base, datos, ruta_conf, htm, cuenta, formaciones, conf, version="", log=print):
@@ -190,6 +199,7 @@ def preparar(raiz):
     cuenta.raw["_afinado"] = pc.get("afinado") or {}
     cuenta.raw["_fusiones"] = pc.get("fusiones") or {}
     cuenta.raw["_quimera_conseguidos"] = pc.get("quimera_conseguidos")
+    cuenta.raw["_subir_json"] = pc.get("subir_danio") or []
     cuenta.raw["_mercy"] = pc.get("mercy") or []
     cuenta.raw["_mercy_fecha"] = pc.get("mercy_fecha")
     modos = {m["codigo"].upper(): m for m in conf.modos}
@@ -294,6 +304,11 @@ def objetivos(nombres, codigo):
     return json.dumps(out, ensure_ascii=False, default=str)
 
 
+def subir_danio():
+    """Planes de piezas para subir el daño de los que pegan en cada modo (hoja Subir_Danio)."""
+    return json.dumps(_E["cuenta"].raw.get("_subir_json") or [], ensure_ascii=False, default=str)
+
+
 def afinado(codigo):
     """Afinado de tu última batalla grabada de ese modo (turnos por turno del jefe, protección, muertes)."""
     a = (_E["cuenta"].raw.get("_afinado") or {}).get(codigo.upper())
@@ -332,11 +347,11 @@ def construir(nombre, codigo, minimos="", objetivo="", de_todos=True, companeros
     return json.dumps(_plan_json(p), ensure_ascii=False, default=str)
 
 
-def _plan_json(p):
+def _plan_json(p, cuenta=None):
     """Plan de construir.py en forma sencilla para la web (como la hoja Construir)."""
     from .informe import desc_artefacto
     from .modelo import RANURAS, RANURA_ES
-    cuenta = _E["cuenta"]
+    cuenta = cuenta or _E["cuenta"]
     if p.get("error"):
         return {"error": p["error"]}
     nombre_de = dict(cuenta.nombre_de)

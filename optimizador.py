@@ -401,7 +401,7 @@ def analizar(interactivo):
             finally:
                 conf.construir = guardadas
     # Objetivos de estadísticas de cada miembro de cada formación
-    filas_obj = []
+    filas_obj, grupos_danio = [], []
     jefes_q = {b["codigo"]: (objetivos.jefe_quimera(b["ctx"]), b.get("real")) for b in bloques_q}
     for f in forms:
         cod = f["modo"]["codigo"].upper()
@@ -422,9 +422,31 @@ def analizar(interactivo):
             if jefe is None and cod.startswith(("HYDRA", "CB_", "DT_", "DOOM")) and fases_calc.get(f["modo"]["codigo"]):
                 fc = fases_calc[f["modo"]["codigo"]]
                 jefe = {"PREC": fc.get("prec_max"), "PREC_txt": fc.get("etiqueta")}
+        grupos_danio.append((f, jefe, real))
         for c in f["equipo"]:
             for o in objetivos.objetivos(c, f["equipo"], f["modo"], conf, jefe, real):
                 filas_obj.append(dict(o, formacion=f["nombre"], codigo=f["modo"]["codigo"], campeon=c))
+    # Subir el daño: piezas para los que hacen el daño en cada modo (tu equipo fijo o, si no hay, el de la app)
+    subir_danio = []
+    if conf.ajustes.get("subir_danio", "SI").upper() == "SI":
+        elegidos, hay_fijo = [], {f["modo"]["codigo"] for f, _, _ in grupos_danio if f.get("fijo")}
+        for g in grupos_danio:   # un equipo por modo (en Guerras de Facción, uno por facción)
+            cod_g = g[0]["modo"]["codigo"]
+            clave = g[0].get("nombre") if cod_g.upper().startswith("FW_") else cod_g
+            if (g[0].get("fijo") or cod_g not in hay_fijo) and clave not in {
+                    (x[0].get("nombre") if x[0]["modo"]["codigo"].upper().startswith("FW_") else x[0]["modo"]["codigo"])
+                    for x in elegidos}:
+                elegidos.append(g)
+        # primero tus equipos fijos; las Guerras de Facción al final (sus piezas de facción no compiten con nadie)
+        elegidos.sort(key=lambda g: (not g[0].get("fijo"), g[0]["modo"]["codigo"].upper().startswith("FW_")))
+        try:
+            from raidopt import subir_danio as _sd
+            subir_danio = _sd.planificar(cuenta, conf, forms, elegidos)
+            utiles = [r for r in subir_danio if r["util"]]
+            print("  Subir daño: %d planes de piezas (%d suben el daño un 3 %% o más)." % (len(subir_danio), len(utiles)))
+        except Exception as ex:   # no debe tumbar el informe
+            print("  [AVISO] Subir daño no disponible: %s" % ex)
+    cuenta.raw["_subir_danio"] = subir_danio
     for p in planes_construir:
         print("  Construir %s: %s" % (p["fila"]["campeon"], p.get("error") or (
             "VIDA %d, VEL %d%s" % (p["stats"]["HP"], p["stats"]["VEL"], "" if p["cumple"] else " (NO llega a los mínimos)"))))
@@ -433,6 +455,10 @@ def analizar(interactivo):
     for p in planes_construir:
         for a in p.get("piezas") or []:
             en_planes.setdefault(a.get("id"), "el plan de %s (Construir)" % p["fila"]["campeon"])
+    for r in subir_danio:
+        if r["util"]:
+            for a in r["plan"].get("piezas") or []:
+                en_planes.setdefault(a.get("id"), "el plan para subir el daño de %s" % r["campeon"].nombre)
     for r in eqp or []:
         if r.get("cambia"):
             for mv in r.get("movimientos") or []:
@@ -452,7 +478,7 @@ def analizar(interactivo):
         campo = None
     extras = {
         "campo_pruebas": campo,
-        "construir": planes_construir, "quimera": bloques_q, "objetivos": filas_obj,
+        "construir": planes_construir, "subir_danio": subir_danio, "quimera": bloques_q, "objetivos": filas_obj,
         "cambios": cambios,
         "danio": historial.registrar_batalla(carpeta, cuenta.raw, cuenta.tipos_heroe),
         "inventario": artefactos.revisar_inventario(cuenta, conf.reglas_art, en_planes, subir),

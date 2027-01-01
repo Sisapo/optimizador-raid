@@ -106,8 +106,8 @@
   };
 
   // ------------------------------------------------------------ Construir: enseñar cada pieza en RSL Helper
-  new MutationObserver(() => {
-    document.querySelectorAll("#c-res tr[data-id]").forEach((tr) => {
+  const verPiezas = () => {
+    document.querySelectorAll("#c-res tr[data-id], #sd-res tr[data-id]").forEach((tr) => {
       if (tr.dataset.hecho || !tr.dataset.id || tr.dataset.origen === "ya la lleva") return;
       tr.dataset.hecho = 1;
       const b = document.createElement("button");
@@ -119,7 +119,8 @@
       tr.lastElementChild.appendChild(document.createElement("br"));
       tr.lastElementChild.appendChild(b);
     });
-  }).observe($("#c-res"), { childList: true, subtree: true });
+  };
+  ["#c-res", "#sd-res"].forEach((sel) => new MutationObserver(verPiezas).observe($(sel), { childList: true, subtree: true }));
 
   // ------------------------------------------------------------ Metas
   function llenarModos() {

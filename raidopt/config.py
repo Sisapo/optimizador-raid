@@ -248,6 +248,8 @@ AJUSTES = [
     ("construir_quimera_de_todos", "NO", "SI: esos planes pueden quitar piezas a cualquier campeón menos a sus "
      "compañeros de equipo (guardas el equipo de los demás en el juego y lo cambias antes de jugar). NO: no tocan "
      "las piezas de tus otros equipos fijos"),
+    ("subir_danio", "SI", "SI: hoja Subir_Danio con las piezas que más suben el daño de los que pegan en cada modo "
+     "(tu equipo fijo o el de la app). Nunca les baja la VEL, respeta la PREC del modo y no toca tus otros equipos fijos"),
     ("exportar_movil", "SI", "SI: al terminar crea informes/raid_movil.zip para la web del móvil y lo copia a tu "
      "Google Drive (Google Drive para ordenador)"),
     ("carpeta_movil", "AUTO", "Carpeta donde copiar raid_movil.zip. AUTO: busca «Mi unidad»/«My Drive» de Google Drive "
