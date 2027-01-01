@@ -89,6 +89,9 @@ Capturas del informe, en este orden: Resumen, Progreso, Equipamiento (Quimera Ul
 
 ## La versión para el móvil
 
+**App para el móvil (Android y iPhone):** instala Google Drive para ordenador con tu cuenta de Google. Cada vez que ejecutes, la app deja `raid_movil.zip` en tu Drive. En el móvil abre https://sisapo.github.io/optimizador-raid/movil/ → «Cargar raid_movil.zip» → Drive, e instálala (Chrome: «Instalar aplicación»; Safari: Compartir → «Añadir a pantalla de inicio»). Pasos completos en MANUAL.md.
+
+**Solo el informe:**
 El archivo `Informe_RAID_..._movil.html` es lo mismo en formato móvil: pásalo al teléfono (WhatsApp a ti mismo, Drive o cable) y ábrelo con el navegador mientras juegas.
 
 - Arriba hay un buscador: escribe un campeón o un modo ("Hydra", "Titus").

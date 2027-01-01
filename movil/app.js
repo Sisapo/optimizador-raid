@@ -82,6 +82,25 @@ $("#zip").onchange = async (ev) => {
 };
 leerZip().then((b) => b && cargar(b, false));
 
+// ---------------------------------------------------------------- instalar
+let aviso = null;
+window.addEventListener("beforeinstallprompt", (e) => {   // Android / Chrome
+  e.preventDefault();
+  aviso = e;
+  $("#instalar").hidden = false;
+});
+$("#instalar").onclick = async () => {
+  if (!aviso) return;
+  aviso.prompt();
+  await aviso.userChoice;
+  aviso = null;
+  $("#instalar").hidden = true;
+};
+const esIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+  (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+const instalada = window.matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+if (esIOS && !instalada) $("#aviso-ios").hidden = false;
+
 // ---------------------------------------------------------------- formularios
 function selectorEquipo(cont, n) {
   cont.innerHTML = Array.from({ length: n }, (_, i) =>

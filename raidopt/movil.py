@@ -24,25 +24,61 @@ NOMBRE_ZIP = "raid_movil.zip"
 
 
 # ------------------------------------------------------------------------------------------------ PC
-def carpeta_drive(ajuste=None):
-    """Carpeta de Google Drive para ordenador: la de Ajustes → carpeta_movil, o «Mi unidad»/«My Drive» en cualquier
-    letra (Drive para ordenador la monta como G:, H:…) o en la carpeta de usuario. None si no hay."""
-    if ajuste and str(ajuste).strip().upper() not in ("", "AUTO", "NO"):
-        return str(ajuste).strip() if os.path.isdir(str(ajuste).strip()) else None
+# «Mi unidad» en los idiomas en que Google Drive para ordenador la monta
+URL_MOVIL = "https://sisapo.github.io/optimizador-raid/movil/"
+
+NOMBRES_MI_UNIDAD = ("Mi unidad", "My Drive", "Mon Drive", "Meine Ablage", "Il mio Drive", "Meu Drive", "Mijn Drive",
+                     "Mój dysk", "Мой диск", "Drive'ım", "La meva unitat", "Nire unitatea", "A miña unidade",
+                     "Můj disk", "Min enhet", "Mit drev", "Oma Drive", "Saját meghajtó", "Το Drive μου",
+                     "マイドライブ", "내 드라이브", "我的云端硬盘", "我的雲端硬碟")
+# Carpetas de la raíz de Drive que no son «Mi unidad»
+NO_MI_UNIDAD = {"shared drives", "unidades compartidas", "drive partagés", "geteilte ablagen", "drive condivisi",
+                "drives compartilhados", "gedeelde drives", "otros ordenadores", "other computers", "computers",
+                "ordenadores", "$recycle.bin", "system volume information"}
+
+
+def carpetas_drive():
+    """Todas las «Mi unidad» de Google Drive para ordenador de este PC (una por cuenta conectada)."""
     cands = []
     if os.name == "nt":
         for letra in string.ascii_uppercase[3:]:
-            for nombre in ("Mi unidad", "My Drive"):
-                cands.append("%s:\\%s" % (letra, nombre))
+            raiz = "%s:\\" % letra
+            if not os.path.isdir(raiz):
+                continue
+            for nombre in NOMBRES_MI_UNIDAD:
+                cands.append(os.path.join(raiz, nombre))
+            # Drive para ordenador deja .shortcut-targets-by-id en la raíz de su unidad: si el idioma no está en la
+            # lista, «Mi unidad» es la carpeta visible que no es de unidades compartidas ni de otros ordenadores
+            if os.path.isdir(os.path.join(raiz, ".shortcut-targets-by-id")):
+                try:
+                    for n in sorted(os.listdir(raiz)):
+                        if not n.startswith((".", "$")) and n.lower() not in NO_MI_UNIDAD:
+                            cands.append(os.path.join(raiz, n))
+                except OSError:
+                    pass
     casa = os.path.expanduser("~")
-    for nombre in ("Google Drive", "GoogleDrive", "Mi unidad", "My Drive"):
-        cands += [os.path.join(casa, nombre, "Mi unidad"), os.path.join(casa, nombre, "My Drive"),
-                  os.path.join(casa, nombre)]
-    cands += glob.glob(os.path.join(casa, "Library", "CloudStorage", "GoogleDrive-*", "*"))  # macOS
+    for nombre in ("Google Drive", "GoogleDrive") + NOMBRES_MI_UNIDAD:
+        cands += [os.path.join(casa, nombre, n) for n in NOMBRES_MI_UNIDAD] + [os.path.join(casa, nombre)]
+    for cuenta in sorted(glob.glob(os.path.join(casa, "Library", "CloudStorage", "GoogleDrive-*"))):  # macOS
+        cands += [os.path.join(cuenta, n) for n in NOMBRES_MI_UNIDAD]
+        cands += [x for x in sorted(glob.glob(os.path.join(cuenta, "*")))
+                  if os.path.basename(x).lower() not in NO_MI_UNIDAD]
+    vistos, res = set(), []
     for c in cands:
-        if os.path.isdir(c):
-            return c
-    return None
+        k = os.path.normcase(os.path.abspath(c))
+        if k not in vistos and os.path.isdir(c):
+            vistos.add(k)
+            res.append(c)
+    return res
+
+
+def carpeta_drive(ajuste=None):
+    """Carpeta de Google Drive donde dejar el zip del móvil: la de Ajustes → carpeta_movil o, en AUTO, la primera
+    «Mi unidad» que encuentre (con varias cuentas conectadas, pon en Ajustes la que quieras). None si no hay."""
+    if ajuste and str(ajuste).strip().upper() not in ("", "AUTO", "NO"):
+        return str(ajuste).strip() if os.path.isdir(str(ajuste).strip()) else None
+    todas = carpetas_drive()
+    return todas[0] if todas else None
 
 
 def datos_pc(cuenta, formaciones):
@@ -103,12 +139,17 @@ def exportar(base, datos, ruta_conf, htm, cuenta, formaciones, conf, version="",
     if destino:
         try:
             shutil.copy2(ruta, os.path.join(destino, NOMBRE_ZIP))
-            log("          copiado a %s: ábrelo en la web del móvil (Cargar datos → Drive)" % destino)
+            log("          copiado a %s" % destino)
+            otras = [c for c in carpetas_drive() if os.path.normcase(c) != os.path.normcase(destino)]
+            if otras and str(conf.ajustes.get("carpeta_movil") or "AUTO").strip().upper() == "AUTO":
+                log("          (hay más cuentas de Drive: %s; si quieres otra, ponla en Ajustes → carpeta_movil)"
+                    % ", ".join(otras))
         except OSError as ex:
             log("  [AVISO] No se pudo copiar %s a %s: %s" % (NOMBRE_ZIP, destino, ex))
     else:
-        log("          no encuentro Google Drive para ordenador: súbelo tú a Drive o pon la carpeta en "
-            "Ajustes → carpeta_movil")
+        log("          No encuentro Google Drive para ordenador. Instálalo (https://www.google.com/drive/download/) "
+            "con tu cuenta de Google, o sube tú el zip a Drive, o pon la carpeta en Ajustes → carpeta_movil")
+    log("          En el móvil abre %s → «Cargar raid_movil.zip» → Drive" % URL_MOVIL)
     return ruta
 
 

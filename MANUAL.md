@@ -284,10 +284,21 @@ Todo se ajusta en `cuentas/<tu_cuenta>/configuracion.xlsx` (texto azul = editabl
 
 Es una web instalable que está en la carpeta `movil/` del repositorio y se publica en **https://sisapo.github.io/optimizador-raid/movil/**. Lleva dentro la misma app de Python (Pyodide): calcula igual que el PC y, una vez cargada, funciona sin conexión.
 
-- **De dónde salen los datos.** Al terminar cada análisis, la app del PC crea `informes/raid_movil.zip` y lo copia a tu Google Drive si tienes Google Drive para ordenador. La carpeta la busca sola, o la pones en `Ajustes → carpeta_movil`. El zip lleva:
-  - tu cuenta tal como la leyó la app, tu configuración y el informe para el móvil;
-  - la calibración con RSL Helper y las formaciones calculadas;
-  - el código de la app.
+**Sirve para cualquier jugador.** La página es la misma para todos y no guarda nada en ningún servidor: cada uno carga **su** `raid_movil.zip` desde **su** Drive, y el zip se queda en su teléfono.
+
+### Puesta en marcha (para cualquiera)
+
+1. **PC (Windows):** descarga el repositorio (Code → Download ZIP) y descomprímelo. Ejecuta `instalar.bat` una vez y después `ejecutar.bat`. Necesitas RSL Helper con tu cuenta, o un JSON de Gestal, Xtender o RaidExtractor en la carpeta `importar`.
+2. **Google Drive para ordenador** (https://www.google.com/drive/download/) con la cuenta de Google que uses en el móvil. En el asistente de Drive puedes pulsar «Saltar» en «Sincronizar carpetas»: no hace falta. Al terminar cada análisis, la app copia `raid_movil.zip` a tu «Mi unidad».
+   - La busca sola en cualquier idioma y letra de unidad (G:, H:…), y en Mac en `~/Library/CloudStorage`.
+   - Con varias cuentas de Drive conectadas usa la primera y te dice las demás. Para elegir otra, pon su carpeta en `Ajustes → carpeta_movil`.
+   - Sin Drive para ordenador: sube tú `informes/raid_movil.zip` a Drive (o a iCloud, o mándatelo), y el paso 3 es igual.
+3. **Android:** abre la dirección de arriba en Chrome → «Cargar raid_movil.zip» → Drive → el archivo. Instálala con el botón «Instalar la app» o con el menú de Chrome → «Instalar aplicación».
+4. **iPhone / iPad:** ábrela en **Safari** → «Cargar raid_movil.zip» → Explorar. Para ver Drive ahí, instala la app Google Drive y actívala en Archivos (Explorar → ⋯ → Editar → Google Drive). Instálala con Compartir → «Añadir a pantalla de inicio».
+5. Cada vez que ejecutes la app en el PC, el zip de Drive se actualiza. En el móvil vuelve a pulsar «Cargar» para ver lo nuevo.
+
+La primera carga descarga el motor de Python (unos 10 MB) y después queda guardado. En móviles con poca memoria tarda más.
+
 - **En el móvil.** Pulsa «Cargar raid_movil.zip», elige Drive y el archivo. Se guarda en el teléfono para las siguientes veces. Pestañas:
   - **Informe:** el informe de la última ejecución.
   - **Quimera:** logros de cualquier equipo de 5 y quién sustituye a cada uno.

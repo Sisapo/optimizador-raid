@@ -62,14 +62,19 @@ iframe{width:100%;height:75vh;border:1px solid var(--linea);border-radius:10px;b
     <h2>Tus datos</h2>
     <div id="datos" class="sub">Todavía no has cargado datos.</div>
     <label for="zip">Cargar raid_movil.zip</label>
-    <input id="zip" type="file" accept=".zip,application/zip">
+    <input id="zip" type="file" accept=".zip,application/zip,application/x-zip-compressed,application/octet-stream">
+    <button id="instalar" class="p" hidden>Instalar la app en este teléfono</button>
+    <div class="sub" id="aviso-ios" hidden>En iPhone: instálala desde <b>Safari</b> → botón Compartir → «Añadir a pantalla de inicio». Para elegir el archivo desde Drive, instala la app <b>Google Drive</b> y actívala en Archivos (Explorar → ⋯ → Editar → Google Drive).</div>
     <div class="estado" id="est-carga"></div>
   </div>
   <div class="card sub">
     <h2 style="color:var(--txt)">Cómo funciona</h2>
-    <p>La app del PC, al terminar, crea <b>raid_movil.zip</b> y lo copia a tu Google Drive (si tienes Google Drive para ordenador). Aquí pulsa «Cargar», elige Drive y ese archivo. Se guarda en el teléfono y funciona sin conexión.</p>
-    <p>El móvil nunca lee el juego: los datos salen de RSL Helper en tu PC. La app no juega ni equipa nada: te dice qué hacer y tú lo haces en el juego.</p>
-    <p>Instálala: en Android, menú de Chrome → «Instalar aplicación»; en iPhone, Safari → Compartir → «Añadir a pantalla de inicio».</p>
+    <p><b>Sirve para cualquier cuenta.</b> Cada jugador usa sus propios datos: nada pasa por servidores de nadie, el archivo va de tu PC a tu Drive y de tu Drive a tu teléfono.</p>
+    <p><b>1. En tu PC</b>: descarga el Optimizador RAID (github.com/Sisapo/optimizador-raid), ejecuta <b>instalar.bat</b> y luego <b>ejecutar.bat</b>. Necesitas RSL Helper (o un JSON de Gestal/Xtender) con tu cuenta.</p>
+    <p><b>2. Google Drive para ordenador</b> con tu cuenta de Google: al terminar, la app copia <b>raid_movil.zip</b> a tu «Mi unidad» sola. Si no lo tienes, sube el zip de la carpeta <i>informes</i> a Drive a mano.</p>
+    <p><b>3. Aquí</b>: «Cargar raid_movil.zip» → Drive → el archivo. Se guarda en el teléfono y funciona sin conexión. Cada vez que ejecutes en el PC, vuelve a cargarlo para ver lo nuevo.</p>
+    <p>El móvil nunca lee el juego: los datos salen de tu PC. La app no juega ni equipa nada: te dice qué hacer y tú lo haces en el juego.</p>
+    <p>Instálala: en Android, menú de Chrome → «Instalar aplicación» (o el botón de arriba); en iPhone, Safari → Compartir → «Añadir a pantalla de inicio».</p>
   </div>
 </section>
 

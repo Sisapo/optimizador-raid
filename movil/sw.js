@@ -1,6 +1,6 @@
 // Optimizador RAID · móvil — funciona sin conexión.
 // App: se sirve de la caché y se actualiza por detrás. Pyodide (CDN): se guarda la primera vez y ya no se descarga.
-const CACHE = "raid-movil-v1";
+const CACHE = "raid-movil-v2";
 const APP = ["./", "index.html", "app.js", "worker.js", "manifest.webmanifest", "icono.svg", "icono-192.png", "icono-512.png"];
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(APP)).then(() => self.skipWaiting()));
