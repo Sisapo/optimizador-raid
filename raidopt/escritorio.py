@@ -76,9 +76,11 @@ def cargar_datos():
 
 # ---------------------------------------------------------------------------------------------- análisis
 class Analisis:
-    def __init__(self):
+    def __init__(self, fuente=None):
         self.lineas, self.fin, self.codigo = [], False, None
         env = dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONUNBUFFERED="1")
+        if fuente in ("RSLHELPER", "ARCHIVO"):
+            env["RAIDOPT_FUENTE"] = fuente
         flags = 0x08000000 if os.name == "nt" else 0  # CREATE_NO_WINDOW: sin ventana negra
         self.p = subprocess.Popen([sys.executable, "-u", os.path.join(BASE, "optimizador.py"), "todo",
                                    "--sin-asistente"], cwd=BASE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
@@ -130,6 +132,33 @@ def limpieza_guardar(cambios):
     except PermissionError:
         raise RuntimeError("Cierra limpieza.xlsx en Excel y vuelve a intentarlo")
     return True
+
+
+# ---------------------------------------------------------------------------------------------- importar (Gestal, Xtender…)
+def importar_estado():
+    """Archivo de exportación que se usaría (el más reciente de «importar») y su comprobación."""
+    from . import fuente_json, datosjuego
+    ruta = fuente_json.buscar_exportacion(BASE, {})
+    if not ruta:
+        return {"archivo": None}
+    r = fuente_json.comprobar(ruta, datosjuego.buscar_rslsim(None))
+    r["fecha"] = time.strftime("%d/%m/%Y %H:%M", time.localtime(os.path.getmtime(ruta)))
+    return r
+
+
+def importar_guardar(nombre, datos_b64):
+    """Guarda en «importar» el archivo elegido en la ventana y lo comprueba en el momento."""
+    import base64
+    nombre = os.path.basename(str(nombre)).strip() or "cuenta.json"
+    if not nombre.lower().endswith((".json", ".zip", ".txt")):
+        return {"ok": False, "error": "Tiene que ser el .json (o .zip) que exporta Gestal, Xtender o RaidExtractor"}
+    carpeta = os.path.join(BASE, "importar")
+    os.makedirs(carpeta, exist_ok=True)
+    ruta = os.path.join(carpeta, nombre)
+    with open(ruta, "wb") as f:
+        f.write(base64.b64decode(datos_b64.split(",", 1)[-1]))
+    os.utime(ruta, None)  # el más reciente es el que se usa
+    return importar_estado()
 
 
 # ---------------------------------------------------------------------------------------------- metas
@@ -259,6 +288,8 @@ class Manejador(SimpleHTTPRequestHandler):
             if not a:
                 return self._json({"lineas": [], "fin": True, "codigo": None})
             return self._json({"lineas": a.lineas[desde:], "total": len(a.lineas), "fin": a.fin, "codigo": a.codigo})
+        if ruta == "/pc/importar":
+            return self._json(importar_estado())
         if ruta == "/pc/limpieza":
             try:
                 return self._json(limpieza_leer())
@@ -292,7 +323,7 @@ class Manejador(SimpleHTTPRequestHandler):
                 a = ESTADO["analisis"]
                 if a and not a.fin:
                     return self._json({"ok": False, "error": "Ya hay un análisis en marcha"})
-                ESTADO["analisis"] = Analisis()
+                ESTADO["analisis"] = Analisis(str(d.get("fuente") or "AUTO").upper())
                 return self._json({"ok": True})
             if ruta == "/pc/limpieza":
                 limpieza_guardar(d.get("cambios") or {})
@@ -304,6 +335,8 @@ class Manejador(SimpleHTTPRequestHandler):
                                    env=dict(os.environ, PYTHONIOENCODING="utf-8"),
                                    creationflags=0x08000000 if os.name == "nt" else 0)
                 return self._json({"ok": r.returncode == 0, "salida": (r.stdout + r.stderr)[-3000:]})
+            if ruta == "/pc/importar":
+                return self._json(importar_guardar(d.get("nombre") or "cuenta.json", d.get("datos") or ""))
             if ruta == "/pc/abrir":
                 return self._json({"ok": abrir_carpeta(d.get("que"))})
             if ruta == "/pc/ver_pieza":

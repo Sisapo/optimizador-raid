@@ -31,7 +31,7 @@ SALIDA = os.path.join(BASE, "informes")
 def extraer():
     """Lee la cuenta (solo lectura): RSL Helper o, si no lo usas, un archivo de exportación (Gestal, Xtender…)."""
     aj = _ajustes_guardados()
-    fuente = str(aj.get("fuente_datos") or "AUTO").upper()
+    fuente = str(os.environ.get("RAIDOPT_FUENTE") or aj.get("fuente_datos") or "AUTO").upper()
     fallo = None
     if fuente != "ARCHIVO":
         print("Leyendo la cuenta desde RSL Helper…")

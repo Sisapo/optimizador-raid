@@ -140,7 +140,15 @@ iframe{width:100%;height:75vh;border:1px solid var(--linea);border-radius:10px;b
     <div class="sub" id="pc-estado">Comprobando…</div>
     <button class="p" id="pc-analizar">Analizar mi cuenta</button>
     <div class="sub">Lee tu cuenta de RSL Helper (abierto, con tu cuenta cargada), calcula todos los modos y crea el Excel y el archivo del móvil. Tarda 1-3 minutos.</div>
-    <div class="sub">¿No usas RSL Helper? Exporta tu cuenta a JSON con Gestal Raid Extractor, Xtender o RaidExtractor y déjala en la carpeta <b>importar</b>.</div>
+    <label for="pc-fuente">Leer la cuenta de</label>
+    <select id="pc-fuente"><option value="AUTO">Automático (RSL Helper; si no, el archivo importado)</option><option value="RSLHELPER">Solo RSL Helper</option><option value="ARCHIVO">Solo el archivo importado (Gestal, Xtender, RaidExtractor)</option></select>
+    <div class="card" style="margin-top:10px;background:transparent">
+      <h2>Archivo de Gestal / Xtender / RaidExtractor</h2>
+      <div class="sub">Si no usas RSL Helper, exporta tu cuenta a JSON con tu herramienta y elígelo aquí. La app lo comprueba en el momento y te dice si lo entiende.</div>
+      <label for="pc-json">Elegir archivo .json / .zip</label>
+      <input id="pc-json" type="file" accept=".json,.zip,.txt,application/json,application/zip">
+      <div class="sub" id="pc-json-est">Comprobando si hay un archivo importado…</div>
+    </div>
     <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">
       <button class="s" data-abrir="excel">Abrir el Excel</button>
       <button class="s" data-abrir="importar">Carpeta importar</button>

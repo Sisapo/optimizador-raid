@@ -97,7 +97,11 @@ def datos_pc(cuenta, formaciones):
     forms = [{"codigo": f["modo"]["codigo"], "nombre": f.get("nombre"), "fijo": bool(f.get("fijo")),
               "alternativa": bool(f.get("alternativa")), "equipo": [c.id for c in f.get("equipo") or []]}
              for f in formaciones if f.get("equipo")]
-    return {"campeones": camps, "formaciones": forms, "quimera_fase": cuenta.raw.get("_quimera_fase")}
+    # Batallas ya con su modo (código), las antiguas que guarda la app y las anotadas a mano: sin esto, el móvil y la
+    # ventana no ven tus resultados reales (reparto de daño, récords, «TU EQUIPO»)
+    bats = [{k: v for k, v in b.items() if k != "habilidades"} for b in cuenta.raw.get("_batallas_rsl") or []]
+    return {"campeones": camps, "formaciones": forms, "quimera_fase": cuenta.raw.get("_quimera_fase"),
+            "batallas": bats}
 
 
 def exportar(base, datos, ruta_conf, htm, cuenta, formaciones, conf, version="", log=print):
@@ -179,6 +183,8 @@ def preparar(raiz):
             c.ficha_otro_equipo = True
     if pc.get("quimera_fase"):
         cuenta.raw["_quimera_fase"] = pc["quimera_fase"]
+    if pc.get("batallas"):
+        cuenta.raw["_batallas_rsl"] = pc["batallas"]
     modos = {m["codigo"].upper(): m for m in conf.modos}
     forms = []
     for f in pc.get("formaciones") or []:
@@ -189,6 +195,10 @@ def preparar(raiz):
                           "alternativa": f.get("alternativa"), "equipo": eq})
     base = datosjuego.base_incluida()
     dj = datosjuego.DatosJuego(base) if base else None
+    if dj is not None:  # zip antiguo sin batallas del PC: el modo de cada batalla sale de los datos del juego
+        for b in cuenta.raw.get("_batallas_rsl") or []:
+            if not b.get("codigo") and b.get("StageId"):
+                b["codigo"] = dj.info_fase(b["StageId"])["codigo"]
     _E.update(conf=conf, cuenta=cuenta, forms=forms, dj=dj, por_id=por_id)
     return json.dumps({"campeones": len(cuenta.campeones)})
 

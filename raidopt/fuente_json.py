@@ -336,3 +336,48 @@ def construir(carpeta_datos, ruta_archivo, ruta_sim=None):
     with open(os.path.join(carpeta_datos, "estatico.json"), "w", encoding="utf-8") as f:
         json.dump(estatico, f, ensure_ascii=False)
     return len(heroes), len(artefactos)
+
+
+def comprobar(ruta_archivo, ruta_sim=None):
+    """Prueba un archivo de exportación SIN tocar tus datos: qué formato parece, cuántos campeones, artefactos y piezas
+    equipadas reconoce y qué avisos hay. Para que quien pruebe con Gestal/Xtender sepa en el momento si vale."""
+    import shutil
+    import tempfile
+    res = {"archivo": os.path.basename(ruta_archivo), "ok": False, "avisos": []}
+    try:
+        d = _leer(ruta_archivo)
+    except Exception as ex:
+        res["error"] = "No es un JSON válido (%s)" % ex
+        return res
+    heroes_in, arts_in = _buscar_listas(d)
+    claves = sorted(d.keys())[:12] if isinstance(d, dict) else []
+    res["claves"] = claves
+    txt_claves = " ".join(claves).lower()
+    res["formato"] = ("Gestal" if "gestal" in txt_claves else "Xtender" if "xtender" in txt_claves else
+                      "RaidExtractor / compatible" if heroes_in else "desconocido")
+    if not heroes_in:
+        res["error"] = "No encuentro la lista de campeones (heroes / champions). Claves del archivo: %s" % ", ".join(claves)
+        return res
+    tmp = tempfile.mkdtemp(prefix="raidopt_prueba_")
+    try:
+        n_c, n_a = construir(tmp, ruta_archivo, ruta_sim)
+        with open(os.path.join(tmp, "cuenta.json"), encoding="utf-8") as f:
+            c = json.load(f)
+        hs = c.get("heroes") or []
+        res.update(ok=True, campeones=n_c, artefactos=n_a,
+                   con_equipo=sum(1 for h in hs if h.get("artifacts")),
+                   piezas_equipadas=sum(len(h.get("artifacts") or []) for h in hs),
+                   sin_habilidades=sum(1 for h in hs if not h.get("skills")),
+                   seis_estrellas=sum(1 for h in hs if h.get("grade") in ("Stars6", 6)))
+        if n_a == 0:
+            res["avisos"].append("El archivo no trae artefactos: sin ellos no se pueden calcular stats ni equipo")
+        elif res["piezas_equipadas"] == 0:
+            res["avisos"].append("Ningún artefacto aparece equipado: revisa que el archivo diga quién lleva cada pieza")
+        if res["sin_habilidades"] > n_c * 0.2:
+            res["avisos"].append("%d campeones sin habilidades reconocidas (nombres distintos a los del juego)"
+                                 % res["sin_habilidades"])
+    except Exception as ex:
+        res["error"] = "Lo reconozco pero falla al leerlo: %s" % ex
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    return res

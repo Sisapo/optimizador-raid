@@ -57,11 +57,31 @@
     }
   }
   $("#pc-analizar").onclick = async () => {
-    const r = await post("/pc/analizar");
+    const r = await post("/pc/analizar", { fuente: $("#pc-fuente").value });
     if (!r.ok) { $("#pc-log").textContent = r.error; return; }
     $("#pc-log").textContent = ""; visto = 0;
     $("#pc-analizar").disabled = true;
     sondeo = setInterval(seguir, 1000);
+  };
+
+  // ------------------------------------------------------------ Archivo de Gestal / Xtender / RaidExtractor
+  function pintarImport(r) {
+    const el = $("#pc-json-est");
+    if (!r || !r.archivo) { el.textContent = "No hay ningún archivo importado."; return; }
+    if (r.error) { el.innerHTML = `<span class="no">✘ ${ESC(r.archivo)}: ${ESC(r.error)}</span><br>Si es de Gestal o Xtender, usa «Reportar un fallo» con este mensaje.`; return; }
+    el.innerHTML = `<span class="si">✔ ${ESC(r.archivo)}</span> (${ESC(r.fecha || "")}) · formato: ${ESC(r.formato)}<br>` +
+      `${FMT(r.campeones)} campeones · ${FMT(r.artefactos)} artefactos · ${FMT(r.piezas_equipadas)} piezas equipadas en ${FMT(r.con_equipo)} campeones` +
+      (r.avisos && r.avisos.length ? `<br><span class="no">${r.avisos.map(ESC).join("<br>")}</span>` : "") +
+      `<br>Para usarlo: elige «Solo el archivo importado» (o Automático si no tienes RSL Helper) y pulsa Analizar.`;
+  }
+  get("/pc/importar").then(pintarImport).catch(() => {});
+  $("#pc-json").onchange = (ev) => {
+    const f = ev.target.files[0];
+    if (!f) return;
+    $("#pc-json-est").textContent = "Comprobando " + f.name + "…";
+    const lector = new FileReader();
+    lector.onload = async () => pintarImport(await post("/pc/importar", { nombre: f.name, datos: lector.result }));
+    lector.readAsDataURL(f);
   };
 
   // ------------------------------------------------------------ Construir: enseñar cada pieza en RSL Helper
