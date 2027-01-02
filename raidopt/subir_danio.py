@@ -80,7 +80,9 @@ def planificar(cuenta, conf, forms, grupos, rapido=True):
     """Planes de piezas para subir el daño; cada uno con la ganancia estimada. Las piezas no se repiten entre
     campeones (el de más prioridad, el primero)."""
     from . import construir as K
-    filas_, info = filas(cuenta, conf, grupos, list(conf.fijos))
+    # equipos fijos: los de la hoja Equipos_Fijos y los que la app toma de tus batallas grabadas (p. ej. tu equipo de CB)
+    fijos = sorted({f["modo"]["codigo"] for f in forms if f.get("fijo")} | set(conf.fijos))
+    filas_, info = filas(cuenta, conf, grupos, fijos)
     if not filas_:
         return []
     guardadas, conf.construir = conf.construir, filas_
