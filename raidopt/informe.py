@@ -664,6 +664,10 @@ def _hoja_subir_danio(wb, cuenta, extras):
         esc = x["escala"]
         cambian = sum(1 for pz in p["piezas"] if p["actuales"].get(pz["kind"], {}).get("id") != pz.get("id"))
         notas = []
+        if p.get("set_conservado"):
+            info_s = cuenta.info_set(p["set_conservado"][0]) or {}
+            notas.append("Conserva su set %s (%d piezas): solo cambia piezas por otras del mismo set" % (
+                texto(info_s.get("name")) or p["set_conservado"][0], p["set_conservado"][1]))
         if x["senuelo"]:
             notas.append("Hydra: su DAÑO CRIT se queda por debajo del señuelo (%s)" % "; ".join(
                 "%s<=%d" % kv for kv in (p.get("maximos") or {}).items()))

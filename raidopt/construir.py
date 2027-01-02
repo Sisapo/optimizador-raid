@@ -121,6 +121,24 @@ def construir(cuenta, conf, formaciones, ancho=500, por_ranura=25, precios=(0, 1
                         libres[r] = del_set
                     else:
                         aviso_set += ("; " if aviso_set else "") + "no tienes pieza de %s libre para %s" % (fila["set"], r)
+        # conservar su set: si ya lleva 4 o más piezas de un set (p. ej. 6 de Merciless: ignora DEF, reduce
+        # enfriamientos), en las ranuras que lleva de ese set solo entran piezas del mismo set. Los efectos de los
+        # sets (ignorar DEF, turno extra…) no los calcula la app, así que no los rompe
+        set_conservado = None
+        if fila.get("conservar_set"):
+            cuenta_sets = {}
+            for i in c.ids_artefactos:
+                a = cuenta.artefactos.get(i)
+                if a and a.get("setKind") not in (None, "", 0, "0", "None"):
+                    cuenta_sets[str(a["setKind"])] = cuenta_sets.get(str(a["setKind"]), 0) + 1
+            if cuenta_sets:
+                sk, n = max(cuenta_sets.items(), key=lambda kv: kv[1])
+                if n >= 4:
+                    set_conservado = (sk, n)
+                    for i in c.ids_artefactos:
+                        a = cuenta.artefactos.get(i)
+                        if a and str(a.get("setKind")) == sk and a.get("kind") in libres:
+                            libres[a["kind"]] = [x for x in libres[a["kind"]] if str(x[0].get("setKind")) == sk]
         mejor = None   # (artefactos, stats)
         # punto de partida: lo que ya lleva (las piezas que sigan libres); el plan nunca queda peor que eso
         ids_libres = {a.get("id") for lst in libres.values() for a, _v in lst}
@@ -182,7 +200,7 @@ def construir(cuenta, conf, formaciones, ancho=500, por_ranura=25, precios=(0, 1
             reservadas.setdefault(fila.get("grupo"), set()).update(a.get("id") for a in mejor[0])
         planes.append({"fila": fila, "campeon": c, "piezas": mejor[0] if mejor else [], "stats": mejor[1] if mejor else {},
                        "antes": dict(c.stats), "actuales": actuales, "cumple": cumple, "minimos": minimos,
-                       "maximos": maximos,
+                       "maximos": maximos, "set_conservado": set_conservado,
                        "modo": modo, "referencias": referencias, "aviso_set": aviso_set,
                        "piezas_set": sum(1 for a in (mejor[0] if mejor else []) if set_oblig is not None
                                          and str(a.get("setKind")) == str(set_oblig)), "zona": {k: v for k, v in zona.items() if round(v)}})

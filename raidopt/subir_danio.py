@@ -6,6 +6,8 @@ maximiza su daño esperado por golpe: stat con la que escalan (ATQ, DEF o VIDA) 
 daño crítico) si sus golpes críticos cuentan. Nunca le baja la VEL que tiene en ese modo (el equipo puede estar afinado), respeta la
 PREC mínima del modo (o la que tenga, si ahora no llega) y no toca las piezas de los otros equipos fijos. En Hydra no deja el DAÑO CRIT del que pega
 por encima del señuelo (las cabezas se tragan al de más DAÑO CRIT de los del equipo).
+Si ya lleva 4 o más piezas de un set (p. ej. 6 de Merciless), el plan lo conserva: en esas ranuras solo entran
+piezas del mismo set, porque los efectos de los sets (ignorar DEF, turno extra…) no entran en la estimación.
 La ganancia es una estimación por stats (stat de escala x multiplicador de crítico); no incluye sets de efecto,
 mejoras ni perjuicios. La app no equipa nada: el plan es pieza a pieza y lo cambias tú.
 """
@@ -66,7 +68,7 @@ def filas(cuenta, conf, grupos, fijos):
                         "minimos": ";".join("%s>=%d" % kv for kv in minimos.items()) + tope,
                         "no_tocar": [modo["codigo"]] + [x for x in fijos if x.upper() != cod],
                         "nota": "Subir daño (%s)" % modo["nombre"], "set": "", "grupo": "SUBIR_DANIO",
-                        "danio": {"escala": escala, "crit": crit}})
+                        "danio": {"escala": escala, "crit": crit}, "conservar_set": True})
     # no se quitan piezas entre los que pegan (cada uno conserva lo suyo y solo puede mejorar)
     atacantes = [f["campeon"] for f in out]
     for f in out:
@@ -112,6 +114,10 @@ def a_json(res, cuenta):
     out = []
     for r in res:
         j = _plan_json(r["plan"], cuenta)
+        sc = r["plan"].get("set_conservado")
+        if sc:
+            from .modelo import texto
+            j["set_conservado"] = "%s (%d piezas)" % (texto((cuenta.info_set(sc[0]) or {}).get("name")) or sc[0], sc[1])
         j.update({k: r[k] for k in ("modo", "nombre_modo", "escala", "crit", "senuelo", "parte_real", "otros_modos",
                                      "ganancia", "cumple", "util", "peor")})
         out.append(j)
