@@ -408,12 +408,15 @@ def construir(carpeta_datos, carpeta_rsl=None, ruta_sim=None):
     # ---- artefactos
     artefactos, por_campeon = [], {}
     for a in arts:
-        def bono(i, fl, v, g):
+        def bono(i, fl, v, g, m=0):
             if not i or i <= 0 or i not in STAT:
                 return None
+            # m: bono extra de las piezas míticas en esa secundaria (columna s*mlvlid; p. ej. +4 % de crítico, +6 VEL);
+            # cuenta igual que un glifo (comprobado en el probador del juego con las piezas de Titus, 02/01/2027)
             return {"kind": STAT[i], "isAbsolute": bool(fl), "value": float(v or 0) / Q,
-                    "enhancement": float(g or 0) / Q, "level": 0}
-        subs = [bono(a.get("s%did" % k), a.get("s%dfl" % k), a.get("s%dlvlid" % k), a.get("s%dgv" % k)) for k in range(1, 5)]
+                    "enhancement": (float(g or 0) + float(m or 0)) / Q, "level": 0}
+        subs = [bono(a.get("s%did" % k), a.get("s%dfl" % k), a.get("s%dlvlid" % k), a.get("s%dgv" % k),
+                     a.get("s%dmlvlid" % k)) for k in range(1, 5)]
         kind = RANURA.get(a.get("type"), "UnknownArtifact")
         accesorio = kind in ("Ring", "Cloak", "Banner")
         art = {"id": a["ID"], "kind": kind, "rank": "Stars%d" % (a.get("rank") or 0), "rarity": RAREZA.get(a.get("rarity"), ""),
