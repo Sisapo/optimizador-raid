@@ -574,6 +574,44 @@ def construir(carpeta_datos, carpeta_rsl=None, ruta_sim=None):
     return len(heroes), len(artefactos)
 
 
+def velocidades_batalla(carpeta_rsl=None, limite=40):
+    """VEL real (con la zona) de cada campeón en sus últimas batallas grabadas: la primera foto del registro de RSL
+    Helper trae sus stats. Devuelve {id_campeón: {"fecha": "AAAA-MM-DD", "spd": n, "fase": id}} (la más reciente)."""
+    import zlib
+    carpeta_rsl = carpeta_rsl or carpeta_por_defecto()
+    dbs = sorted(glob.glob(os.path.join(carpeta_rsl, "*_RSLHelper.db")), key=os.path.getmtime)
+    if not dbs:
+        return {}
+    player = os.path.basename(dbs[-1]).split("_RSLHelper.db")[0]
+    carpeta = os.path.join(os.path.dirname(os.path.abspath(carpeta_rsl)), "battlelogs", player)
+    out = {}
+    for ruta in sorted(glob.glob(os.path.join(carpeta, "*.jsonl*")), reverse=True)[:limite]:
+        nombre = os.path.basename(ruta)
+        fecha = "%s-%s-%s" % (nombre[:4], nombre[4:6], nombre[6:8])
+        try:
+            datos = open(ruta, "rb").read()
+            for _ in range(12):
+                try:
+                    datos = zlib.decompress(datos)
+                except zlib.error:
+                    break
+            primera = None
+            for x in datos.decode("utf-8", "replace").splitlines():
+                if '"battleLiveState"' in x and '"stats"' in x:
+                    primera = json.loads(x)
+                    break
+        except Exception:
+            continue
+        for t in (primera or {}).get("teams") or []:
+            if not t.get("isPlayer"):
+                continue
+            for h in t.get("heroes") or []:
+                spd = (h.get("stats") or {}).get("spd")
+                if h.get("inv") and spd and h["inv"] not in out:
+                    out[h["inv"]] = {"fecha": fecha, "spd": int(spd), "fase": primera.get("stageId")}
+    return out
+
+
 def batallas_recientes(carpeta_rsl=None, limite=60):
     """Últimas batallas grabadas por RSL Helper, leídas en el momento (para seguir las metas intento a intento)."""
     carpeta_rsl = carpeta_rsl or carpeta_por_defecto()

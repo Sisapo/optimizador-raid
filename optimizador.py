@@ -214,9 +214,36 @@ def analizar(interactivo):
             con_rel |= {r["campeon_id"] for r in cuenta.raw.get("_reliquias_rsl") or [] if r.get("reliquia")}
             calibracion = rslhelper.calibrar(cuenta, rsl, con_reliquia=con_rel)
             print("  Calibración con stats del juego: %d campeones ajustados" % sum(1 for f in calibracion if f["mismo_equipo"]))
-    # Stats copiadas de la ficha del juego (hoja Stats_Juego): mandan sobre RSL Helper
+    # Stats copiadas de la ficha del juego (hoja Stats_Juego): mandan sobre RSL Helper, salvo que una batalla grabada
+    # después demuestre que son de antes de un cambio de equipo (su VEL en la batalla no cuadra con la de la ficha)
+    vel_bat, _fase_cod = {}, None
+    if conf.stats_juego and rsl is not None and rsl.ok:
+        try:
+            from raidopt import fuente_rsl as _frsl
+            vel_bat = _frsl.velocidades_batalla(conf.ajustes.get("rslhelper_carpeta") or None)
+            _r = datosjuego.buscar_rslsim(conf.ajustes.get("rslhelper_instalacion") or None)
+            _dj0 = datosjuego.DatosJuego(_r) if _r else None
+            _fase_cod = (lambda f: _dj0.info_fase(f)["codigo"]) if _dj0 else None
+        except Exception:
+            vel_bat = {}
     for c in cuenta.campeones:
         sj = conf.stats_juego.get(normalizar(c.nombre))
+        vb = vel_bat.get(c.id)
+        if sj and vb and _fase_cod and "VEL" in sj and vb["fecha"] > str(sj.get("_fecha") or ""):
+            try:
+                cod_b = _fase_cod(vb["fase"])
+                zona_vel = conf.stats_en_zona(c, cod_b)["VEL"] - c.stats["VEL"] if cod_b else None
+            except Exception:
+                zona_vel = None
+            if zona_vel is not None and abs(vb["spd"] - (sj["VEL"] + zona_vel)) > 1.5:
+                print("  Stats_Juego de %s no aplicadas: son del %s y en su batalla del %s tenía VEL %d (la ficha daría %d). "
+                      "Actualiza o borra su fila" % (c.nombre, sj.get("_fecha"), vb["fecha"], vb["spd"], sj["VEL"] + zona_vel))
+                calibracion = [f for f in calibracion if f["campeon"].id != c.id] + [{
+                    "campeon": c, "juego": {k: v for k, v in sj.items() if not k.startswith("_")},
+                    "app": {k: c.stats[k] for k in sj if not k.startswith("_")}, "mismo_equipo": False, "dif": {},
+                    "modo": "ficha del juego (Stats_Juego, %s) NO aplicada: una batalla posterior (%s) muestra otra VEL"
+                            % (sj.get("_fecha"), vb["fecha"])}]
+                continue
         if sj:
             objetivo = {k: v for k, v in sj.items() if not k.startswith("_")}
             app = {k: c.stats[k] - (getattr(c, "ajuste", None) or {}).get(k, 0) for k in objetivo}
