@@ -121,21 +121,14 @@ def objetivos(c, equipo, modo, conf, jefe=None, real=None):
     principal = atac[0] if atac else None
     if es_atac and _danio_critico(c):
         fila("PCRIT", FIJO_PCRIT, "Hace el daño del equipo: el crítico pasa de 100 % no sirve", "100 %")
-        if hydra and c is principal:
-            out.append({"stat": "DCRIT", "objetivo": "alto, pero por debajo del señuelo", "valor": None,
-                        "actual": st.get("DCRIT"), "cumple": None,
-                        "motivo": "En Hydra las cabezas se tragan al de más DAÑO CRIT (regla comprobada en tu cuenta y "
-                                  "comentario en HellHades): otro del equipo debe tener más que él"})
-        else:
-            out.append({"stat": "DCRIT", "objetivo": "máx. (tras PCRIT 100 %)", "valor": None, "actual": st.get("DCRIT"),
-                        "cumple": None, "motivo": "Multiplica el daño de los críticos"})
-    if hydra and principal is not None and c is not principal:
-        dc = {x.id: conf.stats_en_zona(x, codigo)["DCRIT"] for x in equipo}
-        senuelo = max((x for x in equipo if x is not principal), key=lambda x: dc[x.id])
-        if c is senuelo:
-            v = int(dc[principal.id]) + 1
-            fila("DCRIT", v, "Señuelo: es el de más DAÑO CRIT tras %s; debe superarle para que las cabezas se lo traguen "
-                 "a él y no a %s" % (principal.nombre, principal.nombre), "> %d (DCRIT de %s)" % (v - 1, principal.nombre))
+        # Hydra: antes se pedía que otro del equipo tuviera más DAÑO CRIT («señuelo») porque se creía que las cabezas
+        # se tragan al de más DAÑO CRIT. Tus registros de RSL Helper del 02/01/2027 lo desmienten: con Titus (329-339 %)
+        # a tiro, la Hydra se tragó antes a Wixwell (300-310 %) y en otra partida a Titus antes que a Lamasu (369-379 %).
+        # La guía de Plarium solo dice que la Marca va siempre al que tenga Burla (Taunt). No se pone tope al DAÑO CRIT.
+        out.append({"stat": "DCRIT", "objetivo": "máx. (tras PCRIT 100 %)", "valor": None, "actual": st.get("DCRIT"),
+                    "cumple": None, "motivo": "Multiplica el daño de los críticos" + (
+                        ". En Hydra el DAÑO CRIT no decide a quién se traga (comprobado en tus partidas); solo la Burla "
+                        "(Taunt) asegura a quién va la Marca" if hydra else "")})
     if es_atac:
         esc = {"ATK": "ATQ", "DEF": "DEF", "HP": "HP"}.get(getattr(c, "escala_principal", "ATK"), "ATQ")
         out.append({"stat": esc, "objetivo": "máx.", "valor": None, "actual": st.get(esc), "cumple": None,
