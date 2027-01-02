@@ -4,7 +4,9 @@ Para cada modo (tu equipo fijo o, si no hay, el que propone la app) toma a los q
 real de tus partidas si lo hay; si no, por la app) y busca con construir.py las piezas que más suben su daño:
 maximiza su daño esperado por golpe: stat con la que escalan (ATQ, DEF o VIDA) × (1 + crítico (hasta 100 %) ×
 daño crítico) si sus golpes críticos cuentan. Nunca le baja la VEL que tiene en ese modo (el equipo puede estar afinado), respeta la
-PREC mínima del modo (o la que tenga, si ahora no llega) y no toca las piezas de los otros equipos fijos. En Hydra no deja el DAÑO CRIT del que pega
+PREC mínima del modo (o la que tenga, si ahora no llega) y no toca las piezas de sus compañeros. Las de tus equipos
+de otros modos sí (se comparten con los sets predefinidos del juego); con Ajustes → compartir_piezas_presets = NO
+tampoco las toca. En Hydra no deja el DAÑO CRIT del que pega
 por encima del señuelo (las cabezas se tragan al de más DAÑO CRIT de los del equipo).
 Si ya lleva 4 o más piezas de un set (p. ej. 6 de Merciless), el plan lo conserva: en esas ranuras solo entran
 piezas del mismo set, porque los efectos de los sets (ignorar DEF, turno extra…) no entran en la estimación.
@@ -25,10 +27,19 @@ def multiplicador(st, escala, crit):
     return m
 
 
-def filas(cuenta, conf, grupos, fijos):
+def filas(cuenta, conf, grupos, fijos, compartir=False):
     """grupos: [(formación, jefe, reparto_real)] en orden de prioridad. Una fila por campeón (el primer modo en el
-    que hace el daño); devuelve (filas, info por campeón)."""
+    que hace el daño); devuelve (filas, info por campeón).
+    compartir=True (Ajustes → compartir_piezas_presets): las piezas de los equipos de OTROS modos se pueden usar,
+    porque con los sets predefinidos del juego una pieza va con uno en CB y con otro en Hydra. Nunca se toman las de
+    sus compañeros en los modos en que juega (eso sí lo rompería)."""
     vistos, out, info = set(), [], {}
+    modos_de = {}   # campeón -> modos (de estos equipos) en los que juega
+    for f, _j, _r in grupos:
+        for x in f.get("equipo") or []:
+            modos_de.setdefault(x.id, [])
+            if f["modo"]["codigo"] not in modos_de[x.id]:
+                modos_de[x.id].append(f["modo"]["codigo"])
     for f, jefe, real in grupos:
         modo = f["modo"]
         cod = modo["codigo"].upper()
@@ -66,13 +77,16 @@ def filas(cuenta, conf, grupos, fijos):
                           "otros_modos": [], "antes_zona": dict(st)}
             out.append({"campeon": c.nombre, "objetivo": objetivo,
                         "minimos": ";".join("%s>=%d" % kv for kv in minimos.items()) + tope,
-                        "no_tocar": [modo["codigo"]] + [x for x in fijos if x.upper() != cod],
-                        "nota": "Subir daño (%s)" % modo["nombre"], "set": "", "grupo": "SUBIR_DANIO",
+                        "no_tocar": ([modo["codigo"]] + [m for m in modos_de.get(c.id, []) if m != modo["codigo"]])
+                        if compartir else [modo["codigo"]] + [x for x in fijos if x.upper() != cod],
+                        "nota": "Subir daño (%s)" % modo["nombre"], "set": "",
+                        "grupo": ("SUBIR_DANIO_" + cod) if compartir else "SUBIR_DANIO",
                         "danio": {"escala": escala, "crit": crit}, "conservar_set": True})
     # no se quitan piezas entre los que pegan (cada uno conserva lo suyo y solo puede mejorar)
-    atacantes = [f["campeon"] for f in out]
-    for f in out:
-        f["no_tocar"] = f["no_tocar"] + [n for n in atacantes if n != f["campeon"]]
+    if not compartir:
+        atacantes = [f["campeon"] for f in out]
+        for f in out:
+            f["no_tocar"] = f["no_tocar"] + [n for n in atacantes if n != f["campeon"]]
     return out, info
 
 
@@ -82,7 +96,15 @@ def planificar(cuenta, conf, forms, grupos, rapido=True):
     from . import construir as K
     # equipos fijos: los de la hoja Equipos_Fijos y los que la app toma de tus batallas grabadas (p. ej. tu equipo de CB)
     fijos = sorted({f["modo"]["codigo"] for f in forms if f.get("fijo")} | set(conf.fijos))
-    filas_, info = filas(cuenta, conf, grupos, fijos)
+    compartir = str(conf.ajustes.get("compartir_piezas_presets", "SI")).upper() == "SI"
+    filas_, info = filas(cuenta, conf, grupos, fijos, compartir)
+    en_equipo = {}   # portador -> modos de tus equipos fijos donde juega (pieza compartida por preset)
+    for f in forms:
+        if f.get("fijo"):
+            for x in f["equipo"]:
+                en_equipo.setdefault(x.id, [])
+                if f["modo"]["codigo"] not in en_equipo[x.id]:
+                    en_equipo[x.id].append(f["modo"]["codigo"])
     if not filas_:
         return []
     guardadas, conf.construir = conf.construir, filas_
@@ -106,9 +128,20 @@ def planificar(cuenta, conf, forms, grupos, rapido=True):
         # si con tus piezas no llega a algún mínimo, al menos no puede quedar más lejos de lo que está ahora
         peor = [s for s, m in p["minimos"].items() if despues.get(s, 0) < min(m, antes.get(s, 0)) - 0.5]
         peor += [s for s, m in (p.get("maximos") or {}).items() if despues.get(s, 0) > max(m, antes.get(s, 0)) + 0.5]
+        if compartir:   # de quién sale: si juega en otro de tus equipos, se comparte con un set predefinido
+            for a in p["piezas"]:
+                modos = en_equipo.get(a.get("_portador")) or []
+                if modos and p["actuales"].get(a["kind"], {}).get("id") != a.get("id"):
+                    a["_compartir"] = modos
         out.append(dict(i, campeon=c, plan=p, ganancia=ganancia, cumple=bool(p["cumple"]), peor=peor,
                         util=not peor and cambia and ganancia >= 0.03))
     return out
+
+
+def _orden(plan):
+    from .modelo import RANURAS
+    por = {a["kind"]: a for a in plan.get("piezas") or []}
+    return [por[r] for r in RANURAS if r in por]
 
 
 def a_json(res, cuenta):
@@ -116,6 +149,11 @@ def a_json(res, cuenta):
     out = []
     for r in res:
         j = _plan_json(r["plan"], cuenta)
+        nombre_de = {x.id: x.nombre for x in cuenta.campeones}
+        for pz, a in zip(j.get("piezas") or [], _orden(r["plan"])):
+            if a.get("_compartir"):
+                pz["origen"] = "compartir con %s (%s): set predefinido" % (
+                    nombre_de.get(a.get("_portador"), "otro"), ", ".join(a["_compartir"]))
         sc = r["plan"].get("set_conservado")
         if sc:
             from .modelo import texto

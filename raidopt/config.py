@@ -250,6 +250,9 @@ AJUSTES = [
      "las piezas de tus otros equipos fijos"),
     ("subir_danio", "SI", "SI: hoja Subir_Danio con las piezas que más suben el daño de los que pegan en cada modo "
      "(tu equipo fijo o el de la app). Nunca les baja la VEL, respeta la PREC del modo y no toca tus otros equipos fijos"),
+    ("compartir_piezas_presets", "SI", "SI: los planes para subir el daño pueden usar piezas que lleva otro de tus "
+     "equipos en OTRO modo (se comparten con los sets predefinidos del juego: una pieza con Maud en CB y con Mad Hatter "
+     "en Hydra). Nunca las de sus compañeros del mismo equipo. NO: no toca ningún otro equipo fijo"),
     ("exportar_movil", "SI", "SI: al terminar crea informes/raid_movil.zip para la web del móvil y lo copia a tu "
      "Google Drive (Google Drive para ordenador)"),
     ("carpeta_movil", "AUTO", "Carpeta donde copiar raid_movil.zip. AUTO: busca «Mi unidad»/«My Drive» de Google Drive "

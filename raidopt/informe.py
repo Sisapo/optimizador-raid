@@ -703,8 +703,10 @@ def _hoja_subir_danio(wb, cuenta, extras):
     for t in ("Daño estimado = cambio del daño por golpe: stat de escala (en la zona del modo) × (1 + crítico × daño "
               "crítico) si sus críticos cuentan. No incluye sets de efecto (Cruel, Savage…), mejoras ni perjuicios: "
               "compruébalo jugando con Start (la Batalla Rápida no queda grabada) y la app lo compara con tu récord.",
-              "Los planes nunca bajan la VEL que tiene en ese modo, respetan la PREC del modo y no tocan tus otros equipos "
-              "fijos. Una pieza no se repite entre planes: tiene prioridad tu equipo fijo. La app no equipa nada."):
+              "Los planes nunca bajan la VEL que tiene en ese modo, respetan la PREC del modo y no tocan las piezas de "
+              "sus compañeros. «compartir con X (modo)»: la pieza la lleva X en otro de tus equipos; guárdala en los sets "
+              "predefinidos del juego de los dos y póntela según el modo (Ajustes → compartir_piezas_presets = NO para "
+              "no compartir). La app no equipa nada."):
         ws.cell(row=r, column=1, value=t).font = Font(name=F, italic=True)
         r += 1
     r += 1
@@ -724,6 +726,9 @@ def _hoja_subir_danio(wb, cuenta, extras):
             act = p["actuales"].get(ran)
             if act is not None and act.get("id") == a.get("id"):
                 origen = "ya la lleva"
+            elif a.get("_compartir"):
+                origen = "compartir con %s (%s): set predefinido" % (
+                    nombre_de.get(a["_portador"], "otro campeón"), ", ".join(a["_compartir"]))
             elif a.get("_portador"):
                 origen = "quitar a " + nombre_de.get(a["_portador"], "otro campeón")
             else:
@@ -795,6 +800,9 @@ def _hoja_construir(wb, cuenta, extras):
             act = p["actuales"].get(ran)
             if act is not None and act.get("id") == a.get("id"):
                 origen = "ya la lleva"
+            elif a.get("_compartir"):
+                origen = "compartir con %s (%s): set predefinido" % (
+                    nombre_de.get(a["_portador"], "otro campeón"), ", ".join(a["_compartir"]))
             elif a.get("_portador"):
                 origen = "quitar a " + nombre_de.get(a["_portador"], "otro campeón")
             else:
