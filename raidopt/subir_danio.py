@@ -79,6 +79,7 @@ def formula(c, hay_escudo):
         out += [(peso, e, n, sv) for e, n, sv in golpes]
     return out
 
+MARGEN_RES = 50   # RES por encima de la PREC del jefe para empezar a resistir sus perjuicios
 SIN_DANIO = ("GRANJA_", "GRIM_FOREST", "FW_NORMAL")   # granjas, mazo de cartas y FW normal: no es daño que subir
 
 
@@ -97,7 +98,7 @@ def filas(cuenta, conf, grupos, fijos, compartir=False):
     compartir=True (Ajustes → compartir_piezas_presets): las piezas de los equipos de OTROS modos se pueden usar,
     porque con los sets predefinidos del juego una pieza va con uno en CB y con otro en Hydra. Nunca se toman las de
     sus compañeros en los modos en que juega (eso sí lo rompería)."""
-    vistos, out, info = set(), [], {}
+    vistos, out, info, primera = set(), [], {}, {}
     modos_de = {}   # campeón -> modos (de estos equipos) en los que juega
     for f, _j, _r in grupos:
         for x in f.get("equipo") or []:
@@ -111,8 +112,12 @@ def filas(cuenta, conf, grupos, fijos, compartir=False):
             continue
         eq = f["equipo"]
         for c in O._atacantes(eq, conf, modo["codigo"], real):
-            if c.id in vistos:
-                info[c.id]["otros_modos"].append(modo["codigo"])
+            # con sets predefinidos, cada equipo fijo tiene su propio plan (Titus en CB y Titus en Hydra); si no,
+            # un plan por campeón (el del primer modo) que vale para los demás
+            por_modo = compartir and f.get("fijo")
+            clave = (c.id, cod) if por_modo else c.id
+            if clave in vistos or (not por_modo and c.id in primera):
+                info[clave if clave in info else primera[c.id]]["otros_modos"].append(modo["codigo"])
                 continue
             obj = O.objetivos(c, eq, modo, conf, jefe, real)
             escala = next((o["stat"] for o in obj if o["stat"] in ("ATQ", "DEF", "HP") and o["objetivo"] == "máx."), None)
@@ -128,6 +133,10 @@ def filas(cuenta, conf, grupos, fijos, compartir=False):
             for o in obj:
                 if o["stat"] == "PREC" and isinstance(o.get("valor"), (int, float)):
                     minimos["PREC"] = max(minimos.get("PREC", 0), int(min(o["valor"], st["PREC"])))
+                # RES: la PREC del jefe (Hydra: la cabeza de más PREC) + 50 para resistir sus perjuicios; si ahora no
+                # llega, no puede bajar de la que tiene
+                if o["stat"] == "RES" and isinstance(o.get("valor"), (int, float)):
+                    minimos["RES"] = max(minimos.get("RES", 0), int(min(o["valor"] + MARGEN_RES, st["RES"])))
             tope = ""
             if senuelo:   # Hydra: su DAÑO CRIT, por debajo del de más DAÑO CRIT de sus compañeros (el señuelo)
                 otros = [conf.stats_en_zona(x, modo["codigo"])["DCRIT"] for x in eq if x.id != c.id]
@@ -144,15 +153,18 @@ def filas(cuenta, conf, grupos, fijos, compartir=False):
                 danio.update(formula=form, escudos=escudos)
                 if any("SHIELDS_SUM_VALUE" in e for _p, e, _n, _s in form):
                     pesos = {escala: 1.0, "PCRIT": 0.5, "DCRIT": 0.5, "HP": -0.4}
-            vistos.add(c.id)
+            vistos.add(clave)
+            primera.setdefault(c.id, clave)
             parte = (real or {}).get("reparto", {}).get(c.id)
-            info[c.id] = {"formula": form, "escudos": escudos, "modo": modo["codigo"], "nombre_modo": modo["nombre"], "formacion": f.get("nombre", ""),
+            info[clave] = {"formula": form, "escudos": escudos, "modo": modo["codigo"], "nombre_modo": modo["nombre"], "formacion": f.get("nombre", ""),
                           "escala": escala, "crit": crit, "senuelo": senuelo, "parte_real": parte,
                           "otros_modos": [], "antes_zona": dict(st)}
             out.append({"campeon": c.nombre, "objetivo": objetivo,
                         "minimos": ";".join("%s>=%d" % kv for kv in minimos.items()) + tope,
-                        "no_tocar": ([modo["codigo"]] + [m for m in modos_de.get(c.id, []) if m != modo["codigo"]])
+                        "no_tocar": [modo["codigo"]] if por_modo else
+                        ([modo["codigo"]] + [m for m in modos_de.get(c.id, []) if m != modo["codigo"]])
                         if compartir else [modo["codigo"]] + [x for x in fijos if x.upper() != cod],
+                        "_clave": clave,
                         "nota": "Subir daño (%s)" % modo["nombre"], "set": "",
                         "grupo": ("SUBIR_DANIO_" + cod) if compartir else "SUBIR_DANIO",
                         "danio": danio, "pesos": pesos, "conservar_set": True})
@@ -192,7 +204,7 @@ def planificar(cuenta, conf, forms, grupos, rapido=True):
         if p.get("error"):
             continue
         c = p["campeon"]
-        i = info[c.id]
+        i = info[p["fila"]["_clave"]]
         zona = p.get("zona") or {}
         antes = {k: v + zona.get(k, 0) for k, v in p["antes"].items()}
         despues = {k: v + zona.get(k, 0) for k, v in p["stats"].items()}
