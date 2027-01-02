@@ -181,6 +181,8 @@ Los atacantes salen del daño real de tus partidas si las hay. Si no las hay, sa
 - **Qué hace la app:** para cada pareja busca el equipo con más campeones de los grupos, siempre que aguante y pegue al menos el 60 % de lo que daría tu mejor equipo sin multiplicadores. Usa los requisitos que la app ya tiene para esos jefes: por ejemplo, Rey Escarabajo = Doom Tower · Borgoth.
 - **Resultado:** te dice qué falta para cada pareja y qué campeones de los grupos no tienes.
 
+**Secundarias según el set (hojas `Perfil_Sets` y `Perfil_Roles`).** Cada set sirve a un tipo de campeón y la puntuación de las secundarias lo tiene en cuenta: en un set de perjuicios (Feral, Perception, Accuracy…) se buscan PREC y VEL, luego VIDA o DEF, y el crítico solo es bienvenido; en uno de daño (Savage, Lethal, Merciless, Cruel…) se buscan crítico, daño crítico, VEL y la stat con la que pega; en Shield el ATQ no sirve; en Speed la VEL vale más. Cada set tiene su papel y su fuente: HellHades («Best Sets and Stat Combinations for Every Champion Role», 13/10/2026, y «Zero 2 Hero – The Big Cleanse») y, para el resto, lo que da el propio set según los datos del juego. En `Perfil_Roles` está el factor de cada secundaria por papel (1 = se busca, 0,5 = bienvenida, 0 = no sirve); cambia el papel de un set o los factores si quieres afinar la venta. El motivo de cada propuesta dice el set y su papel.
+
 **Subir y vender equipo (`Artefactos_Revision` y `limpieza.xlsx`).**
 - Las piezas que usa algún plan (hoja Construir o propuestas de Equipamiento) nunca se proponen vender. Si no están a +16, salen como MEJORAR, con el plan que las usa.
 - Las piezas de 5★ o más que llevan los campeones de tus equipos fijos por debajo de +16 salen como MEJORAR.
@@ -264,6 +266,7 @@ Todo se ajusta en `cuentas/<tu_cuenta>/configuracion.xlsx` (texto azul = editabl
 | Equipos_Fijos / Batallas_Manuales | Equipos fijos por modo y batallas que RSL Helper no grabó |
 | Construir | Campeón que quieres montar: stats a maximizar, mínimos y piezas que no se tocan |
 | Reglas_Artefactos / Reglas_Limpieza / Mercy | Criterios de revisión de inventario, limpieza y mercy |
+| Perfil_Sets / Perfil_Roles | Papel de cada set y qué secundarias se buscan en él (para las reglas de venta) |
 | GrimForest / Ajustes | Efectos por jefe del Grim Forest y parámetros generales (carpetas y puerto de RSL Helper, `comprobar_actualizaciones`…) |
 
 ## Límites

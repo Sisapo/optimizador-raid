@@ -607,6 +607,29 @@ def _hoja_stats_juego(wb, filas=None):
     return ws
 
 
+def _hoja_perfil_sets(wb):
+    from .perfiles_sets import tabla_sets, PERFILES as PERFILES_SET, STATS
+    ws = wb.create_sheet("Perfil_Sets", wb.sheetnames.index("Reglas_Artefactos") + 1
+                         if "Reglas_Artefactos" in wb.sheetnames else None)
+    _cabecera(ws, ["Set (nombre en inglés del juego)", "Papel (DANIO, PERJUICIOS, APOYO, CONTROL, AGUANTE, ESCUDO, "
+                   "STALWART, VENENO, VELOCIDAD, GENERAL)", "Fuente"], [26, 30, 90])
+    filas_ = tabla_sets()
+    for r, x in enumerate(filas_, 2):
+        _fila(ws, r, x)
+    ws.cell(row=len(filas_) + 3, column=1,
+            value="Reglas de venta: cada secundaria cuenta según el papel del set de la pieza (hoja Perfil_Roles: 1 = se "
+                  "busca, 0,5 = bienvenida, 0 = no sirve). Cambia el papel de un set si lo usas para otra cosa. Un set "
+                  "que no está en la lista cuenta como GENERAL (todas igual).").font = Font(name=F, italic=True)
+    ws2 = wb.create_sheet("Perfil_Roles", wb.sheetnames.index("Perfil_Sets") + 1)
+    _cabecera(ws2, ["Papel"] + list(STATS) + ["Nota"], [14] + [9] * len(STATS) + [60])
+    for r, (rol, f) in enumerate(PERFILES_SET.items(), 2):
+        _fila(ws2, r, [rol] + [f[s] for s in STATS] + [""], editable_desde=2)
+    ws2.cell(row=len(PERFILES_SET) + 3, column=1,
+             value="Factor por el que se multiplica el peso de cada secundaria (hoja Reglas_Artefactos) según el papel "
+                   "del set. Las planas (ATQ, DEF, VIDA) siguen a su porcentaje.").font = Font(name=F, italic=True)
+    return ws
+
+
 def asegurar_hojas(ruta):
     """Añade a una configuración antigua las hojas nuevas (vacías). No toca nada más. Devuelve las añadidas."""
     wb = load_workbook(ruta)
@@ -644,6 +667,9 @@ def asegurar_hojas(ruta):
     if "Campo_Pruebas" not in wb.sheetnames:
         _hoja_campo_pruebas(wb)
         nuevas.append("Campo_Pruebas")
+    if "Perfil_Sets" not in wb.sheetnames:
+        _hoja_perfil_sets(wb)
+        nuevas.append("Perfil_Sets y Perfil_Roles")
     elif not wb["Construir"].cell(row=1, column=6).value:
         c6 = wb["Construir"].cell(row=1, column=6, value="Set obligatorio (nombre en inglés, ej. Protection = las 9 piezas de ese set)")
         c6.font, c6.fill = NEGRITA, CAB
@@ -1051,6 +1077,18 @@ class Config:
                            "umbral_mejorar": float(val("umbral_mejorar")),
                            "guardar_con_vel": str(val("guardar_con_vel")).upper() == "SI",
                            "pesos": {k[5:]: float(v) for k, v in {**defecto, **reg}.items() if k.startswith("peso_")}}
+        from .perfiles_sets import PERFILES as PERFILES_SET, STATS as STATS_PERFIL
+        self.reglas_art["perfil_sets"] = {}
+        self.reglas_art["perfiles"] = {k: dict(v) for k, v in PERFILES_SET.items()}
+        if "Perfil_Sets" in wb.sheetnames:
+            for r in filas("Perfil_Sets"):
+                if r[1]:
+                    self.reglas_art["perfil_sets"][normalizar(r[0])] = str(r[1]).strip().upper()
+        if "Perfil_Roles" in wb.sheetnames:
+            for r in filas("Perfil_Roles"):
+                rol = str(r[0]).strip().upper()
+                vals = {s: float(v) for s, v in zip(STATS_PERFIL, r[1:1 + len(STATS_PERFIL)]) if v not in (None, "")}
+                self.reglas_art["perfiles"].setdefault(rol, {s: 1.0 for s in STATS_PERFIL}).update(vals)
         rl = {str(r[0]): r[1] for r in wb["Reglas_Limpieza"].iter_rows(min_row=2, values_only=True)
               if r and r[0]} if "Reglas_Limpieza" in wb.sheetnames else {}
         dl = {k: v for k, v, _ in REGLAS_LIMPIEZA}

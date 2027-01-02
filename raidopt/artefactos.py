@@ -22,16 +22,46 @@ def _clave(b):
     return s
 
 
-def puntuar(a, reglas):
+def puntuar(a, reglas, nombre_set=None):
+    """Puntuación de las secundarias. Cada una pesa según la hoja Reglas_Artefactos y, si se conoce el set, según el
+    papel del set (hojas Perfil_Sets y Perfil_Roles: en un set de perjuicios la PREC y la VEL se buscan y el crítico
+    solo es bienvenido)."""
+    from .perfiles_sets import factores
     pesos = reglas["pesos"]
+    _rol, fac = factores(nombre_set, reglas.get("perfil_sets"), reglas.get("perfiles")) if nombre_set else (None, {})
     sub = 0.0
     for b in a.get("secondaryBonuses") or []:
         k = _clave(b)
         v = float(b.get("value") or 0) + float(b.get("enhancement") or 0)
         if k in ("PCRIT", "DCRIT") or k.endswith("%"):
             v = pct(v)
-        sub += pesos.get(k, 0) * v
+        sub += pesos.get(k, 0) * v * fac.get(k, 1)
     return sub
+
+
+def _nombre_set(cuenta, a):
+    from .modelo import texto
+    sk = a.get("setKind")
+    if sk in (None, "", "0", 0):
+        return None
+    try:
+        return texto((cuenta.info_set(sk) or {}).get("name")) or None
+    except Exception:
+        return None
+
+
+PAPEL_ES = {"DANIO": "un set de daño", "PERJUICIOS": "un set de perjuicios", "APOYO": "un set de apoyo",
+            "CONTROL": "un set de control", "AGUANTE": "un set de aguante", "ESCUDO": "el set Shield",
+            "STALWART": "el set Stalwart", "VENENO": "el set Toxic", "VELOCIDAD": "un set de velocidad",
+            "GENERAL": "su set"}
+
+
+def _papel(nset, reglas):
+    from .perfiles_sets import factores
+    if not nset:
+        return "su set"
+    rol, _f = factores(nset, reglas.get("perfil_sets"), reglas.get("perfiles"))
+    return "%s (%s)" % (nset, PAPEL_ES.get(rol, rol.lower()))
 
 
 def _dias_desde(fecha):
@@ -59,7 +89,8 @@ def revisar_inventario(cuenta, reglas, en_planes=None, subir_equipados=None):
         rango = RANGO.get(r) or (int(r[-1]) if r[-1:].isdigit() else 0)
         nivel = int(a.get("level") or 0)
         prin = _clave(a.get("primaryBonus") or {})
-        punt = puntuar(a, reglas)
+        nset = _nombre_set(cuenta, a)
+        punt = puntuar(a, reglas, nset)
         vel_sub = any(_clave(b) == "VEL" for b in a.get("secondaryBonuses") or [])
         if a.get("id") in en_planes and nivel < 16:
             decision, motivo = "MEJORAR", "Súbelo a +16: lo usa %s" % en_planes[a["id"]]
@@ -80,11 +111,11 @@ def revisar_inventario(cuenta, reglas, en_planes=None, subir_equipados=None):
         elif ranura in PRINCIPAL_BUENA and prin not in PRINCIPAL_BUENA[ranura] and not (ranura == "Boots" and prin == "VEL"):
             decision, motivo = "VENDER", "Principal %s poco útil en %s" % (prin, ranura)
         elif punt >= reglas["umbral_guardar"] or (vel_sub and reglas["guardar_con_vel"] and nivel >= 12):
-            decision, motivo = "GUARDAR", "Buenas secundarias (%.0f)" % punt
+            decision, motivo = "GUARDAR", "Buenas secundarias para %s (%.0f)" % (_papel(nset, reglas), punt)
         elif nivel < 16 and (punt >= reglas["umbral_mejorar"] or (vel_sub and reglas["guardar_con_vel"])):
             decision, motivo = "MEJORAR", "Prometedor: súbelo y revisa las nuevas secundarias"
         else:
-            decision, motivo = "VENDER", "Secundarias flojas (%.0f)" % punt
+            decision, motivo = "VENDER", "Secundarias flojas para %s (%.0f)" % (_papel(nset, reglas), punt)
         out.append({"artefacto": a, "ranura": ranura, "rango": rango, "nivel": nivel, "principal": prin,
                     "puntuacion": punt, "decision": decision, "motivo": motivo, "en_plan": a.get("id") in en_planes,
                     "accesorio": ranura in ACCESORIOS})
