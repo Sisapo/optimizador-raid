@@ -102,6 +102,7 @@ def datos_pc(cuenta, formaciones):
     bats = [{k: v for k, v in b.items() if k != "habilidades"} for b in cuenta.raw.get("_batallas_rsl") or []]
     return {"campeones": camps, "formaciones": forms, "quimera_fase": cuenta.raw.get("_quimera_fase"),
             "batallas": bats, "mercy": cuenta.raw.get("_mercy") or [], "mercy_fecha": cuenta.raw.get("_mercy_fecha"),
+            "mercy_export": cuenta.raw.get("_mercy_export"), "mercy_ids": cuenta.raw.get("_mercy_ids") or [],
             "afinado": cuenta.raw.get("_afinado") or {}, "fusiones": cuenta.raw.get("_fusiones") or {},
             "quimera_conseguidos": cuenta.raw.get("_quimera_conseguidos"),
             "subir_danio": _subir_json(cuenta)}
@@ -202,6 +203,8 @@ def preparar(raiz):
     cuenta.raw["_subir_json"] = pc.get("subir_danio") or []
     cuenta.raw["_mercy"] = pc.get("mercy") or []
     cuenta.raw["_mercy_fecha"] = pc.get("mercy_fecha")
+    cuenta.raw["_mercy_export"] = pc.get("mercy_export")
+    cuenta.raw["_mercy_ids"] = pc.get("mercy_ids") or []
     modos = {m["codigo"].upper(): m for m in conf.modos}
     forms = []
     for f in pc.get("formaciones") or []:
@@ -246,6 +249,8 @@ def resumen():
              for f in _E["forms"] if f.get("fijo")]
     return json.dumps({"campeones": camps, "modos": modos, "fijos": fijos, "mercy": cuenta.raw.get("_mercy") or [],
                        "mercy_fecha": cuenta.raw.get("_mercy_fecha"),
+                       "mercy_export": cuenta.raw.get("_mercy_export"),
+                       "mercy_ids": cuenta.raw.get("_mercy_ids") or [],
                        "fusiones": cuenta.raw.get("_fusiones") or {}}, ensure_ascii=False)
 
 

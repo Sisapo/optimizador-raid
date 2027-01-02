@@ -527,7 +527,16 @@ def analizar(interactivo):
     except Exception as ex:
         print("  [AVISO] Fusiones no disponibles: %s" % ex)
     extras["afinado"] = afin
+    try:   # tiradas que abriste sin RSL Helper (anotadas en el móvil)
+        from raidopt import mercy_movil, movil as _mv
+        libro, ruta_mm = mercy_movil.juntar(carpeta, _mv.carpetas_drive())
+        mercy_movil.aplicar(extras["mercy"], rsl.mercy if rsl is not None and rsl.ok else [], libro, ruta_mm)
+        cuenta.raw["_mercy_ids"] = [e["id"] for e in libro["eventos"] if e.get("id")]
+    except Exception as ex:   # no debe tumbar el análisis
+        print("  [AVISO] Mercy del móvil no disponible: %s" % ex)
     cuenta.raw["_mercy"] = extras["mercy"]   # para el móvil y la ventana
+    from datetime import datetime as _dt
+    cuenta.raw["_mercy_export"] = _dt.now().isoformat(timespec="seconds")
     cuenta.raw["_mercy_fecha"] = getattr(rsl, "fecha_db", None) if rsl is not None else None
     ruta_limpieza = os.path.join(carpeta, "limpieza.xlsx")
     try:

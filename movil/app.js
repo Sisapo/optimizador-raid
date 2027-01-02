@@ -106,23 +106,76 @@ function pintarFusion() {
 // ---------------------------------------------------------------- Mercy (contadores de RSL Helper)
 const FRAG_ES = { Ancient: "Antiguo", Void: "Vacío", Sacred: "Sagrado", Primal: "Primigenio", Prism: "Prisma", Remnant: "Remanente" };
 const RAR_ES = { Epic: "Épico", Legendary: "Legendario", Mythic: "Mítico" };
+// Tiradas que abres sin RSL Helper (en el móvil): se anotan aquí, se guardan en el teléfono y, con Drive conectado,
+// en mercy_movil.json junto a raid_movil.zip; el PC las suma a los contadores de RSL Helper en cada análisis y
+// devuelve en mercy_ids las que ya incluye (las demás se siguen sumando aquí hasta el próximo análisis).
+const MM = "raid_mercy_movil";
+const notasMercy = () => { try { return JSON.parse(localStorage.getItem(MM) || '{"eventos":[]}'); } catch (e) { return { eventos: [] }; } };
+const guardarNotasMercy = (d) => { try { localStorage.setItem(MM, JSON.stringify(d)); } catch (e) {} };
+const ahoraIso = () => { const d = new Date(), z = (n) => String(n).padStart(2, "0"); return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}T${z(d.getHours())}:${z(d.getMinutes())}:${z(d.getSeconds())}`; };
+function probMercy(x, tir) {
+  const o = Object.assign({}, x, { tiradas: tir });
+  if (x.umbral != null && x.base != null && x.incremento) {
+    o.prob_siguiente = Math.min(100, x.base + x.incremento * Math.max(0, tir + 1 - x.umbral));
+    o.garantizado_en = x.umbral + Math.ceil((100 - x.base) / x.incremento);
+    o.faltan_garantizado = Math.max(0, o.garantizado_en - tir);
+  }
+  return o;
+}
+function mercyConNotas(x) {   // lo del PC + lo anotado en el móvil después del último análisis
+  const clave = x.fragmento + "|" + x.rareza, ya = new Set((R && R.mercy_ids) || []);
+  const evs = notasMercy().eventos.filter((e) => e.clave === clave && !ya.has(e.id));
+  if (!evs.length) return Object.assign({ pendientes: 0 }, x);
+  const s = evs.filter((e) => e.tipo === "salio").pop();
+  const abrir = evs.filter((e) => e.tipo === "abrir" && (!s || e.fecha > s.fecha)).reduce((a, e) => a + e.n, 0);
+  return Object.assign(probMercy(x, s ? abrir : x.tiradas + abrir), { pendientes: evs.length });
+}
+function anotarMercy(x, tipo, n) {
+  // abrir un fragmento suma a todos sus contadores (épico, legendario, mítico); «me ha salido» solo reinicia esa rareza
+  const d = notasMercy(), fecha = ahoraIso(), grupo = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  const filas = tipo === "abrir" ? ((R && R.mercy) || []).filter((y) => y.fragmento === x.fragmento) : [x];
+  filas.forEach((y) => d.eventos.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), fecha,
+    clave: y.fragmento + "|" + y.rareza, tipo, n: n || 0, rsl_base: y.rsl != null ? y.rsl : y.tiradas, grupo }));
+  guardarNotasMercy(d);
+  pintarMercy();
+  if (window.RAID_DRIVE_SUBIR) window.RAID_DRIVE_SUBIR("mercy_movil.json", d);
+}
 function pintarMercy() {
-  const m = (R && R.mercy) || [];
+  const m = ((R && R.mercy) || []).map(mercyConNotas);
   const card = $("#mercy-card");
   if (!card) return;
   card.hidden = !m.length;
   if (!m.length) return;
+  const anotar = !window.RAID_PC;
   let h = `<table><tr><th>Fragmento</th><th class="num">Tiradas</th><th class="num">Próxima</th><th class="num">Garantizado</th></tr>`;
-  m.filter((x) => x.tiradas > 0 || x.garantizado_en).forEach((x) => {
+  m.forEach((x, i) => {
+    if (!(x.tiradas > 0 || x.garantizado_en)) return;
     const sube = x.prob_siguiente != null && x.base != null && x.prob_siguiente > x.base;
-    h += `<tr><td>${ESC(FRAG_ES[x.fragmento] || x.fragmento)} · ${ESC(RAR_ES[x.rareza] || x.rareza)}</td><td class="num">${x.tiradas}</td>` +
+    h += `<tr><td>${ESC(FRAG_ES[x.fragmento] || x.fragmento)} · ${ESC(RAR_ES[x.rareza] || x.rareza)}` +
+      (x.pendientes ? `<div class="sub">${x.pendientes} anotación(es) en el móvil</div>` : x.ajuste_movil ? `<div class="sub">incluye ${x.ajuste_movil > 0 ? "+" : ""}${x.ajuste_movil} del móvil</div>` : "") +
+      (anotar ? `<div><button class="s mm" data-i="${i}" data-t="abrir" data-n="1">+1</button> <button class="s mm" data-i="${i}" data-t="abrir" data-n="10">+10</button> <button class="s mm" data-i="${i}" data-t="salio">Me ha salido</button></div>` : "") +
+      `</td><td class="num">${x.tiradas}</td>` +
       `<td class="num">${x.prob_siguiente == null ? "—" : (sube ? "<span class='si'>" : "") + (+x.prob_siguiente).toLocaleString("es-ES", { maximumFractionDigits: 1 }) + " %" + (sube ? "</span>" : "")}</td>` +
       `<td class="num">${x.garantizado_en == null ? "—" : "en " + x.garantizado_en + " (faltan " + x.faltan_garantizado + ")"}</td></tr>`;
   });
   h += `</table><div class="sub">Tiradas desde el último de esa rareza (contadores de RSL Helper${R.mercy_fecha ? ", " + ESC(String(R.mercy_fecha).replace("T", " ")) : ""}). ` +
     `«Próxima»: probabilidad de la siguiente tirada (sube al activarse la mercy). «Garantizado»: tirada en la que llega al 100 %. ` +
     `Reglas de la comunidad (Plarium no las publica); sin regla conocida sale «—». Con invocación x2 la probabilidad base se duplica.</div>`;
+  if (anotar) h += `<div class="sub">RSL Helper no cuenta lo que abres sin él. Anota aquí cada fragmento que abras en el móvil (+1, +10 suman a todas las rarezas de ese fragmento) y pulsa «Me ha salido» en la rareza que te toque: se guarda en el teléfono y, con Drive conectado, el PC lo suma en el próximo análisis.</div>` +
+    `<button class="s" id="mm-deshacer">Deshacer la última anotación</button> <span class="sub" id="mm-est"></span>`;
   $("#mercy").innerHTML = h;
+  document.querySelectorAll("#mercy .mm").forEach((b) => b.onclick = () => anotarMercy(m[+b.dataset.i], b.dataset.t, +(b.dataset.n || 0)));
+  const dh = $("#mm-deshacer");
+  if (dh) dh.onclick = () => {
+    const d = notasMercy(), ya = new Set((R && R.mercy_ids) || []);
+    const k = d.eventos.map((e) => !ya.has(e.id)).lastIndexOf(true);
+    if (k < 0) { $("#mm-est").textContent = "No hay anotaciones después del último análisis."; return; }
+    const g = d.eventos[k].grupo;   // un «+10» de Vacío son varias anotaciones (una por rareza): se deshacen juntas
+    d.eventos = d.eventos.filter((e, i) => ya.has(e.id) || (g ? e.grupo !== g : i !== k));
+    guardarNotasMercy(d);
+    pintarMercy();
+    if (window.RAID_DRIVE_SUBIR) window.RAID_DRIVE_SUBIR("mercy_movil.json", d);
+  };
 }
 $("#zip").onchange = async (ev) => {
   const f = ev.target.files[0];
