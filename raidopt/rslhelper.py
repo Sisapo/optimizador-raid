@@ -149,6 +149,11 @@ def calibrar(cuenta, rsl, tolerancia=0.12, con_reliquia=()):
         else:
             modo, ref = "sin equipo", sin_equipo
         dif = {s_: r["stats"][s_] - ref[s_] for s_ in STATS_DB}
+        # La VEL de la ficha nunca baja por nada que no sea el equipo: si RSL Helper da menos que las piezas, su dato es
+        # de antes de un cambio de equipo (comprobado el 02/01/2027: Lamasu 246 en RSL Helper, 250 en el juego = sus
+        # piezas). No se resta.
+        if dif.get("VEL", 0) < 0:
+            dif["VEL"] = 0.0
         filas.append({"campeon": c, "juego": r["stats"], "app": ref, "dif": dif, "mismo_equipo": True, "modo": modo})
         c.aplicar_ajuste(dif)
     _estimar_desactualizados(filas, set(con_reliquia))
