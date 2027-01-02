@@ -664,6 +664,10 @@ def _hoja_subir_danio(wb, cuenta, extras):
         esc = x["escala"]
         cambian = sum(1 for pz in p["piezas"] if p["actuales"].get(pz["kind"], {}).get("id") != pz.get("id"))
         notas = []
+        if x.get("formula"):
+            notas.append("Daño calculado con las fórmulas de sus habilidades" + (
+                " y los escudos de su equipo (%s): menos VIDA y más DEF pegan más" % f"{round(x['escudos']):,}".replace(",", ".")
+                if any("SHIELDS_SUM_VALUE" in e for _p, e, _n, _s in x["formula"]) else ""))
         if p.get("set_conservado"):
             info_s = cuenta.info_set(p["set_conservado"][0]) or {}
             notas.append("Conserva su set %s (%d piezas): solo cambia piezas por otras del mismo set" % (
@@ -690,7 +694,10 @@ def _hoja_subir_danio(wb, cuenta, extras):
         # daño esperado por golpe = stat x (1 + min(PCRIT,100) % x DCRIT %) si el crítico cuenta; ganancia = plan/ahora - 1
         f_a = '(F{r}*IF(E{r}="SÍ",1+MIN(G{r},100)/100*H{r}/100,1))'.format(r=r)
         f_d = '(I{r}*IF(E{r}="SÍ",1+MIN(J{r},100)/100*K{r}/100,1))'.format(r=r)
-        cc = ws.cell(row=r, column=12, value="=IF(%s=0,0,%s/%s-1)" % (f_a, f_d, f_a))
+        if x.get("formula"):   # calculado con las fórmulas de sus habilidades (no cabe en la fórmula de la hoja)
+            cc = ws.cell(row=r, column=12, value=round(x["ganancia"], 4))
+        else:
+            cc = ws.cell(row=r, column=12, value="=IF(%s=0,0,%s/%s-1)" % (f_a, f_d, f_a))
         cc.number_format = "+0%;-0%;0%"
         cc.font = Font(name=F, bold=True)
         if x["util"]:
@@ -700,8 +707,9 @@ def _hoja_subir_danio(wb, cuenta, extras):
     ws.auto_filter.ref = "A1:O%d" % fin
     ws.freeze_panes = "C2"
     r += 1
-    for t in ("Daño estimado = cambio del daño por golpe: stat de escala (en la zona del modo) × (1 + crítico × daño "
-              "crítico) si sus críticos cuentan. No incluye sets de efecto (Cruel, Savage…), mejoras ni perjuicios: "
+    for t in ("Daño estimado = cambio del daño por turno. Si sus habilidades lo permiten, se calcula con sus fórmulas "
+              "(p. ej. Titus: A2 = 5,5×DEF×(1 + escudos/VIDA), siempre crítica con escudo); si no, stat de escala (en la "
+              "zona del modo) × (1 + crítico × daño crítico) si sus críticos cuentan. No incluye sets de efecto (Cruel, Savage…), mejoras ni perjuicios: "
               "compruébalo jugando con Start (la Batalla Rápida no queda grabada) y la app lo compara con tu récord.",
               "Los planes nunca bajan la VEL que tiene en ese modo, respetan la PREC del modo y no tocan las piezas de "
               "sus compañeros. «compartir con X (modo)»: la pieza la lleva X en otro de tus equipos; guárdala en los sets "

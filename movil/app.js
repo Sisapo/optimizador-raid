@@ -295,6 +295,7 @@ $("#sd-ir").onclick = async () => {
     lista.forEach((p, i) => {
       if (!p.util) return;
       h += `<div class="card" id="sd-${i}"><h2>${ESC(p.campeon)} · ${ESC(p.nombre_modo)} <span class="si">${pct(p.ganancia)}</span></h2>`;
+      if (p.por_habilidades) h += `<div class="sub">Daño calculado con las fórmulas de sus habilidades${p.escudos ? " y los escudos de su equipo (" + FMT(p.escudos) + "): menos VIDA y más DEF pegan más" : ""}.</div>`;
       if (p.set_conservado) h += `<div class="sub">Conserva su set ${ESC(p.set_conservado)}: solo cambia piezas por otras del mismo set (sus efectos no entran en la estimación).</div>`;
       if (p.senuelo) h += `<div class="aviso">Hydra: su daño crítico se queda por debajo del señuelo, para que las cabezas no se lo traguen.</div>`;
       if (p.otros_modos.length) h += `<div class="sub">También pega en: ${ESC(p.otros_modos.join(", "))}</div>`;

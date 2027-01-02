@@ -20,6 +20,20 @@ def _minimos(txt):
     return out
 
 
+def danio_formula(danio, st):
+    """Daño esperado por turno con las fórmulas de sus habilidades (danio["formula"]: [(peso, expresión, golpes,
+    siempre_crítico)]) y la suma de escudos que le pone su equipo (danio["escudos"])."""
+    from .modelo import evaluar_multiplicador
+    var = {"ATK": st["ATQ"], "DEF": st["DEF"], "HP": max(1.0, st["HP"]), "SPD": st["VEL"], "ACC": st["PREC"],
+           "RES": st["RES"], "SHIELDS_SUM_VALUE": danio.get("escudos", 0.0)}
+    p = min(100.0, st["PCRIT"]) / 100.0
+    d = st["DCRIT"] / 100.0
+    total = 0.0
+    for peso, expr, golpes, siempre in danio["formula"]:
+        total += peso * golpes * evaluar_multiplicador(expr, var) * ((1 + d) if siempre else (1 + p * d))
+    return total
+
+
 def _maximos(txt):
     """Topes («DCRIT<380», «DCRIT<=379»): el plan no los pasa (p. ej. el que pega en Hydra, por debajo del señuelo)."""
     out = {}
@@ -71,11 +85,15 @@ def construir(cuenta, conf, formaciones, ancho=500, por_ranura=25, precios=(0, 1
                     referencias.append("%s > %s (%d en %s)" % (m.group(1).upper(), otro.nombre,
                                                               round(so[m.group(1).upper()]), modo or "su ficha"))
         pesos = {s: 1.0 / (i + 1) for i, s in enumerate([x for x in objetivo if x in STATS])} or {"HP": 1.0}
+        if fila.get("pesos"):   # pesos propios (pueden ser negativos: menos VIDA es mejor para Titus)
+            pesos = dict(fila["pesos"])
         base = c.base
 
         danio = fila.get("danio")   # {"escala": "ATQ", "crit": True}: maximiza el daño esperado por golpe
 
         def valor_obj(st):
+            if danio and danio.get("formula"):
+                return danio_formula(danio, {k: st[k] + zona[k] for k in STATS}) / 100.0
             if danio:
                 m = st[danio["escala"]] + zona[danio["escala"]]
                 if danio.get("crit"):
